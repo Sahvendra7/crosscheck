@@ -286,6 +286,84 @@ describe("hostile-swap probe", () => {
   });
 });
 
+describe("hostile-swap body oracle", () => {
+  /** Serves the swap request with `answer`; every other request goes to the fixed fake. */
+  async function swapAnswers(method: "GET" | "POST", answer: unknown) {
+    const { ctx } = await setup("fixed");
+    const hostileSite = ctx.resources.hostileSite!.id;
+    const client: HttpClient = async (req) =>
+      req.path.includes(hostileSite) ? { status: 200, body: answer } : ctx.client(req);
+    return probeRule(segmentRule(method), { ...ctx, client });
+  }
+
+  it.each([
+    [null, "null"],
+    [[], "[]"],
+    [{ data: [] }, "{data}"],
+    [{ events: [], properties: [] }, "{events, properties}"],
+  ])("passes a 200 that carries nothing of the victim: %j", async (answer, shape) => {
+    const out = await swapAnswers("GET", answer);
+    expect(out.verdict).toBe("pass");
+    expect(out.results[1]).toMatchObject({
+      identity: "hostile-swap",
+      status: 200,
+      verdict: "pass",
+      reason: "scoped_empty",
+      shape,
+      body: JSON.stringify(answer),
+      ownerBody: expect.stringContaining('"name":"seeded"'),
+    });
+    const events = JSON.stringify(ledger.list({ type: "PROBE_RESULT" }));
+    expect(events).toContain("scoped_empty");
+    expect(events).not.toContain("ownerBody");
+  });
+
+  it("passes a POST that answers 200 without changing the child", async () => {
+    const out = await swapAnswers("POST", { ok: true });
+    expect(out.verdict).toBe("pass");
+    expect(out.results[1]).toMatchObject({
+      status: 200,
+      verdict: "pass",
+      reason: "scoped_noop",
+      ownerBody: expect.stringContaining('"name":"seeded"'),
+    });
+  });
+
+  it("calls a swap DELETE that deletes victim_mutated", async () => {
+    const { ctx } = await setup("prefix");
+    const out = await probeRule(segmentRule("DELETE"), ctx);
+    expect(out.results[1]).toMatchObject({ verdict: "breach", reason: "victim_mutated" });
+  });
+
+  it("cannot clear a 2xx write when the child was never readable", async () => {
+    const { ctx } = await setup("fixed");
+    const client: HttpClient = async (req) =>
+      req.method === "GET" ? { status: 503, body: null } : { status: 200, body: {} };
+    const out = await probeRule(segmentRule("POST"), { ...ctx, client });
+    expect(out.results[1]).toMatchObject({ verdict: "broken", reason: "readback_failed" });
+  });
+
+  it("reads the child as the owner through the owner's parent with the same query", async () => {
+    const { ctx } = await setup("fixed");
+    const path = "/api/websites/{websiteId}/event-data/{eventId}";
+    const seen: HttpRequest[] = [];
+    const client: HttpClient = async (req) => {
+      seen.push(req);
+      return { status: 200, body: [] };
+    };
+    const resources = { ...ctx.resources, children: { private: { eventId: "event-1" }, team: { eventId: "event-2" } } };
+    await probeRule(
+      { ...segmentRule("GET"), id: `GET ${path}`, path, operationRef: { path, method: "GET" } },
+      { ...ctx, resources, client, overrides: { [`GET ${path}`]: { query: { page: "2" } } } },
+    );
+    const swapped = seen.find((r) => r.path.includes(ctx.resources.hostileSite!.id))!;
+    const read = seen[seen.indexOf(swapped) + 1]!;
+    expect(read.token).toBe(ctx.identities.owner.token);
+    expect(read.path).toBe(swapped.path.replace(ctx.resources.hostileSite!.id, ctx.resources.privateSite.id));
+    expect(read.path).toContain("page=2");
+  });
+});
+
 describe("probe command with swap rules", () => {
   function options(shape: Shape, rules: PolicyRule[], lines: string[]): ProbeCommandOptions {
     const policyPath = join(dir, "policy.json");
@@ -310,9 +388,13 @@ describe("probe command with swap rules", () => {
     const jsonPath = join(dir, "evidence", "probes.json");
     const summary = await runProbeCommand({ ...options("prefix", rules, lines), jsonPath });
 
-    expect(lines).toContain(`breach GET ${SEGMENT_PATH} hostile=401 hostile-swap=200 collaborator=200 owner=200`);
+    expect(lines).toContain(
+      `breach GET ${SEGMENT_PATH} hostile=401 hostile-swap=200(victim_data_returned) collaborator=200 owner=200`,
+    );
     // The reseed after the successful swap delete keeps the later identities meaningful.
-    expect(lines).toContain(`breach DELETE ${SEGMENT_PATH} hostile=401 hostile-swap=200 collaborator=200 owner=200`);
+    expect(lines).toContain(
+      `breach DELETE ${SEGMENT_PATH} hostile=401 hostile-swap=200(victim_mutated) collaborator=200 owner=200`,
+    );
 
     const evidence = JSON.parse(readFileSync(jsonPath, "utf8")) as {
       total: number;
@@ -328,8 +410,11 @@ describe("probe command with swap rules", () => {
       path: summary.outcomes[0]?.results[1]?.path,
       status: 200,
       verdict: "breach",
-      reason: "deny_allowed",
+      reason: "victim_data_returned",
+      body: expect.stringContaining('"name":"seeded"'),
+      ownerBody: expect.stringContaining('"name":"seeded"'),
     });
+    expect(evidence.probes[0]).not.toHaveProperty("body");
     expect(evidence.unprobed).toEqual([{ rule: "GET /x/{thingId}", verdict: "skipped", reason: expect.any(String) }]);
     expect(readFileSync(jsonPath, "utf8")).not.toContain("tok-");
   });

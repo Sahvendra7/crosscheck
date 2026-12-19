@@ -66,6 +66,9 @@ function writeEvidence(path: string, summary: ProbeSummary): void {
       status: r.status,
       verdict: r.verdict,
       ...(r.reason ? { reason: r.reason } : {}),
+      ...(r.shape ? { shape: r.shape } : {}),
+      ...(r.body === undefined ? {} : { body: r.body }),
+      ...(r.ownerBody === undefined ? {} : { ownerBody: r.ownerBody }),
     })),
   );
   const unprobed = summary.outcomes
@@ -74,6 +77,12 @@ function writeEvidence(path: string, summary: ProbeSummary): void {
   const evidence = { total: summary.total, counts: summary.counts, probes, unprobed };
   mkdirSync(dirname(path), { recursive: true });
   writeFileSync(path, `${JSON.stringify(evidence, null, 2)}\n`);
+}
+
+/** `identity=status`; a swap probe also says why, since its status alone does not. */
+function describeResult({ identity, status, reason }: RuleOutcome["results"][number]): string {
+  const why = identity === "hostile-swap" && reason ? `(${reason})` : "";
+  return `${identity}=${status}${why}`;
 }
 
 /** Local-only live probe: seeds three identities, probes the selected rules, prints one line per rule. */
@@ -139,7 +148,7 @@ export async function runProbeCommand(opts: ProbeCommandOptions): Promise<ProbeS
     counts[outcome.verdict]++;
     const detail =
       outcome.results.length > 0
-        ? outcome.results.map((r) => `${r.identity}=${r.status}`).join(" ")
+        ? outcome.results.map(describeResult).join(" ")
         : (outcome.reason ?? "");
     opts.log(`${outcome.verdict} ${rule.id} ${detail}`.trimEnd());
   }

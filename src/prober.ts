@@ -1,8 +1,9 @@
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { compareCodePoints } from "./compare.js";
 import { canonicalJson, type Ledger } from "./ledger.js";
 import { buildProbeRequest, type ProbeOverrides } from "./probe-request.js";
 import type { Decision, OpenApiOperation, OpenApiSpec, PolicyRule } from "./surveyor.js";
+import { excerpt, judgeSwapRead, type SwapJudgement } from "./swap-oracle.js";
 
 export interface HttpRequest {
   method: string;
@@ -260,6 +261,12 @@ export interface ProbeResult {
   status: number;
   verdict: ProbeVerdict;
   reason?: string;
+  /** `hostile-swap` only: shape of a body that leaked nothing. */
+  shape?: string;
+  /** `hostile-swap` only: the first characters of its response body. */
+  body?: string;
+  /** `hostile-swap` only: the first characters of the owner's comparison read. */
+  ownerBody?: string;
 }
 
 export interface RuleOutcome {
@@ -292,7 +299,8 @@ export interface ProbeContext {
 }
 
 /**
- * Strict oracle. `allow` passes only on 2xx. `deny` passes only on exactly 401/403/404.
+ * Strict status oracle (a `hostile-swap` 2xx is judged on its effect instead). `allow` passes only
+ * on 2xx. `deny` passes only on exactly 401/403/404.
  * Any 5xx (and a transport failure, status 0) is always `broken`. A 2xx on a deny is a breach.
  * `public` passes only on 2xx and is never a breach.
  */
@@ -417,7 +425,7 @@ async function detectStateChange(
   token: string,
   path: string,
   before: Snapshot,
-  changed: "state_changed" | "silent_mutation",
+  changed: "state_changed" | "silent_mutation" | "victim_mutated",
 ): Promise<{ verdict: ProbeVerdict; reason: string } | null> {
   let res: HttpResponse;
   try {
@@ -429,6 +437,40 @@ async function detectStateChange(
   if (!is2xx(res.status)) return { verdict: "broken", reason: "readback_failed" };
   if (before.of(res.body) !== before.value) return { verdict: "breach", reason: changed };
   return null;
+}
+
+/** A swap write that answered 2xx is a breach only if the owner's child changed or disappeared. */
+async function judgeSwapWrite(
+  client: HttpClient,
+  token: string,
+  path: string,
+  before: Snapshot | null,
+): Promise<{ verdict: ProbeVerdict; reason: string }> {
+  if (!before) return { verdict: "broken", reason: "readback_failed" };
+  const change = await detectStateChange(client, token, path, before, "victim_mutated");
+  return change ?? { verdict: "pass", reason: "scoped_noop" };
+}
+
+/** A swap read that answered 2xx is judged by comparing its body with the owner's. */
+function judgeSwapBody(
+  rule: PolicyRule,
+  ctx: ProbeContext,
+  sent: HttpRequest,
+  query: string,
+  swapBody: unknown,
+): Promise<SwapJudgement> {
+  const ids = idsFor("hostile-swap", rule.path, ctx);
+  // Every id after the parent names a child of it.
+  const children = [...rule.path.matchAll(/\{(\w+)\}/g)].slice(1).map((m) => m[1] as string);
+  const absent = { ...ids, ...Object.fromEntries(children.map((name) => [name, randomUUID()])) };
+  const at = (values: Record<string, string>) => `${substitute(rule.path, values)}${query}`;
+  return judgeSwapRead({
+    client: ctx.client,
+    swapBody,
+    childIds: children.flatMap((name) => ids[name] ?? []),
+    ownerRequest: { ...sent, path: at(idsFor("owner", rule.path, ctx)), token: ctx.identities.owner.token },
+    absentRequest: { ...sent, path: at(absent) },
+  });
 }
 
 function bodyFor(rule: PolicyRule): unknown {
@@ -537,19 +579,25 @@ export async function probeRule(rule: PolicyRule, ctx: ProbeContext): Promise<Ru
         : null;
 
     let status = 0;
+    let responseBody: unknown;
+    let sent: HttpRequest | undefined;
+    let query = "";
     try {
       const built = operation
         ? buildProbeRequest(operation, ctx.spec?.components, ids, now(), buildOptions)
         : undefined;
       const body = built ? built.body : bodyFor(rule);
       const queryString = built ? new URLSearchParams(built.query).toString() : "";
-      const res = await ctx.client({
+      query = queryString === "" ? "" : `?${queryString}`;
+      sent = {
         method: rule.method,
-        path: queryString === "" ? path : `${path}?${queryString}`,
+        path: `${path}${query}`,
         token: current.identities[userFor(identity)].token,
         ...(body !== undefined ? { body } : {}),
-      });
+      };
+      const res = await ctx.client(sent);
       status = res.status;
+      responseBody = res.body;
     } catch {
       status = 0;
     }
@@ -558,11 +606,23 @@ export async function probeRule(rule: PolicyRule, ctx: ProbeContext): Promise<Ru
     if (identity === "owner" && expect === "allow" && reason === "allow_rejected" && status >= 400 && status < 500) {
       reason = "owner_rejected_valid_request";
     }
+    let shape: string | undefined;
+    let ownerBody: string | undefined;
+    // Keeps what the owner was answered on a swap probe's read-back.
+    const readBack: HttpClient = async (req) => {
+      const res = await ctx.client(req);
+      if (swap) ownerBody = excerpt(res.body);
+      return res;
+    };
     try {
-      // A swap probe is read back after any refusal or failure: a change then is a silent mutation.
-      if (before && (swap ? !is2xx(status) : verdict === "pass")) {
+      if (swap && is2xx(status) && isWrite) {
+        ({ verdict, reason } = await judgeSwapWrite(readBack, ownerToken, ownPath, before));
+      } else if (swap && is2xx(status) && sent) {
+        ({ verdict, reason, shape, ownerBody } = await judgeSwapBody(rule, current, sent, query, responseBody));
+      } else if (before && (swap || verdict === "pass")) {
+        // A swap probe is read back after any refusal or failure: a change then is a silent mutation.
         const changed = swap ? "silent_mutation" : "state_changed";
-        const change = await detectStateChange(ctx.client, ownerToken, ownPath, before, changed);
+        const change = await detectStateChange(readBack, ownerToken, ownPath, before, changed);
         // An unreadable child does not replace a verdict that already failed.
         if (change && (verdict === "pass" || change.verdict === "breach")) ({ verdict, reason } = change);
       }
@@ -578,6 +638,9 @@ export async function probeRule(rule: PolicyRule, ctx: ProbeContext): Promise<Ru
       status,
       verdict,
       ...(reason ? { reason } : {}),
+      ...(shape ? { shape } : {}),
+      ...(swap && status !== 0 ? { body: excerpt(responseBody) } : {}),
+      ...(ownerBody === undefined ? {} : { ownerBody }),
     };
     results.push(result);
     ctx.ledger.append({
@@ -593,6 +656,7 @@ export async function probeRule(rule: PolicyRule, ctx: ProbeContext): Promise<Ru
         method: rule.method,
         path,
         ...(reason ? { reason } : {}),
+        ...(shape ? { shape } : {}),
       },
     });
 
