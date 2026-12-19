@@ -677,7 +677,7 @@ describe("probeRule with an OpenAPI operation", () => {
     expect(withSpec.verdict).toBe("pass");
     const owner = seen.find((r) => r.token === ctx.identities.owner.token);
     expect(owner?.path).toBe(
-      `/api/websites/${ctx.resources.privateSite.id}/stats?startAt=0&endAt=${NOW.getTime()}`,
+      `/api/websites/${ctx.resources.privateSite.id}/stats?startAt=0&endAt=${NOW.getTime()}&unit=day`,
     );
     expect(withSpec.results.find((r) => r.identity === "owner")?.path).toBe(
       `/api/websites/${ctx.resources.privateSite.id}/stats`,

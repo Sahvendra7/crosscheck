@@ -1,7 +1,7 @@
 import type { JsonSchema, OpenApiComponents, OpenApiOperation } from "./surveyor.js";
 
 export interface ProbeRequestParts {
-  /** Query string pairs for every required query parameter. */
+  /** Query string pairs for every required query parameter, plus the always-sent date window. */
   query: Record<string, string>;
   /** JSON body when the operation declares an `application/json` request body. */
   body?: unknown;
@@ -113,6 +113,10 @@ const QUERY_BY_NAME: Record<string, string> = {
   type: "path",
 };
 
+/** Optional in the OpenAPI, but Umami answers 400 without them: send whenever declared. */
+const ALWAYS_SENT = new Set(["startAt", "endAt", "unit", "timezone"]);
+const EPOCH_ISO = "1970-01-01T00:00:00.000Z";
+
 function queryValue(
   name: string,
   schema: JsonSchema | undefined,
@@ -152,9 +156,17 @@ export function buildProbeRequest(
   options: ProbeRequestOptions = {},
 ): ProbeRequestParts {
   const query: Record<string, string> = {};
+  const declared = new Set<string>();
   for (const p of operation.parameters ?? []) {
-    if (p.in === "query" && p.required === true && typeof p.name === "string") {
+    if (p.in === "query" && typeof p.name === "string") declared.add(p.name);
+  }
+  const useDates = !declared.has("startAt") && !declared.has("endAt");
+  for (const p of operation.parameters ?? []) {
+    if (p.in !== "query" || typeof p.name !== "string") continue;
+    if (p.required === true || ALWAYS_SENT.has(p.name)) {
       query[p.name] = queryValue(p.name, p.schema, components, ids, now);
+    } else if (useDates && (p.name === "startDate" || p.name === "endDate")) {
+      query[p.name] = p.name === "startDate" ? EPOCH_ISO : now.toISOString();
     }
   }
 

@@ -97,6 +97,38 @@ describe("buildProbeRequest query", () => {
     expect(out.query).toEqual({ teamId: "t-1", "nameless-schema": "cc-probe" });
   });
 
+  it("always sends the date window parameters when declared, even if optional", () => {
+    const out = build({
+      parameters: [
+        q("startAt", { type: "integer" }, false),
+        q("endAt", { type: "integer" }, false),
+        q("unit", { type: "string" }, false),
+        q("timezone", { type: "string" }, false),
+        q("startDate", { type: "string" }, false),
+        q("endDate", { type: "string" }, false),
+        q("other", { type: "string" }, false),
+      ],
+    });
+    expect(out.query).toEqual({
+      startAt: "0",
+      endAt: String(NOW.getTime()),
+      unit: "day",
+      timezone: "UTC",
+    });
+  });
+
+  it("fills optional startDate/endDate when startAt/endAt are not declared", () => {
+    const out = build({
+      parameters: [q("startDate", { type: "string" }, false), q("endDate", { type: "string" }, false), q("unit", {}, false)],
+    });
+    expect(out.query).toEqual({
+      startDate: "1970-01-01T00:00:00.000Z",
+      endDate: NOW.toISOString(),
+      unit: "day",
+    });
+    expect(build({ parameters: [q("endDate", {}, false)] }).query).toEqual({ endDate: NOW.toISOString() });
+  });
+
   it("resolves $ref schemas for query parameters", () => {
     const out = build(
       { parameters: [q("field", { $ref: "#/components/schemas/Field" })] },
@@ -223,9 +255,18 @@ describe("buildProbeRequest on the fixture", () => {
     expect(ops).toBeGreaterThan(147);
   });
 
-  it("fills the stats operation's required query parameters when it has any", () => {
+  it("fills the stats operation's required parameters and its declared date window", () => {
     const op = spec.paths?.["/api/websites/{websiteId}/stats"]?.["get"] as OpenApiOperation;
-    const required = (op.parameters ?? []).filter((p) => p.in === "query" && p.required).map((p) => p.name);
-    expect(Object.keys(build(op, spec.components).query).sort()).toEqual([...required].sort());
+    const params = (op.parameters ?? []).filter((p) => p.in === "query");
+    const names = params.map((p) => p.name as string);
+    const expected = params
+      .filter((p) => p.required || ["startAt", "endAt", "unit", "timezone"].includes(p.name as string))
+      .map((p) => p.name);
+    const query = build(op, spec.components).query;
+    expect(Object.keys(query).sort()).toEqual([...expected].sort());
+    if (names.includes("startAt")) expect(query["startAt"]).toBe("0");
+    if (names.includes("endAt")) expect(query["endAt"]).toBe(String(NOW.getTime()));
+    expect(names).toContain("startAt");
+    expect(names).toContain("endAt");
   });
 });
