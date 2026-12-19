@@ -1,0 +1,104 @@
+import { waitForGate, type SonarClient } from "./gatekeeper.js";
+import { mergeIfProven, openOrReuse, type GitHubClient } from "./integrator.js";
+import type { Ledger } from "./ledger.js";
+import { runPatchUnit, type Exec } from "./patcher.js";
+import { probeRule, type HttpClient, type SeedResult } from "./prober.js";
+import type { CrewGate, CrewIntegrator, CrewPatcher, CrewProber } from "./run.js";
+
+/** Binds the integrator's PR and merge functions to a GitHub client and the ledger. */
+export function createCrewIntegrator(opts: {
+  gh: GitHubClient;
+  ledger: Ledger;
+  autoMergeFixes?: boolean;
+  now?: () => Date;
+}): CrewIntegrator {
+  const { gh, ledger } = opts;
+  const now = opts.now ? { now: opts.now } : {};
+  return {
+    openPr: (input) => openOrReuse({ gh, ledger, ...input, ...now }),
+    merge: (input) =>
+      mergeIfProven({ gh, ledger, ...input, autoMergeFixes: opts.autoMergeFixes ?? false, ...now }),
+  };
+}
+
+/** Binds the SonarQube gate wait to a client, a project and the ledger. */
+export function createCrewGate(opts: {
+  sonar: SonarClient;
+  projectKey: string;
+  ledger: Ledger;
+  now: () => Date;
+  sleep: (ms: number) => Promise<void>;
+  pollMs?: number;
+  timeoutMs?: number;
+}): CrewGate {
+  const { sonar, projectKey, ledger, now, sleep } = opts;
+  return {
+    wait: ({ unitId, pr, headSha }) =>
+      waitForGate({
+        sonar,
+        projectKey,
+        pr,
+        headSha,
+        now,
+        sleep,
+        ledger,
+        unitId,
+        ...(opts.pollMs !== undefined ? { pollMs: opts.pollMs } : {}),
+        ...(opts.timeoutMs !== undefined ? { timeoutMs: opts.timeoutMs } : {}),
+      }),
+  };
+}
+
+/** Binds `runPatchUnit` to a fork checkout. The ladder arrives with each call. */
+export function createCrewPatcher(opts: {
+  repoDir: string;
+  exec: Exec;
+  lockedPaths?: readonly string[];
+  timeoutSec: number;
+  ledger?: Ledger;
+  baseRef?: string;
+  resultDir?: string;
+  now?: () => Date;
+}): CrewPatcher {
+  return {
+    patch: ({ unit, prompt, ladder }) =>
+      runPatchUnit({
+        unit,
+        repoDir: opts.repoDir,
+        ladder,
+        exec: opts.exec,
+        prompt,
+        lockedPaths: opts.lockedPaths ?? [],
+        timeoutSec: opts.timeoutSec,
+        ...(opts.ledger ? { ledger: opts.ledger } : {}),
+        ...(opts.baseRef !== undefined ? { baseRef: opts.baseRef } : {}),
+        ...(opts.resultDir !== undefined ? { resultDir: opts.resultDir } : {}),
+        ...(opts.now ? { now: opts.now } : {}),
+      }),
+  };
+}
+
+/** Binds `probeRule` to a target. Identities are seeded once, on the first probe. */
+export function createCrewProber(opts: {
+  client: HttpClient;
+  ledger: Ledger;
+  seed: () => Promise<SeedResult>;
+  resetDb?: () => Promise<void>;
+  now?: () => Date;
+}): CrewProber {
+  let seeded: Promise<SeedResult> | undefined;
+  return {
+    async probe(rule) {
+      seeded ??= opts.seed();
+      const { identities, resources } = await seeded;
+      return probeRule(rule, {
+        client: opts.client,
+        ledger: opts.ledger,
+        identities,
+        resources,
+        ...(opts.resetDb ? { resetDb: opts.resetDb } : {}),
+        ...(opts.now ? { now: opts.now } : {}),
+      });
+    },
+  };
+}

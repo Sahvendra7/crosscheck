@@ -1,0 +1,307 @@
+#!/usr/bin/env node
+import { spawn, type ChildProcess } from "node:child_process";
+import { existsSync, mkdirSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { parseArgs } from "node:util";
+import { setTimeout as sleep } from "node:timers/promises";
+import { createSonarClient } from "./gatekeeper.js";
+import { createGhClient, FORK_REPO } from "./integrator.js";
+import { createLadder, type SpawnTirion } from "./ladder.js";
+import { openLedger } from "./ledger.js";
+import { createSandboxedSpawn, execReal } from "./patcher.js";
+import { createFetchClient, seedIdentities } from "./prober.js";
+import { renderMorningReport } from "./report.js";
+import { runCrew } from "./run.js";
+import { openState } from "./state.js";
+import {
+  createStubGate,
+  createStubGitHub,
+  createStubPatcher,
+  createStubProber,
+  createStubSpawn,
+} from "./stubs.js";
+import { openUnitQueue, queueUnits, surveyFiles, writePolicy } from "./surveyor.js";
+import { verifyRun } from "./verify.js";
+import {
+  createCrewGate,
+  createCrewIntegrator,
+  createCrewPatcher,
+  createCrewProber,
+} from "./wiring.js";
+
+const USAGE = `crosscheck <command>
+  survey --spec <openapi.json> --roles <constants.ts> --out <dir> [--db <file>]
+  run    --db <file> --policy <file> --policy-sha <sha> [--stub-tirion] [--max-units N]
+         [--stop-at <iso time>] [--repo <fork checkout>] [--lock <path>]... [--umami-url <url>] [--sonar-project <key>]
+  drill  --db <file> --policy <file> --policy-sha <sha> [--max-units N]
+  verify --db <file>
+  report --db <file>
+`;
+
+const OPTIONS = {
+  spec: { type: "string" },
+  roles: { type: "string" },
+  out: { type: "string" },
+  db: { type: "string" },
+  policy: { type: "string" },
+  "policy-sha": { type: "string" },
+  "stub-tirion": { type: "boolean" },
+  "max-units": { type: "string" },
+  "stop-at": { type: "string" },
+  repo: { type: "string" },
+  lock: { type: "string", multiple: true },
+  "umami-url": { type: "string" },
+  "sonar-project": { type: "string" },
+} as const;
+
+type Values = ReturnType<typeof parse>["values"];
+
+function parse(argv: string[]) {
+  return parseArgs({ args: argv, options: OPTIONS, allowPositionals: false });
+}
+
+function need(values: Values, name: keyof typeof OPTIONS): string {
+  const v = values[name];
+  if (typeof v !== "string" || v === "") throw new Error(`missing --${name}`);
+  return v;
+}
+
+function parseMaxUnits(values: Values): number | undefined {
+  const raw = values["max-units"];
+  if (raw === undefined) return undefined;
+  const n = Number(raw);
+  if (!Number.isInteger(n) || n < 1) throw new Error("--max-units must be a positive integer");
+  return n;
+}
+
+function survey(values: Values): number {
+  const out = resolve(need(values, "out"));
+  mkdirSync(out, { recursive: true });
+  const policy = surveyFiles(need(values, "spec"), need(values, "roles"));
+  const sha = writePolicy(policy, join(out, "policy.json"));
+  const db = resolve(values.db ?? join(out, "crosscheck.db"));
+  const ledger = openLedger(db);
+  const queue = openUnitQueue(db);
+  try {
+    const counts = queueUnits({ policy, ledger, queue });
+    console.log(`policy: ${join(out, "policy.json")}`);
+    console.log(`policy sha256: ${sha}`);
+    console.log(`db: ${db}`);
+    console.log(`units: ${counts.queued} queued, ${counts.deduped} already queued, ${counts.escalated} escalated`);
+  } finally {
+    queue.close?.();
+    ledger.close();
+  }
+  return 0;
+}
+
+/** Real spawn: the worktree is the `--cd` the ladder passes, so each call gets its own sandbox. */
+const spawnSandboxed: SpawnTirion = (args, env) => {
+  const cd = args[args.indexOf("--cd") + 1];
+  if (!cd) throw new Error("ladder passed no --cd");
+  return createSandboxedSpawn({ worktree: cd })(args, env);
+};
+
+async function run(values: Values): Promise<number> {
+  const db = resolve(need(values, "db"));
+  const policyPath = resolve(need(values, "policy"));
+  const stub = values["stub-tirion"] === true;
+  const maxUnits = parseMaxUnits(values);
+  const stopAt = values["stop-at"] !== undefined ? Date.parse(values["stop-at"]) : undefined;
+  if (stopAt !== undefined && Number.isNaN(stopAt)) throw new Error("--stop-at is not a valid time");
+
+  const ledger = openLedger(db);
+  const state = openState(db);
+  const queue = openUnitQueue(db);
+  try {
+    const now = (): number => Date.now();
+    const nowDate = (): Date => new Date();
+    const stubDelay = Number(process.env["CROSSCHECK_STUB_DELAY_MS"] ?? 200);
+    const ladder = createLadder({
+      ledger,
+      state,
+      spawnTirion: stub ? createStubSpawn(stubDelay) : spawnSandboxed,
+    });
+
+    let deps;
+    if (stub) {
+      const gh = createStubGitHub(state);
+      deps = {
+        prober: createStubProber(ledger),
+        patcher: createStubPatcher({ resultDir: join(dirname(db), "stub-results"), cwd: dirname(db) }),
+        gate: createStubGate(ledger),
+        integrator: createCrewIntegrator({ gh, ledger }),
+      };
+    } else {
+      const repo = resolve(values.repo ?? ".");
+      const adminUser = process.env["UMAMI_ADMIN_USER"];
+      const adminPassword = process.env["UMAMI_ADMIN_PASSWORD"];
+      if (!adminUser || !adminPassword) throw new Error("set UMAMI_ADMIN_USER and UMAMI_ADMIN_PASSWORD");
+      const client = createFetchClient(values["umami-url"] ?? "http://localhost:3100");
+      const resetCmd = process.env["CROSSCHECK_RESET_CMD"];
+      deps = {
+        prober: createCrewProber({
+          client,
+          ledger,
+          seed: () => seedIdentities(client, { adminUser, adminPassword }),
+          ...(resetCmd
+            ? {
+                resetDb: async () => {
+                  const res = await execReal("sh", ["-c", resetCmd], { cwd: repo });
+                  if (res.code !== 0) throw new Error(`reset command failed: ${res.stderr.trim()}`);
+                },
+              }
+            : {}),
+        }),
+        patcher: createCrewPatcher({
+          repoDir: repo,
+          exec: execReal,
+          lockedPaths: values.lock ?? [],
+          timeoutSec: 1800,
+          ledger,
+        }),
+        gate: createCrewGate({
+          sonar: createSonarClient(),
+          projectKey: values["sonar-project"] ?? "Sahvendra7_crosscheck",
+          ledger,
+          now: nowDate,
+          sleep: (ms) => sleep(ms),
+        }),
+        integrator: createCrewIntegrator({
+          gh: createGhClient({ repo: FORK_REPO, exec: execReal, cwd: repo }),
+          ledger,
+        }),
+      };
+    }
+
+    const result = await runCrew({
+      dbPath: db,
+      policyPath,
+      policySha: need(values, "policy-sha"),
+      queue,
+      ledger,
+      ladder,
+      now,
+      ...deps,
+      ...(maxUnits !== undefined ? { maxUnits } : {}),
+      ...(stopAt !== undefined ? { stopAt } : {}),
+    });
+    console.log(`run ${result.runId} finished: ${result.reason} ${JSON.stringify(result.counts)}`);
+    return 0;
+  } finally {
+    queue.close?.();
+    state.close();
+    ledger.close();
+  }
+}
+
+function unitsStarted(db: string): number {
+  try {
+    const ledger = openLedger(db);
+    try {
+      return ledger.list({ type: "UNIT_STARTED" }).length;
+    } finally {
+      ledger.close();
+    }
+  } catch {
+    return 0; // the child holds a write lock right now; look again shortly
+  }
+}
+
+function exited(child: ChildProcess): Promise<{ code: number | null; signal: NodeJS.Signals | null }> {
+  return new Promise((res) => child.once("exit", (code, signal) => res({ code, signal })));
+}
+
+async function drill(values: Values): Promise<number> {
+  const db = resolve(need(values, "db"));
+  const policy = resolve(need(values, "policy"));
+  const sha = need(values, "policy-sha");
+  const max = parseMaxUnits(values);
+  const entry = process.argv[1];
+  if (!entry) throw new Error("cannot find the cli entry point");
+  const childArgs = [
+    ...process.execArgv,
+    entry,
+    "run",
+    "--stub-tirion",
+    "--db",
+    db,
+    "--policy",
+    policy,
+    "--policy-sha",
+    sha,
+    ...(max !== undefined ? ["--max-units", String(max)] : []),
+  ];
+  const start = (): ChildProcess => spawn(process.execPath, childArgs, { stdio: "inherit" });
+
+  const before = unitsStarted(db);
+  console.log("drill: starting run 1");
+  const first = start();
+  const firstExit = exited(first);
+  const deadline = Date.now() + 120_000;
+  while (unitsStarted(db) <= before) {
+    if (Date.now() > deadline || first.exitCode !== null) {
+      first.kill("SIGKILL");
+      console.error("drill: run 1 never started a unit (is the queue empty?)");
+      await firstExit;
+      return 1;
+    }
+    await sleep(50);
+  }
+  first.kill("SIGKILL");
+  const killed = await firstExit;
+  console.log(`drill: sent SIGKILL to run 1 mid-unit (exit signal ${killed.signal ?? "none"})`);
+
+  console.log("drill: starting run 2");
+  const second = await exited(start());
+  console.log(`drill: run 2 exited with code ${second.code}`);
+
+  const verdict = verifyRun(db);
+  console.log(JSON.stringify(verdict, null, 2));
+  const ok = verdict.ok && second.code === 0;
+  console.log(ok ? "drill: PASS (no lost work, no duplicate PR or merge)" : "drill: FAIL");
+  return ok ? 0 : 1;
+}
+
+async function main(argv: string[]): Promise<number> {
+  const [command, ...rest] = argv;
+  if (command === undefined || command === "--help" || command === "-h") {
+    console.log(USAGE);
+    return command === undefined ? 1 : 0;
+  }
+  const { values } = parse(rest);
+  switch (command) {
+    case "survey":
+      return survey(values);
+    case "run":
+      return run(values);
+    case "drill":
+      return drill(values);
+    case "verify": {
+      const db = resolve(need(values, "db"));
+      if (!existsSync(db)) throw new Error(`no such db: ${db}`);
+      const result = verifyRun(db);
+      console.log(JSON.stringify(result, null, 2));
+      return result.ok ? 0 : 1;
+    }
+    case "report": {
+      const db = resolve(need(values, "db"));
+      if (!existsSync(db)) throw new Error(`no such db: ${db}`);
+      process.stdout.write(renderMorningReport(db));
+      return 0;
+    }
+    default:
+      console.error(`unknown command: ${command}\n${USAGE}`);
+      return 2;
+  }
+}
+
+main(process.argv.slice(2)).then(
+  (code) => {
+    process.exitCode = code;
+  },
+  (err: unknown) => {
+    console.error(err instanceof Error ? err.message : String(err));
+    process.exitCode = 1;
+  },
+);

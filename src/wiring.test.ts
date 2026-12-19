@@ -1,0 +1,249 @@
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import type { GitHubClient, PrState } from "./integrator.js";
+import { createLadder, type Ladder } from "./ladder.js";
+import { openLedger, type Ledger } from "./ledger.js";
+import type { Exec } from "./patcher.js";
+import type { HttpClient, SeedResult } from "./prober.js";
+import type { PolicyRule } from "./surveyor.js";
+import { openState, type State } from "./state.js";
+import {
+  createStubGate,
+  createStubGitHub,
+  createStubPatcher,
+  createStubProber,
+  createStubSpawn,
+  stubSha,
+} from "./stubs.js";
+import { createCrewGate, createCrewIntegrator, createCrewPatcher, createCrewProber } from "./wiring.js";
+import { makeCertificate } from "./integrator.js";
+
+const RULE: PolicyRule = {
+  id: "GET /api/websites/{websiteId}",
+  method: "GET",
+  path: "/api/websites/{websiteId}",
+  resource: "website",
+  action: "view",
+  routeFile: "r.ts",
+  expect: { owner: "allow", collaborator: "allow", hostile: "deny" },
+};
+
+describe("wiring and stubs", () => {
+  let dir: string;
+  let ledger: Ledger;
+  let state: State;
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), "cc-wiring-"));
+    ledger = openLedger(join(dir, "x.db"));
+    state = openState(join(dir, "x.db"));
+  });
+  afterEach(() => {
+    state.close();
+    ledger.close();
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it("createCrewIntegrator opens a PR once and merges only with both proofs", async () => {
+    const prs = new Map<number, PrState>();
+    let created = 0;
+    const gh: GitHubClient = {
+      async push() {},
+      async findOpenPr() {
+        return undefined;
+      },
+      async createPr() {
+        created++;
+        prs.set(1, { number: 1, headSha: "h1", merged: false, state: "OPEN" });
+        return { number: 1, headSha: "h1" };
+      },
+      async getPr(n) {
+        return prs.get(n) as PrState;
+      },
+      async merge() {
+        return { mergeSha: "m1" };
+      },
+    };
+    const integrator = createCrewIntegrator({ gh, ledger, now: () => new Date(0) });
+    const pr = await integrator.openPr({ unitId: "u", branch: "crosscheck/u", title: "t", body: "b" });
+    await integrator.openPr({ unitId: "u", branch: "crosscheck/u", title: "t", body: "b" });
+    expect(created).toBe(2); // the fake never reports an open PR; the ledger still records one event
+    expect(ledger.list({ type: "PR_OPENED" })).toHaveLength(1);
+
+    const receipt = { pr: 1, headSha: "h1", analyzedSha: "h1", status: "OK" as const, conditions: [], at: "t" };
+    const certificate = makeCertificate({ unitId: "u", ruleId: RULE.id, kind: "test", after: "pass" });
+    const held = await integrator.merge({ unitId: "u", pr: pr.number, certificate, receipt, kind: "fix" });
+    expect(held.kind).toBe("held");
+    const merged = await integrator.merge({ unitId: "u", pr: pr.number, certificate, receipt, kind: "test" });
+    expect(merged).toEqual({ kind: "merged", mergeSha: "m1" });
+  });
+
+  it("createCrewGate passes its timing through and times out with NEEDS_YOU", async () => {
+    let t = 0;
+    const gate = createCrewGate({
+      sonar: async () => {
+        throw new Error("down");
+      },
+      projectKey: "p",
+      ledger,
+      now: () => new Date(t),
+      sleep: async (ms) => {
+        t += ms;
+      },
+      pollMs: 10,
+      timeoutMs: 30,
+    });
+    const receipt = await gate.wait({ unitId: "u1", pr: 4, headSha: "abc" });
+    expect(receipt.status).toBe("TIMEOUT");
+    expect(ledger.list({ type: "NEEDS_YOU" })[0]?.event).toMatchObject({ unitId: "u1" });
+  });
+
+  it("createCrewGate returns a verdict for the exact analyzed SHA", async () => {
+    const gate = createCrewGate({
+      sonar: async (path) =>
+        path.startsWith("/api/project_pull_requests/list")
+          ? { pullRequests: [{ key: "4", commit: { sha: "abc" } }] }
+          : { projectStatus: { status: "OK", conditions: [] } },
+      projectKey: "p",
+      ledger,
+      now: () => new Date(0),
+      sleep: async () => {},
+    });
+    expect((await gate.wait({ unitId: "u1", pr: 4, headSha: "abc" })).status).toBe("OK");
+  });
+
+  it("createCrewPatcher hands the unit to runPatchUnit with the per-call ladder", async () => {
+    const calls: string[][] = [];
+    const exec: Exec = async (_cmd, args) => {
+      calls.push(args);
+      return { code: 1, stdout: "", stderr: "no git" };
+    };
+    const patcher = createCrewPatcher({
+      repoDir: dir,
+      exec,
+      timeoutSec: 5,
+      ledger,
+      baseRef: "main",
+      resultDir: join(dir, "r"),
+      now: () => new Date(0),
+      lockedPaths: ["a"],
+    });
+    const ladder: Ladder = { run: async () => ({ kind: "paused", resumeAt: 1 }), status: async () => ({ activeTierIndex: 0, cooldownUntil: {} }) };
+    const out = await patcher.patch({ unit: { id: "test:x" }, rule: RULE, prompt: "p", ladder });
+    expect(out).toMatchObject({ kind: "failed" });
+    expect(calls[0]).toContain("main");
+    expect(ledger.list({ type: "UNIT_FAILED" })).toHaveLength(1);
+
+    const plain = createCrewPatcher({ repoDir: dir, exec, timeoutSec: 5 });
+    expect(await plain.patch({ unit: { id: "test:y" }, rule: RULE, prompt: "p", ladder })).toMatchObject({ kind: "failed" });
+  });
+
+  it("createCrewProber seeds once, lazily, and probes through the client", async () => {
+    let seeds = 0;
+    const seed = async (): Promise<SeedResult> => {
+      seeds++;
+      const id = (n: string) => ({ id: n, username: n, token: `tok-${n}` });
+      return {
+        identities: { owner: id("o"), collaborator: id("c"), hostile: id("h") },
+        resources: {
+          privateSite: { id: "ps", name: "ps" },
+          teamSite: { id: "ts", name: "ts" },
+          team: { id: "tm", name: "tm", accessCode: "ac" },
+        },
+      };
+    };
+    const seen: string[] = [];
+    const client: HttpClient = async ({ path, token }) => {
+      seen.push(`${path}@${token}`);
+      return { status: token === "tok-h" ? 403 : 200, body: {} };
+    };
+    const prober = createCrewProber({ client, ledger, seed, now: () => new Date(0), resetDb: async () => {} });
+    expect(seeds).toBe(0);
+    const first = await prober.probe(RULE, "before", {});
+    await prober.probe(RULE, "after", {});
+    expect(seeds).toBe(1);
+    expect(first.verdict).toBe("pass");
+    expect(seen).toContain("/api/websites/ps@tok-h");
+    expect(ledger.list({ type: "PROBE_RESULT" })).toHaveLength(6);
+
+    const bare = createCrewProber({ client, ledger, seed });
+    expect((await bare.probe(RULE, "before", {})).verdict).toBe("pass");
+  });
+
+  it("stub spawn writes a result file and exits 0; without --result-file it only exits", async () => {
+    const waits: number[] = [];
+    const spawn = createStubSpawn(5, async (ms) => void waits.push(ms));
+    const file = join(dir, "deep", "r.json");
+    const res = await spawn(["--result-file", file], {});
+    expect(res).toEqual({ code: 0, stderr: "", resultFile: file });
+    expect(JSON.parse(readFileSync(file, "utf8"))).toMatchObject({ exit_classification: "ok", stub: true });
+    expect(await spawn([], {})).toEqual({ code: 0, stderr: "", resultFile: "" });
+    expect(waits).toEqual([5, 5]);
+    expect(existsSync(file)).toBe(true);
+    // default delay and sleep are real but short enough to run
+    expect((await createStubSpawn(1)(["--result-file", join(dir, "z.json")], {})).code).toBe(0);
+  });
+
+  it("stub prober breaches roughly one rule in five before a patch and never after", async () => {
+    const prober = createStubProber(ledger);
+    const rules = Array.from({ length: 60 }, (_, i) => ({ ...RULE, id: `GET /r${i}/{websiteId}` }));
+    const before = await Promise.all(rules.map((r) => prober.probe(r, "before", {})));
+    const breaches = before.filter((o) => o.verdict === "breach");
+    expect(breaches.length).toBeGreaterThan(0);
+    expect(breaches.length).toBeLessThan(60);
+    expect(breaches[0]?.results[0]).toMatchObject({ reason: "deny_allowed", status: 200 });
+    const after = await prober.probe(rules[0] as PolicyRule, "after", {});
+    expect(after.verdict).toBe("pass");
+    expect(ledger.list({ type: "PROBE_RESULT" })).toHaveLength(61);
+    expect((await createStubProber(ledger, () => new Date(0)).probe(RULE, "after", {})).results[0]?.status).toBe(403);
+  });
+
+  it("stub patcher goes through the real ladder and the stub spawn", async () => {
+    const ladder = createLadder({ ledger, state, spawnTirion: createStubSpawn(0) });
+    const patcher = createStubPatcher({ resultDir: join(dir, "res"), cwd: dir });
+    const out = await patcher.patch({ unit: { id: "test:GET /a" }, rule: RULE, prompt: "p", ladder });
+    expect(out).toEqual({
+      kind: "ok",
+      branch: "crosscheck/test-GET-a",
+      headSha: stubSha("crosscheck/test-GET-a"),
+      committed: true,
+    });
+
+    const failing = createLadder({
+      ledger,
+      state,
+      spawnTirion: async () => ({ code: 2, stderr: "bad", resultFile: "" }),
+      readResult: () => undefined,
+    });
+    expect(await patcher.patch({ unit: { id: "u2" }, rule: RULE, prompt: "p", ladder: failing })).toMatchObject({ kind: "failed" });
+
+    const paused: Ladder = { run: async () => ({ kind: "paused", resumeAt: 9 }), status: async () => ({ activeTierIndex: 0, cooldownUntil: {} }) };
+    expect(await patcher.patch({ unit: { id: "u3" }, rule: RULE, prompt: "p", ladder: paused })).toEqual({ kind: "paused", resumeAt: 9 });
+  });
+
+  it("stub gate records an OK verdict for the exact head", async () => {
+    const receipt = await createStubGate(ledger, () => new Date(0)).wait({ unitId: "u", pr: 3, headSha: "h" });
+    expect(receipt).toMatchObject({ status: "OK", analyzedSha: "h" });
+    expect(ledger.list({ type: "GATE_VERDICT" })).toHaveLength(1);
+    await createStubGate(ledger).wait({ unitId: "u", pr: 3, headSha: "h" });
+  });
+
+  it("stub GitHub persists PRs in state so a restarted process sees them", async () => {
+    const gh = createStubGitHub(state);
+    await gh.push("b");
+    expect(await gh.findOpenPr("crosscheck/a")).toBeUndefined();
+    const pr = await gh.createPr({ head: "crosscheck/a", base: "master", title: "t", body: "b" });
+    expect(pr.headSha).toBe(stubSha("crosscheck/a"));
+    expect(await gh.findOpenPr("crosscheck/a")).toEqual(pr);
+    expect(await gh.getPr(pr.number)).toMatchObject({ merged: false, state: "OPEN" });
+    expect((await gh.merge(pr.number, { sha: pr.headSha })).mergeSha).toBe(stubSha(`merge-${pr.number}`));
+    expect(await gh.getPr(pr.number)).toMatchObject({ merged: true });
+    expect(await gh.findOpenPr("crosscheck/a")).toBeUndefined();
+    await expect(gh.getPr(1)).rejects.toThrow(/does not exist/);
+
+    // a second connection to the same db stands for the restarted process
+    const again = createStubGitHub(openState(join(dir, "x.db")));
+    expect(await again.getPr(pr.number)).toMatchObject({ merged: true });
+  });
+});

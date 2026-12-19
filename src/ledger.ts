@@ -2,8 +2,9 @@ import { createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 
 export type LedgerEvent =
-  | { type: "RUN_STARTED"; at: string; runId: string; target?: string }
+  | { type: "RUN_STARTED"; at: string; runId: string; target?: string; policySha?: string }
   | { type: "UNIT_QUEUED"; at: string; unitId: string; detail?: Record<string, unknown> }
+  | { type: "UNIT_STARTED"; at: string; unitId: string; runId?: string; attempt?: number }
   | { type: "UNIT_DONE"; at: string; unitId: string; detail?: Record<string, unknown> }
   | { type: "UNIT_FAILED"; at: string; unitId: string; reason: string }
   | {
@@ -38,7 +39,14 @@ export type LedgerEvent =
     }
   | { type: "MERGED"; at: string; unitId: string; pr: number; mergeSha: string }
   | { type: "NEEDS_YOU"; at: string; unitId: string; reason: string }
-  | { type: "RUN_FINISHED"; at: string; runId?: string; summary?: Record<string, unknown> };
+  | {
+      type: "RUN_FINISHED";
+      at: string;
+      runId?: string;
+      reason?: string;
+      counts?: Record<string, number>;
+      summary?: Record<string, unknown>;
+    };
 
 export interface LedgerEntry {
   seq: number;

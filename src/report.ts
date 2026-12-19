@@ -1,0 +1,104 @@
+import { openLedger, type LedgerEvent } from "./ledger.js";
+
+type Of<T extends LedgerEvent["type"]> = Extract<LedgerEvent, { type: T }>;
+
+const code = (text: string | number): string => `\`${String(text).replace(/`/g, "'")}\``;
+
+function bullets(lines: string[], empty: string): string[] {
+  return lines.length > 0 ? lines.map((l) => `- ${l}`) : [empty];
+}
+
+/** The Morning Report, built only from the ledger (no clock, no network, no other state). */
+export function renderMorningReport(dbPath: string): string {
+  const ledger = openLedger(dbPath);
+  try {
+    const entries = ledger.list();
+    const chain = ledger.verifyChain();
+    const events = entries.map((e) => e.event);
+    const of = <T extends LedgerEvent["type"]>(type: T): Of<T>[] =>
+      events.filter((e): e is Of<T> => e.type === type);
+
+    const starts = of("RUN_STARTED");
+    const finishes = of("RUN_FINISHED");
+    const queued = new Set(of("UNIT_QUEUED").map((e) => e.unitId));
+    const done = new Set(of("UNIT_DONE").map((e) => e.unitId));
+    const failedEvents = of("UNIT_FAILED");
+    const failed = new Set(failedEvents.map((e) => e.unitId));
+
+    const window: string[] = [];
+    const first = starts[0];
+    const lastFinish = finishes[finishes.length - 1];
+    if (!first) {
+      window.push("No run has started.");
+    } else {
+      window.push(`Started: ${first.at}`);
+      const finished = lastFinish !== undefined && lastFinish.at >= (starts[starts.length - 1] as Of<"RUN_STARTED">).at;
+      window.push(
+        finished
+          ? `Finished: ${lastFinish.at}${lastFinish.reason ? ` (${lastFinish.reason})` : ""}`
+          : "Finished: not recorded (the last run did not finish)",
+      );
+      window.push(`Runs: ${starts.length} started, ${finishes.length} finished`);
+    }
+
+    const seenBreach = new Set<string>();
+    const breaches: string[] = [];
+    for (const probe of of("PROBE_RESULT")) {
+      if (probe.verdict !== "breach") continue;
+      const d = probe.detail ?? {};
+      const line = `${code(String(d["ruleId"] ?? probe.unitId))} as ${String(d["identity"] ?? "?")}: status ${String(d["status"] ?? "?")}${
+        d["reason"] ? ` (${String(d["reason"])})` : ""
+      }`;
+      if (seenBreach.has(line)) continue;
+      seenBreach.add(line);
+      breaches.push(line);
+    }
+
+    const gateByPr = new Map<number, Of<"GATE_VERDICT">>();
+    for (const g of of("GATE_VERDICT")) gateByPr.set(g.pr, g);
+    const opened = of("PR_OPENED").map((e) => {
+      const gate = gateByPr.get(e.number);
+      return `#${e.number} for ${code(e.unitId)} at ${code(e.headSha)}${gate ? `, gate ${gate.status}` : ""}`;
+    });
+    const merged = of("MERGED").map((e) => `#${e.pr} for ${code(e.unitId)}, merge commit ${code(e.mergeSha)}`);
+
+    const fallbacks = of("PROVIDER_FALLBACK").map(
+      (e) => `${e.at}: ${code(e.from)} -> ${e.to === null ? "none" : code(e.to)} on ${code(e.unitId)}: ${e.reason}`,
+    );
+    const escalations = of("ESCALATED_PROVIDER_EXHAUSTED").map((e) => {
+      const until = Object.entries(e.cooldownUntil)
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([profile, ms]) => `${profile} until ${new Date(ms).toISOString()}`)
+        .join(", ");
+      return `${e.at}: all providers exhausted on ${code(e.unitId)} (${until})`;
+    });
+    const needsYou = of("NEEDS_YOU").map((e) => `${code(e.unitId)}: ${e.reason}`);
+
+    const chainLine = chain.ok
+      ? `OK: ${chain.checked} events, hash chain intact`
+      : `BROKEN at seq ${chain.brokenAt} (${chain.reason}) after ${chain.checked} valid events`;
+
+    const out: string[] = ["# CrossCheck Morning Report", ""];
+    const section = (title: string, body: string[]): void => {
+      out.push(`## ${title}`, "", ...body, "");
+    };
+
+    section("Run window", bullets(window, ""));
+    section("Units", [
+      `- Queued: ${queued.size}`,
+      `- Done: ${done.size}`,
+      `- Failed: ${failed.size}`,
+      ...failedEvents.map((e) => `  - ${code(e.unitId)}: ${e.reason}`),
+    ]);
+    section(`Breaches found (${breaches.length})`, bullets(breaches, "None."));
+    section(`PRs opened (${opened.length})`, bullets(opened, "None."));
+    section(`PRs merged (${merged.length})`, bullets(merged, "None."));
+    section(`Provider fallbacks (${fallbacks.length})`, bullets(fallbacks, "None."));
+    section(`Escalations: providers exhausted (${escalations.length})`, bullets(escalations, "None."));
+    section("Needs you", bullets(needsYou, "Nothing needs you."));
+    section("Chain verification", [chainLine]);
+    return `${out.join("\n").trimEnd()}\n`;
+  } finally {
+    ledger.close();
+  }
+}

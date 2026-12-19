@@ -1,0 +1,125 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { openLedger, type LedgerEvent } from "./ledger.js";
+import { renderMorningReport } from "./report.js";
+
+const at = (m: number): string => new Date(Date.UTC(2026, 0, 1, 2, m)).toISOString();
+
+describe("renderMorningReport", () => {
+  let dir: string;
+  let db: string;
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), "cc-report-"));
+    db = join(dir, "x.db");
+  });
+  afterEach(() => rmSync(dir, { recursive: true, force: true }));
+
+  function seed(events: LedgerEvent[]): void {
+    const ledger = openLedger(db);
+    for (const e of events) ledger.append(e);
+    ledger.close();
+  }
+
+  it("says so when nothing has run", () => {
+    const md = renderMorningReport(db);
+    expect(md).toContain("# CrossCheck Morning Report");
+    expect(md).toContain("No run has started.");
+    expect(md).toContain("Nothing needs you.");
+    expect(md).toContain("OK: 0 events, hash chain intact");
+  });
+
+  it("renders fallbacks, merges, breaches and Needs-you from a seeded ledger", () => {
+    seed([
+      { type: "RUN_STARTED", at: at(0), runId: "r1" },
+      { type: "UNIT_QUEUED", at: at(0), unitId: "test:GET /a" },
+      { type: "UNIT_QUEUED", at: at(0), unitId: "test:GET /b" },
+      {
+        type: "PROBE_RESULT",
+        at: at(1),
+        unitId: "test:GET /a",
+        verdict: "breach",
+        detail: { ruleId: "GET /a", identity: "hostile", status: 200, reason: "deny_allowed" },
+      },
+      {
+        type: "PROBE_RESULT",
+        at: at(1),
+        unitId: "test:GET /a",
+        verdict: "breach",
+        detail: { ruleId: "GET /a", identity: "hostile", status: 200, reason: "deny_allowed" },
+      },
+      { type: "PROBE_RESULT", at: at(1), unitId: "test:GET /b", verdict: "breach" },
+      { type: "PROBE_RESULT", at: at(1), unitId: "test:GET /b", verdict: "pass" },
+      { type: "PROVIDER_FALLBACK", at: at(2), unitId: "test:GET /a", from: "claude_code", to: "github-copilot", reason: "exit 1: rate limit" },
+      { type: "PROVIDER_FALLBACK", at: at(3), unitId: "test:GET /b", from: "google", to: null, reason: "exit 75" },
+      {
+        type: "ESCALATED_PROVIDER_EXHAUSTED",
+        at: at(3),
+        unitId: "test:GET /b",
+        cooldownUntil: { google: Date.UTC(2026, 0, 1, 4), claude_code: Date.UTC(2026, 0, 1, 3) },
+      },
+      { type: "PR_OPENED", at: at(4), unitId: "test:GET /a", number: 12, headSha: "abc123" },
+      { type: "PR_OPENED", at: at(4), unitId: "test:GET /b", number: 13, headSha: "def456" },
+      { type: "GATE_VERDICT", at: at(5), pr: 12, headSha: "abc123", analyzedSha: "abc123", status: "OK" },
+      { type: "MERGED", at: at(6), unitId: "test:GET /a", pr: 12, mergeSha: "feed01" },
+      { type: "UNIT_DONE", at: at(6), unitId: "test:GET /a" },
+      { type: "UNIT_FAILED", at: at(7), unitId: "test:GET /b", reason: "gate_timeout" },
+      { type: "NEEDS_YOU", at: at(7), unitId: "test:GET /b", reason: "Sign in again: claude auth login" },
+      { type: "RUN_FINISHED", at: at(8), runId: "r1", reason: "queue_empty" },
+    ]);
+    const md = renderMorningReport(db);
+    expect(md).toContain("Started: " + at(0));
+    expect(md).toContain("Finished: " + at(8) + " (queue_empty)");
+    expect(md).toContain("- Queued: 2");
+    expect(md).toContain("- Done: 1");
+    expect(md).toContain("- Failed: 1");
+    expect(md).toContain("`test:GET /b`: gate_timeout");
+    expect(md).toContain("## Breaches found (2)");
+    expect(md).toContain("`GET /a` as hostile: status 200 (deny_allowed)");
+    expect(md).toContain("`test:GET /b` as ?: status ?");
+    expect(md).toContain("## PRs opened (2)");
+    expect(md).toContain("#12 for `test:GET /a` at `abc123`, gate OK");
+    expect(md).toContain("#13 for `test:GET /b` at `def456`\n");
+    expect(md).toContain("## PRs merged (1)");
+    expect(md).toContain("#12 for `test:GET /a`, merge commit `feed01`");
+    expect(md).toContain("## Provider fallbacks (2)");
+    expect(md).toContain("`claude_code` -> `github-copilot` on `test:GET /a`: exit 1: rate limit");
+    expect(md).toContain("`google` -> none on `test:GET /b`: exit 75");
+    expect(md).toContain("## Escalations: providers exhausted (1)");
+    expect(md).toContain("claude_code until 2026-01-01T03:00:00.000Z, google until 2026-01-01T04:00:00.000Z");
+    expect(md).toContain("## Needs you\n\n- `test:GET /b`: Sign in again: claude auth login");
+    expect(md).toContain("OK: 18 events, hash chain intact");
+  });
+
+  it("notes a run that never finished", () => {
+    seed([
+      { type: "RUN_STARTED", at: at(0), runId: "r1" },
+      { type: "RUN_FINISHED", at: at(1), runId: "r1" },
+      { type: "RUN_STARTED", at: at(2), runId: "r2" },
+    ]);
+    const md = renderMorningReport(db);
+    expect(md).toContain("Finished: not recorded");
+    expect(md).toContain("Runs: 2 started, 1 finished");
+  });
+
+  it("prints a finish time without a reason", () => {
+    seed([
+      { type: "RUN_STARTED", at: at(0), runId: "r1" },
+      { type: "RUN_FINISHED", at: at(1), runId: "r1" },
+    ]);
+    expect(renderMorningReport(db)).toContain(`Finished: ${at(1)}\n`);
+  });
+
+  it("shows a broken chain", () => {
+    seed([
+      { type: "UNIT_QUEUED", at: at(0), unitId: "u1" },
+      { type: "UNIT_QUEUED", at: at(0), unitId: "u2" },
+    ]);
+    const raw = new DatabaseSync(db);
+    raw.prepare("DELETE FROM cc_ledger WHERE seq = 0").run();
+    raw.close();
+    expect(renderMorningReport(db)).toContain("BROKEN at seq 1 (non_contiguous_seq) after 0 valid events");
+  });
+});

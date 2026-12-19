@@ -1,0 +1,462 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import type { WorkQueue } from "@future-agi/omega-core";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import type { SonarReceipt } from "./gatekeeper.js";
+import type { GitHubClient, PrState } from "./integrator.js";
+import type { Ladder } from "./ladder.js";
+import { openLedger, type Ledger, type LedgerEvent } from "./ledger.js";
+import type { PatchOutcome } from "./patcher.js";
+import type { RuleOutcome, RuleVerdict } from "./prober.js";
+import {
+  buildPrompt,
+  runCrew,
+  type CrewGate,
+  type CrewIntegrator,
+  type CrewPatcher,
+  type CrewProber,
+  type RunCrewOptions,
+} from "./run.js";
+import { openState } from "./state.js";
+import { openUnitQueue, queueUnits, writePolicy, type Policy, type PolicyRule } from "./surveyor.js";
+import { createCrewIntegrator } from "./wiring.js";
+import { verifyRun } from "./verify.js";
+
+const T0 = Date.parse("2026-03-01T00:00:00.000Z");
+
+function rule(path: string, over: Partial<PolicyRule> = {}): PolicyRule {
+  return {
+    id: `GET ${path}`,
+    method: "GET",
+    path,
+    resource: "website",
+    action: "view",
+    routeFile: "src/app/api/x/route.ts",
+    expect: { owner: "allow", collaborator: "allow", hostile: "deny" },
+    ...over,
+  };
+}
+
+const RULE_A = rule("/api/a/{websiteId}");
+const RULE_B = rule("/api/b/{websiteId}");
+
+function outcome(r: PolicyRule, verdict: RuleVerdict, reason?: string): RuleOutcome {
+  return {
+    ruleId: r.id,
+    verdict,
+    results:
+      verdict === "pass" || verdict === "skipped"
+        ? []
+        : [{ identity: "hostile", expect: "deny", method: "GET", path: r.path, status: 200, verdict, ...(reason ? { reason } : {}) }],
+    ...(verdict === "skipped" ? { reason: "no ids" } : {}),
+  };
+}
+
+/** A fake GitHub that outlives "processes": it stands for the remote. */
+function fakeGitHub(): GitHubClient & { created: string[]; merges: number[]; prs: Map<number, PrState> } {
+  const prs = new Map<number, PrState>();
+  const byHead = new Map<string, number>();
+  const created: string[] = [];
+  const merges: number[] = [];
+  return {
+    created,
+    merges,
+    prs,
+    async push() {},
+    async findOpenPr(head) {
+      const n = byHead.get(head);
+      const pr = n === undefined ? undefined : prs.get(n);
+      return pr && !pr.merged ? { number: pr.number, headSha: pr.headSha } : undefined;
+    },
+    async createPr({ head }) {
+      const number = 100 + prs.size;
+      created.push(head);
+      byHead.set(head, number);
+      prs.set(number, { number, headSha: `sha-${head}`, merged: false, state: "OPEN" });
+      return { number, headSha: `sha-${head}` };
+    },
+    async getPr(number) {
+      const pr = prs.get(number);
+      if (!pr) throw new Error("no such PR");
+      return pr;
+    },
+    async merge(number) {
+      merges.push(number);
+      const pr = prs.get(number) as PrState;
+      prs.set(number, { ...pr, merged: true, state: "MERGED" });
+      return { mergeSha: `merge-${number}` };
+    },
+  };
+}
+
+const ladder: Ladder = {
+  run: async () => {
+    throw new Error("the fake patcher never reaches the ladder");
+  },
+  status: async () => ({ activeTierIndex: 0, cooldownUntil: {} }),
+};
+
+describe("runCrew", () => {
+  let dir: string;
+  let db: string;
+  let clock: number;
+  let ledger: Ledger;
+  let queue: WorkQueue;
+  let policyPath: string;
+  let policySha: string;
+  let gh: ReturnType<typeof fakeGitHub>;
+  let probes: { rule: string; phase: string }[];
+  let patches: string[];
+  let prompts: string[];
+  let verdicts: Record<string, RuleVerdict>;
+  let afterVerdict: RuleVerdict;
+  let patchScript: (unitId: string) => PatchOutcome;
+  let gateStatus: SonarReceipt["status"];
+  let gateHook: () => void;
+
+  const prober: CrewProber = {
+    async probe(r, phase) {
+      probes.push({ rule: r.id, phase });
+      return outcome(r, phase === "after" ? afterVerdict : (verdicts[r.id] ?? "pass"), "deny_allowed");
+    },
+  };
+  const patcher: CrewPatcher = {
+    async patch({ unit, prompt }) {
+      patches.push(unit.id);
+      prompts.push(prompt);
+      return patchScript(unit.id);
+    },
+  };
+  const gate: CrewGate = {
+    async wait({ pr, headSha }) {
+      gateHook();
+      return {
+        pr,
+        headSha,
+        analyzedSha: gateStatus === "TIMEOUT" ? "" : headSha,
+        status: gateStatus,
+        conditions: [],
+        at: new Date(clock).toISOString(),
+      };
+    },
+  };
+
+  const events = (type: LedgerEvent["type"]): LedgerEvent[] => ledger.list({ type }).map((e) => e.event);
+
+  function options(over: Partial<RunCrewOptions> = {}): RunCrewOptions {
+    return {
+      dbPath: db,
+      policyPath,
+      policySha,
+      queue,
+      ledger,
+      ladder,
+      prober,
+      patcher,
+      gate,
+      integrator: createCrewIntegrator({ gh, ledger, now: () => new Date(clock) }),
+      now: () => clock,
+      ...over,
+    };
+  }
+
+  function seed(rules: PolicyRule[]): void {
+    const policy: Policy = { version: 1, generatedFrom: { spec: "s", roles: "r" }, rules };
+    policySha = writePolicy(policy, policyPath);
+    queueUnits({ policy, ledger, queue, now: () => new Date(clock) });
+  }
+
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), "cc-run-"));
+    db = join(dir, "crosscheck.db");
+    policyPath = join(dir, "policy.json");
+    clock = T0;
+    ledger = openLedger(db);
+    queue = openUnitQueue(db, () => clock);
+    gh = fakeGitHub();
+    probes = [];
+    patches = [];
+    prompts = [];
+    verdicts = {};
+    afterVerdict = "pass";
+    gateStatus = "OK";
+    gateHook = () => {};
+    patchScript = (id) => ({ kind: "ok", branch: `crosscheck/${id}`, headSha: `head-${id}`, committed: true });
+  });
+  afterEach(() => {
+    queue.close?.();
+    ledger.close();
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it("runs every unit through probe, patch, PR, gate and merge", async () => {
+    seed([RULE_A, RULE_B]);
+    const res = await runCrew(options());
+    expect(res.reason).toBe("queue_empty");
+    expect(res.counts).toMatchObject({ processed: 2, done: 2, failed: 0, merged: 2, held: 0 });
+    expect(events("RUN_STARTED")).toHaveLength(1);
+    expect(events("RUN_STARTED")[0]).toMatchObject({ policySha });
+    expect(events("UNIT_STARTED")).toHaveLength(2);
+    expect(events("PR_OPENED")).toHaveLength(2);
+    expect(events("MERGED")).toHaveLength(2);
+    expect(events("UNIT_DONE")).toHaveLength(2);
+    expect(events("RUN_FINISHED")[0]).toMatchObject({ reason: "queue_empty", counts: { merged: 2 } });
+    expect(queue.list({ state: "done" })).toHaveLength(2);
+    expect(prompts[0]).toContain("regression test");
+    expect(verifyRun(db).ok).toBe(true);
+  });
+
+  it("treats a breach as a fix unit: re-probes after the patch and holds the PR for a human", async () => {
+    verdicts[RULE_A.id] = "breach";
+    seed([RULE_A]);
+    const res = await runCrew(options());
+    expect(res.counts).toMatchObject({ done: 1, held: 1, merged: 0 });
+    expect(probes.map((p) => p.phase)).toEqual(["before", "after"]);
+    expect(prompts[0]).toContain("cross-user authorization gap");
+    expect(gh.merges).toEqual([]);
+    const needs = events("NEEDS_YOU");
+    expect(needs).toHaveLength(1);
+    expect(events("UNIT_DONE")[0]).toMatchObject({ detail: { held: true, kind: "fix" } });
+  });
+
+  it("holds a fix whose after-probe still fails the certificate", async () => {
+    verdicts[RULE_A.id] = "breach";
+    afterVerdict = "breach";
+    seed([RULE_A]);
+    const res = await runCrew(options({ integrator: createCrewIntegrator({ gh, ledger, autoMergeFixes: true }) }));
+    expect(res.counts).toMatchObject({ held: 1, merged: 0 });
+    expect(gh.merges).toEqual([]);
+  });
+
+  it("merges a proven fix when fixes may auto-merge", async () => {
+    verdicts[RULE_A.id] = "breach";
+    seed([RULE_A]);
+    const res = await runCrew(options({ integrator: createCrewIntegrator({ gh, ledger, autoMergeFixes: true }) }));
+    expect(res.counts).toMatchObject({ merged: 1, held: 0 });
+  });
+
+  it("announces a held test PR once when the gate does not pass", async () => {
+    gateStatus = "ERROR";
+    seed([RULE_A]);
+    const res = await runCrew(options());
+    expect(res.counts).toMatchObject({ held: 1, merged: 0, done: 1 });
+    expect(events("NEEDS_YOU")).toHaveLength(1);
+    expect(gh.merges).toEqual([]);
+  });
+
+  it("finishes skipped rules, and fails broken probes, failed patches, empty patches and unknown rules", async () => {
+    const skipped = rule("/api/s/{websiteId}");
+    const broken = rule("/api/br/{websiteId}");
+    const failing = rule("/api/f/{websiteId}");
+    const empty = rule("/api/e/{websiteId}");
+    verdicts[skipped.id] = "skipped";
+    verdicts[broken.id] = "broken";
+    patchScript = (id) =>
+      id === `test:${failing.id}`
+        ? { kind: "failed", reason: "worktree_failed: boom" }
+        : { kind: "ok", branch: "b", headSha: "h", committed: false };
+    seed([skipped, broken, failing, empty]);
+    queue.enqueue({ idempotencyKey: "test:ghost", kind: "test", payload: { ruleId: "ghost" } }, { now: clock });
+
+    const res = await runCrew(options());
+    expect(res.counts).toMatchObject({ processed: 5, done: 1, failed: 4 });
+    const reasons = events("UNIT_FAILED").map((e) => (e as { reason: string }).reason);
+    expect(reasons).toEqual(
+      expect.arrayContaining([
+        "probe_broken: hostile:deny_allowed",
+        "worktree_failed: boom",
+        "no_changes: tirion produced no edits",
+        "unknown_rule: ghost",
+      ]),
+    );
+    expect(events("UNIT_DONE")[0]).toMatchObject({ detail: { skipped: true, reason: "no ids" } });
+    expect(queue.list({ state: "failed" })).toHaveLength(4);
+  });
+
+  it("defers the unit and stops cleanly when the ladder is paused, then resumes later", async () => {
+    seed([RULE_A, RULE_B]);
+    const resumeAt = T0 + 60_000;
+    patchScript = () => ({ kind: "paused", resumeAt });
+    const first = await runCrew(options());
+    expect(first.reason).toBe("providers_cooling_down");
+    expect(first.counts).toMatchObject({ processed: 1, deferred: 1, done: 0 });
+    expect(queue.list({ state: "queued" })).toHaveLength(2);
+    expect(queue.list({ state: "queued" }).find((i) => i.notBefore !== undefined)?.notBefore).toBe(resumeAt);
+    expect(events("RUN_FINISHED")[0]).toMatchObject({ reason: "providers_cooling_down" });
+
+    // Still cooling down: the deferred unit is not leasable, the other one runs into the same pause.
+    clock = T0 + 1_000;
+    const second = await runCrew(options());
+    expect(second.reason).toBe("providers_cooling_down");
+
+    clock = resumeAt + 1;
+    patchScript = (id) => ({ kind: "ok", branch: `crosscheck/${id}`, headSha: "h", committed: true });
+    const third = await runCrew(options());
+    expect(third.reason).toBe("queue_empty");
+    expect(queue.list({ state: "done" })).toHaveLength(2);
+    expect(verifyRun(db).ok).toBe(true);
+  });
+
+  it("reports units_deferred when only not-yet-leasable units remain", async () => {
+    seed([RULE_A]);
+    patchScript = () => ({ kind: "paused", resumeAt: T0 + 60_000 });
+    await runCrew(options());
+    const again = await runCrew(options({ maxUnits: 5 }));
+    expect(again.reason).toBe("units_deferred");
+  });
+
+  it("honours maxUnits and stopAt", async () => {
+    seed([RULE_A, RULE_B]);
+    const limited = await runCrew(options({ maxUnits: 1 }));
+    expect(limited.reason).toBe("max_units");
+    expect(limited.counts["processed"]).toBe(1);
+    const stopped = await runCrew(options({ stopAt: clock }));
+    expect(stopped.reason).toBe("stop_at");
+    expect(stopped.counts["processed"]).toBe(0);
+    expect(queue.list({ state: "queued" })).toHaveLength(1);
+  });
+
+  it("rejects a policy whose hash differs from the pre-registered one", async () => {
+    seed([RULE_A]);
+    await expect(runCrew(options({ policySha: "0".repeat(64) }))).rejects.toThrow(/policy hash mismatch/);
+    expect(events("RUN_STARTED")).toHaveLength(0);
+  });
+
+  describe("crash recovery", () => {
+    it("a crash after the PR is opened leaves no duplicate PR, patch or merge on the next run", async () => {
+      seed([RULE_A, RULE_B]);
+      let crash = true;
+      gateHook = () => {
+        if (crash) {
+          crash = false;
+          throw new Error("simulated SIGKILL");
+        }
+      };
+      await expect(runCrew(options())).rejects.toThrow("simulated SIGKILL");
+      expect(events("RUN_FINISHED")).toHaveLength(0);
+      expect(queue.list({ state: "leased" })).toHaveLength(1);
+      expect(events("PR_OPENED")).toHaveLength(1);
+
+      const res = await runCrew(options());
+      expect(res.reason).toBe("queue_empty");
+      expect(res.counts).toMatchObject({ recovered: 1, done: 2, merged: 2 });
+      expect(patches).toHaveLength(2); // the crashed unit was not patched again
+      expect(gh.created).toHaveLength(2);
+      expect(gh.merges).toHaveLength(2);
+      expect(events("PR_OPENED")).toHaveLength(2);
+      expect(events("MERGED")).toHaveLength(2);
+      const verdict = verifyRun(db);
+      expect(verdict).toMatchObject({ ok: true, duplicatePrs: [], duplicateMerges: [], unitsDone: 2 });
+    });
+
+    it("a crash between the merge and the lease completion does not merge again", async () => {
+      seed([RULE_A]);
+      const inner = createCrewIntegrator({ gh, ledger });
+      let crash = true;
+      const integrator: CrewIntegrator = {
+        openPr: (i) => inner.openPr(i),
+        async merge(i) {
+          const out = await inner.merge(i);
+          if (crash) {
+            crash = false;
+            throw new Error("killed after merge");
+          }
+          return out;
+        },
+      };
+      await expect(runCrew(options({ integrator }))).rejects.toThrow("killed after merge");
+      const res = await runCrew(options({ integrator }));
+      expect(res.counts).toMatchObject({ done: 1, merged: 1 });
+      expect(gh.merges).toHaveLength(1);
+      expect(events("MERGED")).toHaveLength(1);
+      expect(verifyRun(db).ok).toBe(true);
+    });
+
+    it("a crash after the PR event but before the progress save reuses the ledger's PR", async () => {
+      seed([RULE_A]);
+      const inner = createCrewIntegrator({ gh, ledger });
+      let crash = true;
+      const integrator: CrewIntegrator = {
+        merge: (i) => inner.merge(i),
+        async openPr(i) {
+          const pr = await inner.openPr(i);
+          if (crash) {
+            crash = false;
+            throw new Error("killed after PR event");
+          }
+          return pr;
+        },
+      };
+      await expect(runCrew(options({ integrator }))).rejects.toThrow("killed after PR event");
+      // Progress survived only up to the patch; the PR comes back from the ledger.
+      const res = await runCrew(options({ integrator }));
+      expect(res.counts).toMatchObject({ done: 1, merged: 1 });
+      expect(gh.created).toHaveLength(1);
+      expect(patches).toHaveLength(1);
+      expect(events("PR_OPENED")).toHaveLength(1);
+    });
+
+    it("completes a lease whose verdict is already in the ledger without running the unit", async () => {
+      seed([RULE_A, RULE_B]);
+      ledger.append({ type: "UNIT_DONE", at: new Date(clock).toISOString(), unitId: `test:${RULE_A.id}` });
+      ledger.append({ type: "UNIT_FAILED", at: new Date(clock).toISOString(), unitId: `test:${RULE_B.id}`, reason: "earlier" });
+      const res = await runCrew(options());
+      expect(res.counts["processed"]).toBe(2);
+      expect(probes).toEqual([]);
+      expect(queue.list({ state: "done" })).toHaveLength(1);
+      expect(queue.list({ state: "failed" })).toHaveLength(1);
+    });
+
+    it("fails a unit whose retries are exhausted after repeated crashes", async () => {
+      queue.enqueue(
+        { idempotencyKey: "test:doomed", kind: "test", payload: { ruleId: RULE_A.id }, maxAttempts: 1 },
+        { now: clock },
+      );
+      seed([RULE_A]);
+      const leased = queue.lease("w", { now: clock, idempotencyKey: "test:doomed" });
+      expect(leased).toBeDefined();
+      // A second crash on the same unit exhausts its single retry.
+      queue.expireLeases({ now: clock + 10 * 60_000 });
+      const again = queue.lease("w", { now: clock + 10 * 60_000, idempotencyKey: "test:doomed" });
+      expect(again).toBeDefined();
+      const res = await runCrew(options({ now: () => clock + 20 * 60_000 }));
+      expect(res.counts["recovered"]).toBe(1);
+      expect(events("UNIT_FAILED")[0]).toMatchObject({ unitId: "test:doomed" });
+      expect((events("UNIT_FAILED")[0] as { reason: string }).reason).toMatch(/^retries_exhausted/);
+      expect(queue.list({ state: "dead" })).toHaveLength(1);
+    });
+
+    it("accepts an injected state store and leaves it open", async () => {
+      seed([RULE_A]);
+      const state = openState(db);
+      const res = await runCrew(options({ state }));
+      expect(res.counts["merged"]).toBe(1);
+      expect(await state.get(`unit:test:${RULE_A.id}`)).toMatchObject({ before: "pass" });
+      state.close();
+    });
+  });
+
+  it("reports an already merged PR as merged work", async () => {
+    seed([RULE_A]);
+    const integrator: CrewIntegrator = {
+      openPr: async () => ({ number: 7, headSha: "h" }),
+      merge: async () => ({ kind: "already_merged" }),
+    };
+    const res = await runCrew(options({ integrator }));
+    expect(res.counts).toMatchObject({ merged: 1, done: 1 });
+    expect(events("UNIT_DONE")[0]).toMatchObject({ detail: { alreadyMerged: true } });
+  });
+});
+
+describe("buildPrompt", () => {
+  it("names the rule, the route file and the permission file for a fix", () => {
+    const text = buildPrompt(RULE_A, "fix");
+    expect(text).toContain(RULE_A.id);
+    expect(text).toContain("src/permissions/website.ts");
+    expect(text).toContain("src/app/api/x/route.ts");
+  });
+  it("asks only for tests for a test unit", () => {
+    expect(buildPrompt(RULE_A, "test")).toContain("add or edit test files only");
+  });
+});
