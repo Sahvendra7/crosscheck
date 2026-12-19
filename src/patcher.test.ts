@@ -203,6 +203,12 @@ describe("buildSandboxEnv", () => {
     });
     expect(buildSandboxEnv({}, {})).toEqual({});
   });
+  it("keeps USER, LOGNAME and TMPDIR when the host sets them, and omits them when not", () => {
+    const user = { USER: "u", LOGNAME: "l", TMPDIR: "/host/tmp" };
+    expect(buildSandboxEnv({}, { ...host, ...user })).toEqual({ PATH: "/host/bin", HOME: "/host/home", ...user });
+    const env = buildSandboxEnv({}, host);
+    for (const key of Object.keys(user)) expect(env).not.toHaveProperty(key);
+  });
   it("includes the Gemini key only when the host sets it", () => {
     expect(buildSandboxEnv({}, { ...host, GEMINI_API_KEY: "k" })).toHaveProperty("GEMINI_API_KEY", "k");
     expect(buildSandboxEnv({}, host)).not.toHaveProperty("GEMINI_API_KEY");
@@ -216,14 +222,23 @@ describe("createSandboxedSpawn", () => {
       "const fs=require('fs');" +
       "fs.writeFileSync(process.argv[1],JSON.stringify({cwd:process.cwd(),gh:process.env.GITHUB_TOKEN??null," +
       "sonar:process.env.SONAR_TOKEN??null,profile:process.env.TIRION_BUILD_PROVIDER_PROFILE??null," +
-      "gemini:process.env.GEMINI_API_KEY??null}));process.stderr.write('bye');process.exit(7)";
+      "gemini:process.env.GEMINI_API_KEY??null,user:process.env.USER??null,logname:process.env.LOGNAME??null," +
+      "tmp:process.env.TMPDIR??null}));process.stderr.write('bye');process.exit(7)";
     const out = join(dir, "env.json");
     const worktree = join(dir, "wt");
     mkdirSync(worktree);
     const spawnTirion = createSandboxedSpawn({
       worktree,
       command: process.execPath,
-      hostEnv: { PATH: process.env.PATH, HOME: process.env.HOME, GITHUB_TOKEN: "x", SONAR_TOKEN: "y" },
+      hostEnv: {
+        PATH: process.env.PATH,
+        HOME: process.env.HOME,
+        USER: "cc-user",
+        LOGNAME: "cc-logname",
+        TMPDIR: dir,
+        GITHUB_TOKEN: "x",
+        SONAR_TOKEN: "y",
+      },
     });
     const res = await spawnTirion(["-e", script, out, "--result-file", join(dir, "r.json")], {
       PATH: process.env.PATH ?? "",
@@ -238,6 +253,7 @@ describe("createSandboxedSpawn", () => {
     expect(seen.gh).toBeNull();
     expect(seen.sonar).toBeNull();
     expect(seen.profile).toBe("google");
+    expect(seen).toMatchObject({ user: "cc-user", logname: "cc-logname", tmp: dir });
     expect(String(seen.cwd)).toMatch(/wt$/);
   });
 

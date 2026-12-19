@@ -67,6 +67,25 @@ describe("classifyTirionExit", () => {
     expect(classifyTirionExit(1, { error: text }, "")).toMatchObject({ kind: "fallback", auth: true });
     expect(classifyTirionExit(1, undefined, text)).toMatchObject({ kind: "fallback", auth: true });
   });
+  const PLAN_ERROR = "error: This Claude plan is unavailable. Check the session's provider and try again.";
+  it.each([PLAN_ERROR, "Not logged in", "Please run claude auth login", "Authentication failed"])(
+    "exit 1 with %j in stderr, error or final text is auth",
+    (text) => {
+      const auth = { kind: "fallback", auth: true };
+      expect(classifyTirionExit(1, undefined, text)).toMatchObject(auth);
+      expect(classifyTirionExit(1, { error: text }, "")).toMatchObject(auth);
+      expect(classifyTirionExit(1, { final_text: text }, "")).toMatchObject(auth);
+    },
+  );
+  it("treats an unavailable plan as auth even when classified as a provider fault", () => {
+    const v = classifyTirionExit(1, { exit_classification: "provider_unavailable" }, PLAN_ERROR);
+    expect(v).toMatchObject({ kind: "fallback", auth: true });
+  });
+  it("ignores sign-in words in tool progress lines and on other exit codes", () => {
+    const stderr = "tirion: session s1\ntool: grep, authentication|not logged in\nerror: tests failing";
+    expect(classifyTirionExit(1, undefined, stderr).kind).toBe("unit_failed");
+    expect(classifyTirionExit(2, undefined, PLAN_ERROR).kind).toBe("unit_failed");
+  });
   it("does not match 429/401 inside longer numbers", () => {
     expect(classifyTirionExit(1, { error: "id 14290 and 4011" }, "").kind).toBe("unit_failed");
   });
@@ -350,6 +369,18 @@ describe("ladder", () => {
     expect(types().slice(0, 2)).toEqual(["PROVIDER_FALLBACK", "NEEDS_YOU"]);
   });
 
+  it("falls back and asks for sign-in when the Claude plan is unavailable", async () => {
+    const stderr = "error: This Claude plan is unavailable. Check the session's provider and try again.";
+    script = { claude_code: [{ code: 1, stderr }] };
+    const out = await make().run(task());
+    expect(out).toMatchObject({ kind: "ok", profile: "github-copilot" });
+    expect(types()).toEqual(["PROVIDER_FALLBACK", "NEEDS_YOU"]);
+    expect(ledger.list({ type: "PROVIDER_FALLBACK" })[0]?.event).toMatchObject({ from: "claude_code" });
+    expect(ledger.list({ type: "NEEDS_YOU" })[0]?.event).toMatchObject({
+      reason: "Sign in again: claude auth login",
+    });
+  });
+
   it("uses a generic sign-in step for unknown profiles", async () => {
     const tiers = [{ profile: "custom", model: "m" }];
     script = { custom: [{ code: 1, stderr: "not signed in" }] };
@@ -488,6 +519,9 @@ describe("spawnTirionProcess", () => {
     vi.stubEnv("GH_TOKEN", "gh-cli-token");
     vi.stubEnv("SONAR_TOKEN", "sonar-host-token");
     vi.stubEnv("GEMINI_API_KEY", "gemini-fake");
+    vi.stubEnv("USER", "cc-user");
+    vi.stubEnv("LOGNAME", "cc-logname");
+    vi.stubEnv("TMPDIR", tmpdir());
     try {
       const out = await spawnTirionProcess(
         [],
@@ -500,6 +534,9 @@ describe("spawnTirionProcess", () => {
       expect(out.stderr).toContain("GEMINI_API_KEY=gemini-fake\n");
       expect(out.stderr).toContain(`PATH=${process.env["PATH"]}\n`);
       expect(out.stderr).toContain(`HOME=${process.env["HOME"]}\n`);
+      expect(out.stderr).toContain("USER=cc-user\n");
+      expect(out.stderr).toContain("LOGNAME=cc-logname\n");
+      expect(out.stderr).toContain(`TMPDIR=${process.env["TMPDIR"]}\n`);
     } finally {
       vi.unstubAllEnvs();
     }

@@ -29,6 +29,7 @@ export interface LadderState {
 export interface TirionResultFile {
   exit_classification?: string;
   error?: string;
+  final_text?: string;
   [key: string]: unknown;
 }
 
@@ -47,6 +48,9 @@ const FALLBACK_CLASSIFICATIONS = new Set([
 ]);
 const RATE_LIMIT_RE = /rate.?limit|\b429\b|quota|usage.?limit|session.?(cap|limit)/i;
 const AUTH_RE = /no provider is configured|no API key found|not signed in|unauthori[sz]ed|\b401\b/i;
+const SIGN_IN_RE = /plan is unavailable|not logged in|please run .*login|authentication/i;
+/** Tirion's stderr progress lines quote tool arguments, which may mention sign-in words. */
+const TOOL_LINE_RE = /^tool: .*$/gm;
 const RETRIED_TEXT = "while the provider was being retried";
 const STDERR_TAIL_LENGTH = 300;
 
@@ -58,7 +62,7 @@ function summarize(text: string): string {
 
 export function classifyTirionExit(
   code: number,
-  result: { exit_classification?: string; error?: string } | undefined,
+  result: { exit_classification?: string; error?: string; final_text?: string } | undefined,
   stderr: string,
 ): ExitClassification {
   if (code === 0) return { kind: "ok" };
@@ -77,6 +81,11 @@ export function classifyTirionExit(
   }
 
   if (code === 1) {
+    // Checked first: an unavailable plan needs the user even if Tirion classifies it as a provider fault.
+    const signInText = `${error}\n${result?.final_text ?? ""}\n${stderr.replace(TOOL_LINE_RE, "")}`;
+    if (SIGN_IN_RE.test(signInText)) {
+      return { kind: "fallback", reason: `exit 1: sign-in problem${suffix}`, auth: true };
+    }
     const cls = result?.exit_classification;
     if (cls !== undefined && FALLBACK_CLASSIFICATIONS.has(cls)) {
       return { kind: "fallback", reason: `exit 1: ${cls}${suffix}` };

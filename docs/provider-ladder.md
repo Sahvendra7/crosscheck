@@ -88,6 +88,7 @@ name = "GEMINI_API_KEY"
 | exit `75` | provider unreachable after Tirion's own retries | fail over |
 | exit `1` with `exit_classification` in {`rate_limited`, `usage_limit_reached`, `usage_limited`, `quota_exceeded`, `connection_lost`, `provider_unavailable`}, **or** `error`/stderr matching `rate.?limit\|429\|quota\|usage.?limit\|session.?(cap\|limit)` | rate limit or session cap | fail over |
 | exit `1` with `no provider is configured\|no API key found\|not signed in\|unauthori[sz]ed\|401` | sign-in missing or expired (seen for real when `GEMINI_API_KEY` was unset) | fail over **and** add a Needs-you row with that tier's sign-in step: `claude auth login`, `tirion auth login github-copilot`, or `export GEMINI_API_KEY` |
+| exit `1` with `plan is unavailable\|not logged in\|please run .*login\|authentication` in `error`, `final_text` or stderr (its `tool:` progress lines ignored); checked before the other exit `1` rows | sign-in not found (seen in the sandbox without `USER`, `LOGNAME`, `TMPDIR`) | same as the row above |
 | any other exit `1` | the model failed, not the provider | `UNIT_FAILED`; **no** failover, so another provider doesn't get to retry a bad fix |
 | exit `143` whose `error` contains `while the provider was being retried` | the provider was overloaded and Tirion retried until the timeout (seen live with Gemini, 19 Dec) | fail over |
 | any other exit `143` | `--timeout` or SIGTERM while the model was working | escalate the unit; not a provider fault |
