@@ -422,6 +422,21 @@ describe("runPatchUnit", () => {
     expect(res).toEqual({ kind: "failed", reason: "locked_file_changed: policy.json" });
   });
 
+  it("reports the paths and spec helpers a patch touches, also when its test run fails", async () => {
+    const repo = await initRepo();
+    const ladder = fakeLadder({ kind: "ok", profile: "p", resultFile: "r" }, (task) => {
+      mkdirSync(join(task.cwd, "tests", "api"), { recursive: true });
+      writeFileSync(join(task.cwd, "tests", "api", "a.spec.ts"), "import { viewer } from './fixtures';\n");
+    });
+    const testRunner = { run: async () => ({ kind: "failed" as const, reason: "generated_test_failed: x" }) };
+    const res = await runPatchUnit(baseOptions(repo, ladder, { testRunner }));
+    expect(res).toEqual({
+      kind: "failed",
+      reason: "generated_test_failed: x",
+      changes: { files: ["tests/api/a.spec.ts"], helpers: [{ from: "./fixtures", names: ["viewer"] }] },
+    });
+  });
+
   it("propagates a paused ladder", async () => {
     const repo = await initRepo();
     const res = await runPatchUnit(baseOptions(repo, fakeLadder({ kind: "paused", resumeAt: 12345 })));

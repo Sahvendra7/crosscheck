@@ -8,7 +8,8 @@ import { compareCodePoints } from "./compare.js";
 import type { TestRunSummary } from "./integrator.js";
 import type { Ladder, SpawnResult, SpawnTirion } from "./ladder.js";
 import type { Ledger } from "./ledger.js";
-import type { TestRunner } from "./test-runner.js";
+import { helpersFromDiff, type PatchChanges } from "./lessons.js";
+import { isSpecFile, type TestRunner } from "./test-runner.js";
 import { safeUnitId } from "./unit-id.js";
 
 export interface ExecResult {
@@ -253,8 +254,8 @@ export interface RunPatchUnitOptions {
 
 export type PatchOutcome =
   /** `committed`: the branch carries commits beyond its base, from this attempt or an earlier one. */
-  | { kind: "ok"; branch: string; headSha: string; committed: boolean; testRun?: TestRunSummary }
-  | { kind: "failed"; reason: string }
+  | { kind: "ok"; branch: string; headSha: string; committed: boolean; testRun?: TestRunSummary; changes?: PatchChanges }
+  | { kind: "failed"; reason: string; changes?: PatchChanges }
   | { kind: "paused"; resumeAt: number };
 
 export async function runPatchUnit(options: RunPatchUnitOptions): Promise<PatchOutcome> {
@@ -312,6 +313,9 @@ async function patchInWorktree(
   }
 
   const baseRef = options.baseRef ?? "master";
+  // Read before the test run: a failed unit's worktree is removed, and its lesson needs the paths.
+  const changes = await readChanges(wt.path, baseRef, exec);
+  const touched = changes ? { changes } : {};
   let testRun: TestRunSummary | undefined;
   if (testRunner) {
     // A `node_modules` that appeared during the Tirion run could hold a fake test binary.
@@ -325,7 +329,7 @@ async function patchInWorktree(
       worktree: wt.path,
       baseSha: base.stdout.trim(),
     });
-    if (tested.kind === "failed") return fail(tested.reason);
+    if (tested.kind === "failed") return { ...fail(tested.reason), ...touched };
     testRun = tested.testRun;
   }
 
@@ -354,5 +358,28 @@ async function patchInWorktree(
     headSha: head.stdout.trim(),
     committed,
     ...(testRun ? { testRun } : {}),
+    ...touched,
   };
+}
+
+/** The paths the branch changes and the helpers its specs import. Best effort: never fails a unit. */
+async function readChanges(worktree: string, baseRef: string, exec: Exec): Promise<PatchChanges | undefined> {
+  const diff = async (args: string[]): Promise<string> => {
+    const res = await exec(
+      "git",
+      ["-C", worktree, "diff", "--cached", "--merge-base", "--no-renames", "--no-color", "--no-ext-diff", ...args],
+      { cwd: worktree },
+    );
+    return res.code === 0 ? res.stdout : "";
+  };
+  try {
+    const files = (await diff(["--name-only", "-z", baseRef])).split("\0").filter((f) => f !== "");
+    if (files.length === 0) return undefined;
+    const specs = files.filter(isSpecFile);
+    // Full context, so imports the patch did not touch are still in the diff.
+    const helpers = specs.length > 0 ? helpersFromDiff(await diff(["--unified=100000", baseRef, "--", ...specs])) : [];
+    return { files, helpers };
+  } catch {
+    return undefined;
+  }
 }

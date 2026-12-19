@@ -9,6 +9,7 @@ import { createSonarClient } from "./gatekeeper.js";
 import { createGhClient, FORK_REPO } from "./integrator.js";
 import { createLadder, type SpawnTirion } from "./ladder.js";
 import { openLedger } from "./ledger.js";
+import { LessonsMemory } from "./lessons.js";
 import { createSandboxedSpawn, execReal } from "./patcher.js";
 import { createFetchClient, seedIdentities } from "./prober.js";
 import { assertLocalUrl, runProbeCommand } from "./probe-cmd.js";
@@ -217,6 +218,7 @@ async function run(values: Values): Promise<number> {
       now,
       ...deps,
       mode: stub ? "stub" : "live",
+      ...(stub ? {} : { lessons: new LessonsMemory(join(dirname(db), "lessons")) }),
       ...(maxUnits !== undefined ? { maxUnits } : {}),
       ...(stopAt !== undefined ? { stopAt } : {}),
     });

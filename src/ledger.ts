@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { compareCodePoints } from "./compare.js";
 import type { DifferentialAuthCertificate } from "./integrator.js";
+import type { Lesson } from "./lessons.js";
 
 export type LedgerEvent =
   | {
@@ -70,6 +71,10 @@ export type LedgerEvent =
       certificate: DifferentialAuthCertificate;
     }
   | { type: "MERGED"; at: string; unitId: string; pr: number; mergeSha: string }
+  | { type: "LESSON_RECORDED"; at: string; unitId: string; lesson: Lesson }
+  /** The units whose lessons went into this unit's prompt. */
+  | { type: "LESSONS_RECALLED"; at: string; unitId: string; lessonUnitIds: string[] }
+  | { type: "LESSON_ERROR"; at: string; unitId: string; error: string }
   | { type: "NEEDS_YOU"; at: string; unitId: string; reason: string }
   | {
       type: "RUN_FINISHED";

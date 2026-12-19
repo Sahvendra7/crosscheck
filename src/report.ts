@@ -100,6 +100,29 @@ export function renderMorningReport(dbPath: string): string {
     });
     const needsYou = of("NEEDS_YOU").map((e) => `${code(e.unitId)}: ${e.reason}`);
 
+    // A recall counts for the latest lesson its named unit had recorded by then.
+    const lessons: { event: Of<"LESSON_RECORDED">; recalls: number }[] = [];
+    const lessonByUnit = new Map<string, { recalls: number }>();
+    let injections = 0;
+    for (const e of events) {
+      if (e.type === "LESSON_RECORDED") {
+        const row = { event: e, recalls: 0 };
+        lessons.push(row);
+        lessonByUnit.set(e.unitId, row);
+      } else if (e.type === "LESSONS_RECALLED") {
+        injections++;
+        for (const id of new Set(e.lessonUnitIds)) {
+          const row = lessonByUnit.get(id);
+          if (row) row.recalls++;
+        }
+      }
+    }
+    const lessonErrors = of("LESSON_ERROR").length;
+    const learned = lessons
+      .slice(-20)
+      .reverse()
+      .map((l) => `${l.event.lesson.text} (injected into ${l.recalls} prompt(s))${tag(l.event.unitId)}`);
+
     const chainLine = chain.ok
       ? `OK: ${chain.checked} events, hash chain intact`
       : `BROKEN at seq ${chain.brokenAt} (${chain.reason}) after ${chain.checked} valid events`;
@@ -127,6 +150,12 @@ export function renderMorningReport(dbPath: string): string {
     section(`PRs merged (${merged.length})`, bullets(merged, "None."));
     section(`Provider fallbacks (${fallbacks.length})`, bullets(fallbacks, "None."));
     section(`Escalations: providers exhausted (${escalations.length})`, bullets(escalations, "None."));
+    section(`Lessons learned (${lessons.length})`, [
+      ...bullets(learned, "None."),
+      "",
+      `Prompts that received lessons: ${injections}`,
+      ...(lessonErrors > 0 ? [`Lessons memory errors: ${lessonErrors}`] : []),
+    ]);
     section("Needs you", bullets(needsYou, "Nothing needs you."));
     section("Chain verification", [chainLine]);
     return `${out.join("\n").trimEnd()}\n`;

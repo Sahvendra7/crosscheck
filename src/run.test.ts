@@ -7,6 +7,7 @@ import type { SonarReceipt } from "./gatekeeper.js";
 import type { GitHubClient, PrState } from "./integrator.js";
 import type { Ladder } from "./ladder.js";
 import { openLedger, type Ledger, type LedgerEvent } from "./ledger.js";
+import { LessonsMemory, type Lessons } from "./lessons.js";
 import type { PatchOutcome } from "./patcher.js";
 import type { RuleOutcome, RuleVerdict } from "./prober.js";
 import {
@@ -18,6 +19,7 @@ import {
   type CrewProber,
   type RunCrewOptions,
 } from "./run.js";
+import { renderMorningReport } from "./report.js";
 import { openState } from "./state.js";
 import { openUnitQueue, queueUnits, writePolicy, type Policy, type PolicyRule } from "./surveyor.js";
 import { createCrewIntegrator } from "./wiring.js";
@@ -508,6 +510,106 @@ describe("runCrew", () => {
       expect(res.counts["merged"]).toBe(1);
       expect(await state.get(`unit:test:${RULE_A.id}`)).toMatchObject({ before: "pass" });
       state.close();
+    });
+  });
+
+  describe("lessons memory", () => {
+    const memory = (): LessonsMemory => new LessonsMemory(join(dir, "lessons"));
+    const lessonsOf = () => events("LESSON_RECORDED").map((e) => (e as Extract<LedgerEvent, { type: "LESSON_RECORDED" }>).lesson);
+
+    it("records each unit's lesson and feeds it into later prompts", async () => {
+      seed([RULE_A, RULE_B]);
+      patchScript = () => ({
+        kind: "ok",
+        branch: "b",
+        headSha: "h",
+        committed: true,
+        testRun: TEST_RUN,
+        changes: { files: ["tests/api/a.spec.ts"], helpers: [{ from: "./fixtures", names: ["viewer"] }] },
+      });
+      await runCrew(options({ lessons: memory() }));
+      expect(lessonsOf().map((l) => l.outcome)).toEqual(["merged", "merged"]);
+      expect(prompts[0]).not.toContain("Lessons from earlier units:");
+      expect(prompts[1]).toContain(`Lessons from earlier units:\n- ${lessonsOf()[0]?.text}\n`);
+      expect(lessonsOf()[0]?.text).toContain("using viewer from ./fixtures");
+      expect(events("LESSONS_RECALLED")).toEqual([
+        expect.objectContaining({ unitId: `test:${RULE_B.id}`, lessonUnitIds: [`test:${RULE_A.id}`] }),
+      ]);
+      const report = renderMorningReport(db);
+      expect(report).toContain("## Lessons learned (2)");
+      expect(report).toContain("(injected into 1 prompt(s))");
+      expect(report).toContain("Prompts that received lessons: 1");
+      expect(report.indexOf(lessonsOf()[1]?.text ?? "?")).toBeLessThan(report.indexOf(lessonsOf()[0]?.text ?? "?"));
+    });
+
+    it("classifies test-run, other, Sonar and held endings", async () => {
+      const failing = rule("/api/f/{websiteId}");
+      const other = rule("/api/o/{websiteId}");
+      const held = rule("/api/h/{websiteId}");
+      const skipped = rule("/api/s/{websiteId}");
+      verdicts[held.id] = "breach";
+      verdicts[skipped.id] = "skipped";
+      const ok = patchScript;
+      patchScript = (id) => {
+        if (id === `test:${failing.id}`) return { kind: "failed", reason: "generated_test_failed: x" };
+        if (id === `test:${other.id}`) return { kind: "failed", reason: "exit 1" };
+        return ok(id);
+      };
+      seed([failing, other, held, skipped]);
+      await runCrew(options({ lessons: memory() }));
+      const byUnit = Object.fromEntries(lessonsOf().map((l) => [l.ruleId, [l.kind, l.outcome]]));
+      expect(byUnit).toEqual({
+        [failing.id]: ["test", "test_run_failed"],
+        [other.id]: ["test", "failed"],
+        [held.id]: ["fix", "failed"],
+      });
+    });
+
+    it("records the failing Sonar conditions", async () => {
+      seed([RULE_A]);
+      const failingGate: CrewGate = {
+        async wait({ pr, headSha }) {
+          const conditions = [
+            { status: "ERROR", metricKey: "new_coverage" },
+            { status: "OK", metricKey: "new_bugs" },
+          ];
+          return { pr, headSha, analyzedSha: headSha, status: "ERROR", conditions, at: "" };
+        },
+      };
+      await runCrew(options({ gate: failingGate, lessons: memory() }));
+      expect(lessonsOf()[0]).toMatchObject({ outcome: "sonar_failed", sonarFailures: ["new_coverage"] });
+    });
+
+    it("records units whose retries ran out", async () => {
+      queue.enqueue(
+        { idempotencyKey: "test:doomed", kind: "test", payload: { ruleId: RULE_A.id }, maxAttempts: 1 },
+        { now: clock },
+      );
+      seed([RULE_A]);
+      queue.lease("w", { now: clock, idempotencyKey: "test:doomed" });
+      queue.expireLeases({ now: clock + 10 * 60_000 });
+      queue.lease("w", { now: clock + 10 * 60_000, idempotencyKey: "test:doomed" });
+      await runCrew(options({ now: () => clock + 20 * 60_000, lessons: memory() }));
+      expect(lessonsOf()[0]).toMatchObject({ unitId: "test:doomed", outcome: "failed" });
+    });
+
+    it("logs LESSON_ERROR and still completes the units when the store throws", async () => {
+      seed([RULE_A]);
+      const broken: Lessons = {
+        record: async () => {
+          throw new Error("disk full");
+        },
+        recall: async () => {
+          throw "unreadable";
+        },
+      };
+      const res = await runCrew(options({ lessons: broken }));
+      expect(res.counts).toMatchObject({ done: 1, merged: 1, failed: 0 });
+      expect(events("LESSON_ERROR").map((e) => (e as { error: string }).error)).toEqual(["unreadable", "disk full"]);
+      expect(events("LESSON_RECORDED")).toEqual([]);
+      expect(prompts[0]).not.toContain("Lessons from earlier units:");
+      expect(renderMorningReport(db)).toContain("Lessons memory errors: 2");
+      expect(verifyRun(db).ok).toBe(true);
     });
   });
 

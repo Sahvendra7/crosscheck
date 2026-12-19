@@ -9,6 +9,13 @@ import {
 } from "./integrator.js";
 import type { Ladder } from "./ladder.js";
 import type { Ledger, LedgerEvent } from "./ledger.js";
+import {
+  failureOutcome,
+  lessonFromOutcome,
+  type LessonOutcome,
+  type Lessons,
+  type PatchChanges,
+} from "./lessons.js";
 import type { PatchOutcome, PatchUnit } from "./patcher.js";
 import type { ProbeVerdict, RuleOutcome, RuleVerdict } from "./prober.js";
 import { openState, type State } from "./state.js";
@@ -70,6 +77,8 @@ export interface RunCrewOptions {
   mode?: "live" | "stub";
   /** Test seam: defaults to the durable state in `dbPath`. */
   state?: State;
+  /** Cross-unit lessons memory; without it nothing is recorded or recalled. */
+  lessons?: Lessons;
 }
 
 export type RunFinishReason =
@@ -90,7 +99,7 @@ interface UnitProgress {
   before?: RuleVerdict;
   note?: string;
   evidence?: ProbeEvidence[];
-  patch?: { branch: string; headSha: string; committed: boolean; testRun?: TestRunSummary };
+  patch?: { branch: string; headSha: string; committed: boolean; testRun?: TestRunSummary; changes?: PatchChanges };
   after?: RuleVerdict;
   pr?: PrRef;
   receipt?: SonarReceipt;
@@ -148,7 +157,12 @@ function fixTask(rule: PolicyRule): string[] {
 }
 
 /** `evidence` is the before-probe: per-identity results, or a short note when only that survived. */
-export function buildPrompt(rule: PolicyRule, kind: UnitKind, evidence: readonly ProbeEvidence[] | string): string {
+export function buildPrompt(
+  rule: PolicyRule,
+  kind: UnitKind,
+  evidence: readonly ProbeEvidence[] | string,
+  lessons: readonly string[] = [],
+): string {
   const e = rule.expect;
   const swapped = Array.isArray(evidence) && evidence.some((r) => r.identity === "hostile-swap" && r.verdict === "breach");
   return [
@@ -161,6 +175,7 @@ export function buildPrompt(rule: PolicyRule, kind: UnitKind, evidence: readonly
     `Before-probe evidence: ${describeEvidence(rule, evidence)}.`,
     ...(swapped ? [SWAP_HINT] : []),
     "",
+    ...(lessons.length > 0 ? ["Lessons from earlier units:", ...lessons.map((l) => `- ${l}`), ""] : []),
     ...(kind === "fix" ? fixTask(rule) : testTask(rule)),
     "",
     "Never install packages, never use the network, and never run the Umami test suite (the worktree has no dependencies).",
@@ -227,6 +242,59 @@ export async function runCrew(opts: RunCrewOptions): Promise<CrewResult> {
     return true;
   };
 
+  const lessonError = (unitId: string, err: unknown): void => {
+    const error = (err instanceof Error ? err.message : String(err)).slice(0, 300);
+    ledger.append({ type: "LESSON_ERROR", at: iso(), unitId, error });
+  };
+
+  /** Records what a finished unit learned. Memory trouble is logged and never fails the unit. */
+  const learn = async (
+    unitId: string,
+    rule: PolicyRule | undefined,
+    end: {
+      ruleId: string;
+      kind: UnitKind;
+      outcome: LessonOutcome;
+      reason?: string;
+      changes?: PatchChanges | undefined;
+      sonarFailures?: string[];
+    },
+  ): Promise<void> => {
+    if (!opts.lessons) return;
+    try {
+      const { changes, ...rest } = end;
+      // Without a diff, the test run still says which specs were touched.
+      const files = changes?.files ?? lastOf(ledger, "TEST_RUN", unitId)?.files ?? [];
+      const lesson = await opts.lessons.record(
+        lessonFromOutcome({
+          ...rest,
+          at: iso(),
+          unitId,
+          resource: rule?.resource ?? "unknown",
+          ...(rule ? { routeFile: rule.routeFile } : {}),
+          files,
+          helpers: changes?.helpers ?? [],
+        }),
+      );
+      ledger.append({ type: "LESSON_RECORDED", at: iso(), unitId, lesson });
+    } catch (err) {
+      lessonError(unitId, err);
+    }
+  };
+
+  const recallFor = async (unitId: string, rule: PolicyRule, kind: UnitKind): Promise<string[]> => {
+    if (!opts.lessons) return [];
+    try {
+      const found = await opts.lessons.recall(rule, 3, kind);
+      if (found.length === 0) return [];
+      ledger.append({ type: "LESSONS_RECALLED", at: iso(), unitId, lessonUnitIds: found.map((l) => l.unitId) });
+      return found.map((l) => l.text);
+    } catch (err) {
+      lessonError(unitId, err);
+      return [];
+    }
+  };
+
   ledger.append({ type: "RUN_STARTED", at: iso(), runId, policySha: opts.policySha, mode: opts.mode ?? "live" });
 
   try {
@@ -246,6 +314,13 @@ export async function runCrew(opts: RunCrewOptions): Promise<CrewResult> {
             unitId: item.idempotencyKey,
             reason: `retries_exhausted: ${item.lastError ?? "lease expired"}`,
           });
+          const ruleId = String(item.payload["ruleId"]);
+          await learn(item.idempotencyKey, rules.get(ruleId), {
+            ruleId,
+            kind: item.kind === "fix" ? "fix" : "test",
+            outcome: "failed",
+            reason: `retries_exhausted: ${item.lastError ?? "lease expired"}`,
+          });
           await patcher.dropBranch?.(item.idempotencyKey);
         }
       }
@@ -256,6 +331,12 @@ export async function runCrew(opts: RunCrewOptions): Promise<CrewResult> {
       const unitId = item.idempotencyKey;
       const opt = { now: now() };
 
+      const ruleId = String(item.payload["ruleId"]);
+      // Filled in as the unit advances; its lesson reads them when it ends.
+      let rule: PolicyRule | undefined;
+      let kind: UnitKind = item.kind === "fix" ? "fix" : "test";
+      let changes: PatchChanges | undefined;
+
       // A held unit keeps its branch: its PR is still open.
       const finishDone = async (detail: Record<string, unknown>, merged = false): Promise<void> => {
         recordTerminal({ type: "UNIT_DONE", at: iso(), unitId, detail });
@@ -263,6 +344,7 @@ export async function runCrew(opts: RunCrewOptions): Promise<CrewResult> {
         counts["done"] = (counts["done"] ?? 0) + 1;
         if (merged) {
           counts["merged"] = (counts["merged"] ?? 0) + 1;
+          await learn(unitId, rule, { ruleId, kind, outcome: "merged", changes });
           await patcher.dropBranch?.(unitId);
         }
       };
@@ -270,6 +352,7 @@ export async function runCrew(opts: RunCrewOptions): Promise<CrewResult> {
         recordTerminal({ type: "UNIT_FAILED", at: iso(), unitId, reason });
         queue.fail(leaseId, reason, { ...opt, retryable: false });
         counts["failed"] = (counts["failed"] ?? 0) + 1;
+        await learn(unitId, rule, { ruleId, kind, outcome: failureOutcome(reason), reason, changes });
         await patcher.dropBranch?.(unitId);
       };
 
@@ -287,9 +370,9 @@ export async function runCrew(opts: RunCrewOptions): Promise<CrewResult> {
 
       ledger.append({ type: "UNIT_STARTED", at: iso(), unitId, runId, attempt: item.attempts + 1 });
 
-      const rule = rules.get(String(item.payload["ruleId"]));
+      rule = rules.get(ruleId);
       if (!rule) {
-        await finishFailed(`unknown_rule: ${String(item.payload["ruleId"])}`);
+        await finishFailed(`unknown_rule: ${ruleId}`);
         return {};
       }
 
@@ -318,16 +401,19 @@ export async function runCrew(opts: RunCrewOptions): Promise<CrewResult> {
         await finishFailed(`probe_broken: ${progress.note ?? ""}`);
         return {};
       }
-      const kind: UnitKind = progress.before === "breach" ? "fix" : "test";
+      kind = progress.before === "breach" ? "fix" : "test";
+      changes = progress.patch?.changes;
 
       if (progress.patch === undefined) {
+        const lessons = await recallFor(unitId, rule, kind);
         const outcome = await patcher.patch({
           unit: { id: unitId, kind, summary: `${kind} for ${rule.id}` },
           rule,
-          prompt: buildPrompt(rule, kind, progress.evidence ?? progress.note ?? ""),
+          prompt: buildPrompt(rule, kind, progress.evidence ?? progress.note ?? "", lessons),
           ladder,
         });
         if (outcome.kind === "paused") return { paused: outcome.resumeAt };
+        changes = outcome.changes;
         if (outcome.kind === "failed") {
           await finishFailed(outcome.reason);
           return {};
@@ -341,6 +427,7 @@ export async function runCrew(opts: RunCrewOptions): Promise<CrewResult> {
           headSha: outcome.headSha,
           committed: true,
           ...(outcome.testRun ? { testRun: outcome.testRun } : {}),
+          ...(changes ? { changes } : {}),
         };
         await save();
       }
@@ -404,6 +491,15 @@ export async function runCrew(opts: RunCrewOptions): Promise<CrewResult> {
         }
         counts["held"] = (counts["held"] ?? 0) + 1;
         await finishDone({ kind, ruleId: rule.id, pr: pr.number, held: true, reasons: merge.reasons });
+        const gateFailed = receipt.status !== "OK";
+        await learn(unitId, rule, {
+          ruleId,
+          kind,
+          outcome: gateFailed ? "sonar_failed" : "failed",
+          reason: gateFailed ? `gate ${receipt.status}` : `held_for_review: ${merge.reasons.join("; ")}`,
+          changes,
+          sonarFailures: receipt.conditions.filter((c) => c.status !== "OK").map((c) => c.metricKey),
+        });
       }
       return {};
     };
