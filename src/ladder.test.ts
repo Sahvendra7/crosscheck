@@ -1,0 +1,475 @@
+import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { openLedger, type Ledger } from "./ledger.js";
+import {
+  classifyTirionExit,
+  createLadder,
+  LADDER_STATE_KEY,
+  spawnTirionProcess,
+  TIERS,
+  type LadderState,
+  type SpawnResult,
+} from "./ladder.js";
+import { openState, type State } from "./state.js";
+
+describe("classifyTirionExit", () => {
+  it("0 is ok", () => {
+    expect(classifyTirionExit(0, undefined, "")).toEqual({ kind: "ok" });
+  });
+  it("75 falls back", () => {
+    expect(classifyTirionExit(75, undefined, "").kind).toBe("fallback");
+  });
+  it("143 with the retry text falls back (error or stderr)", () => {
+    const a = classifyTirionExit(143, { error: "cancelled while the provider was being retried" }, "");
+    const b = classifyTirionExit(143, undefined, "timeout while the provider was being retried");
+    expect(a.kind).toBe("fallback");
+    expect(b.kind).toBe("fallback");
+  });
+  it("other 143 is unit_failed", () => {
+    expect(classifyTirionExit(143, undefined, "").kind).toBe("unit_failed");
+    expect(classifyTirionExit(143, { error: "SIGTERM" }, "boom").kind).toBe("unit_failed");
+  });
+  it.each([
+    "rate_limited",
+    "usage_limit_reached",
+    "usage_limited",
+    "quota_exceeded",
+    "connection_lost",
+    "provider_unavailable",
+  ])("exit 1 with classification %s falls back", (cls) => {
+    const v = classifyTirionExit(1, { exit_classification: cls }, "");
+    expect(v.kind).toBe("fallback");
+    expect(v).not.toHaveProperty("auth");
+  });
+  it.each([
+    ["Rate limit hit", ""],
+    ["", "HTTP 429 too many"],
+    ["quota used", ""],
+    ["", "usage-limit reached"],
+    ["session cap", ""],
+    ["Session_Limit", ""],
+  ])("exit 1 with text %j / %j falls back", (error, stderr) => {
+    expect(classifyTirionExit(1, { error }, stderr).kind).toBe("fallback");
+  });
+  it.each([
+    "no provider is configured",
+    "no API key found",
+    "You are not signed in",
+    "Unauthorized",
+    "unauthorised",
+    "HTTP 401",
+  ])("exit 1 with %j falls back with auth", (text) => {
+    expect(classifyTirionExit(1, { error: text }, "")).toMatchObject({ kind: "fallback", auth: true });
+    expect(classifyTirionExit(1, undefined, text)).toMatchObject({ kind: "fallback", auth: true });
+  });
+  it("does not match 429/401 inside longer numbers", () => {
+    expect(classifyTirionExit(1, { error: "id 14290 and 4011" }, "").kind).toBe("unit_failed");
+  });
+  it("plain exit 1 is unit_failed", () => {
+    const v = classifyTirionExit(1, { exit_classification: "failed", error: "tests failing" }, "");
+    expect(v).toMatchObject({ kind: "unit_failed" });
+    expect(classifyTirionExit(1, undefined, "").kind).toBe("unit_failed");
+  });
+  it("unknown exit codes are unit_failed, even with rate-limit text", () => {
+    expect(classifyTirionExit(2, { error: "429" }, "429").kind).toBe("unit_failed");
+  });
+  it("truncates long details", () => {
+    const v = classifyTirionExit(1, undefined, `\n${"x".repeat(500)}`);
+    expect(v.kind).toBe("unit_failed");
+    if (v.kind === "unit_failed") expect(v.reason.length).toBeLessThan(260);
+  });
+});
+
+interface Step {
+  code: number;
+  stderr?: string;
+  result?: { exit_classification?: string; error?: string; provider?: string };
+}
+
+describe("ladder", () => {
+  let dir: string;
+  let dbPath: string;
+  let ledger: Ledger;
+  let state: State;
+  let clock: number;
+  let script: Record<string, Step[]>;
+  let calls: { args: string[]; env: Record<string, string> }[];
+
+  const spawnTirion = async (
+    args: string[],
+    env: Record<string, string>,
+  ): Promise<SpawnResult> => {
+    calls.push({ args, env });
+    const profile = env.TIRION_BUILD_PROVIDER_PROFILE as string;
+    const step = script[profile]?.shift() ?? { code: 0 };
+    const resultFile = args[args.indexOf("--result-file") + 1] as string;
+    if (step.result) writeFileSync(resultFile, JSON.stringify(step.result));
+    return { code: step.code, stderr: step.stderr ?? "", resultFile };
+  };
+
+  const open = () => {
+    ledger = openLedger(dbPath);
+    state = openState(dbPath);
+  };
+  const make = () =>
+    createLadder({ ledger, state, now: () => clock, spawnTirion, cooldownMs: 3_600_000 });
+  const task = (unitId = "u1") => ({
+    unitId,
+    prompt: "fix it",
+    cwd: "/work",
+    timeoutSec: 600,
+    resultDir: dir,
+  });
+  const types = () => ledger.list().map((e) => e.event.type);
+  const profiles = () => calls.map((c) => c.env.TIRION_BUILD_PROVIDER_PROFILE);
+
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), "cc-ladder-"));
+    dbPath = join(dir, "run.db");
+    clock = Date.parse("2026-12-19T00:00:00.000Z");
+    script = {};
+    calls = [];
+    open();
+  });
+  afterEach(() => {
+    ledger.close();
+    state.close();
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it("exports the default tiers", () => {
+    expect(TIERS.map((t) => t.profile)).toEqual(["claude_code", "github-copilot", "google"]);
+  });
+
+  it("runs the full chain: 75 -> 429 -> ok, with distinct sessions", async () => {
+    script = {
+      claude_code: [{ code: 75 }],
+      "github-copilot": [{ code: 1, result: { error: "HTTP 429 Too Many Requests" } }],
+      google: [{ code: 0, result: { provider: "google" } }],
+    };
+    const ladder = make();
+    const out = await ladder.run(task());
+    expect(out).toEqual({ kind: "ok", profile: "google", resultFile: join(dir, "u1-google.json") });
+    expect(profiles()).toEqual(["claude_code", "github-copilot", "google"]);
+
+    const sessions = calls.map((c) => c.args[c.args.indexOf("--session-id") + 1]);
+    expect(sessions).toEqual(["cc-u1-claude_code", "cc-u1-github-copilot", "cc-u1-google"]);
+    expect(new Set(sessions).size).toBe(3);
+
+    const first = calls[0] as (typeof calls)[number];
+    expect(first.args).toEqual([
+      "--prompt",
+      "fix it",
+      "--cd",
+      "/work",
+      "--format",
+      "result-json",
+      "--result-file",
+      join(dir, "u1-claude_code.json"),
+      "--access",
+      "workspace",
+      "--prompt-permission-mode",
+      "fail-on-ask",
+      "--session-id",
+      "cc-u1-claude_code",
+      "--resume-existing",
+      "--timeout",
+      "600",
+    ]);
+    expect(first.env).toEqual({
+      TIRION_BUILD_PROVIDER_PROFILE: "claude_code",
+      TIRION_BUILD_BASE_MODEL: "claude-sonnet-5-5",
+    });
+    expect(calls[1]?.env.TIRION_BUILD_BASE_MODEL).toBe("gpt-4.1");
+    expect(calls[2]?.env.TIRION_BUILD_BASE_MODEL).toBe("gemini-3.1-flash-lite");
+
+    const fallbacks = ledger.list({ type: "PROVIDER_FALLBACK" }).map((e) => e.event);
+    expect(fallbacks).toMatchObject([
+      { from: "claude_code", to: "github-copilot", unitId: "u1" },
+      { from: "github-copilot", to: "google", unitId: "u1" },
+    ]);
+    expect(fallbacks[0]).toHaveProperty("at", new Date(clock).toISOString());
+    expect(ledger.verifyChain().ok).toBe(true);
+
+    const st = await ladder.status();
+    expect(st.activeTierIndex).toBe(2);
+    expect(st.cooldownUntil).toEqual({
+      claude_code: clock + 3_600_000,
+      "github-copilot": clock + 3_600_000,
+    });
+  });
+
+  it("names the ladder's profile, not the result file's provider", async () => {
+    script = {
+      claude_code: [{ code: 75 }],
+      "github-copilot": [{ code: 0, result: { provider: "github_copilot" } }],
+    };
+    const out = await make().run(task());
+    expect(out).toMatchObject({ kind: "ok", profile: "github-copilot" });
+    expect(JSON.stringify(ledger.list())).not.toContain("github_copilot");
+  });
+
+  it("persists cooldowns across reopening the db", async () => {
+    script = { claude_code: [{ code: 75 }] };
+    await make().run(task());
+    ledger.close();
+    state.close();
+    open();
+    calls = [];
+    const out = await make().run(task("u2"));
+    expect(out).toMatchObject({ kind: "ok", profile: "github-copilot" });
+    expect(profiles()).toEqual(["github-copilot"]);
+  });
+
+  it("repairs a crash between ledger append and state save", async () => {
+    script = { claude_code: [{ code: 75 }] };
+    await make().run(task());
+    // simulate the crash: the state write never happened
+    await state.set(LADDER_STATE_KEY, { activeTierIndex: 0, cooldownUntil: {} });
+    calls = [];
+    const ladder = make();
+    expect((await ladder.status()).cooldownUntil.claude_code).toBe(clock + 3_600_000);
+    const out = await ladder.run(task("u2"));
+    expect(out).toMatchObject({ kind: "ok", profile: "github-copilot" });
+    expect(profiles()).toEqual(["github-copilot"]);
+    const saved = await state.get<LadderState>(LADDER_STATE_KEY);
+    expect(saved?.cooldownUntil.claude_code).toBe(clock + 3_600_000);
+  });
+
+  it("repairs when the state row is missing entirely", async () => {
+    script = { claude_code: [{ code: 75 }] };
+    await make().run(task());
+    ledger.close();
+    state.close();
+    rmSync(dbPath);
+    // fresh state db but ledger events preserved: re-append the fallback
+    open();
+    ledger.append({
+      type: "PROVIDER_FALLBACK",
+      at: new Date(clock).toISOString(),
+      unitId: "u1",
+      from: "claude_code",
+      to: "github-copilot",
+      reason: "x",
+    });
+    calls = [];
+    await make().run(task("u2"));
+    expect(profiles()).toEqual(["github-copilot"]);
+  });
+
+  it("takes the max of stored and ledger cooldowns", async () => {
+    await state.set(LADDER_STATE_KEY, {
+      activeTierIndex: 0,
+      cooldownUntil: { claude_code: clock + 10_000_000 },
+    });
+    ledger.append({
+      type: "PROVIDER_FALLBACK",
+      at: new Date(clock).toISOString(),
+      unitId: "u0",
+      from: "claude_code",
+      to: null,
+      reason: "x",
+    });
+    ledger.append({
+      type: "PROVIDER_FALLBACK",
+      at: "not-a-date",
+      unitId: "u0",
+      from: "google",
+      to: null,
+      reason: "x",
+    });
+    const st = await make().status();
+    expect(st.cooldownUntil).toEqual({ claude_code: clock + 10_000_000 });
+  });
+
+  it("does not fail over on plain exit 1", async () => {
+    script = { claude_code: [{ code: 1, result: { exit_classification: "failed", error: "tests failing" } }] };
+    const out = await make().run(task());
+    expect(out).toMatchObject({ kind: "unit_failed", profile: "claude_code" });
+    expect(profiles()).toEqual(["claude_code"]);
+    expect(types()).toEqual([]);
+  });
+
+  it("does not fail over on plain 143", async () => {
+    script = { claude_code: [{ code: 143, result: { exit_classification: "cancelled", error: "SIGTERM" } }] };
+    const out = await make().run(task());
+    expect(out).toMatchObject({ kind: "unit_failed", profile: "claude_code" });
+    expect(profiles()).toEqual(["claude_code"]);
+    expect(types()).toEqual([]);
+  });
+
+  it("fails over on 143 with the retry text", async () => {
+    script = {
+      claude_code: [
+        { code: 143, result: { error: "cancelled while the provider was being retried" } },
+      ],
+    };
+    const out = await make().run(task());
+    expect(out).toMatchObject({ kind: "ok", profile: "github-copilot" });
+    expect(types()).toEqual(["PROVIDER_FALLBACK"]);
+  });
+
+  it("adds NEEDS_YOU with the tier's sign-in step on auth failure", async () => {
+    script = {
+      claude_code: [{ code: 1, stderr: "no provider is configured" }],
+      "github-copilot": [{ code: 1, result: { error: "401 Unauthorized" } }],
+      google: [{ code: 1, stderr: "no API key found" }],
+    };
+    const out = await make().run(task());
+    expect(out.kind).toBe("paused");
+    const needs = ledger
+      .list({ type: "NEEDS_YOU" })
+      .map((e) => (e.event.type === "NEEDS_YOU" ? e.event.reason : ""));
+    expect(needs[0]).toContain("claude auth login");
+    expect(needs[1]).toContain("tirion auth login github-copilot");
+    expect(needs[2]).toContain("export GEMINI_API_KEY");
+    // fallback is appended before the NEEDS_YOU for the same tier
+    expect(types().slice(0, 2)).toEqual(["PROVIDER_FALLBACK", "NEEDS_YOU"]);
+  });
+
+  it("uses a generic sign-in step for unknown profiles", async () => {
+    const tiers = [{ profile: "custom", model: "m" }];
+    script = { custom: [{ code: 1, stderr: "not signed in" }] };
+    const ladder = createLadder({ ledger, state, now: () => clock, spawnTirion, tiers });
+    expect((await ladder.run(task())).kind).toBe("paused");
+    const needs = ledger.list({ type: "NEEDS_YOU" })[0]?.event;
+    expect(needs).toMatchObject({ reason: "Sign in again: check credentials for custom" });
+    expect(ledger.list({ type: "PROVIDER_FALLBACK" })[0]?.event).toMatchObject({ to: null });
+  });
+
+  it("pauses once per exhaustion window with zero spawns on repeat", async () => {
+    script = {
+      claude_code: [{ code: 1, result: { error: "429" } }],
+      "github-copilot": [{ code: 75 }],
+      google: [{ code: 1, result: { exit_classification: "quota_exceeded" } }],
+    };
+    const ladder = make();
+    const out = await ladder.run(task());
+    expect(out).toEqual({ kind: "paused", resumeAt: clock + 3_600_000 });
+    expect(calls).toHaveLength(3);
+    expect(types().filter((t) => t === "ESCALATED_PROVIDER_EXHAUSTED")).toHaveLength(1);
+    expect(types().filter((t) => t === "NEEDS_YOU")).toHaveLength(1);
+    const n = ledger.list().length;
+
+    clock += 60_000;
+    expect(await ladder.run(task("u2"))).toEqual({ kind: "paused", resumeAt: out.kind === "paused" ? out.resumeAt : 0 });
+    expect(await make().run(task("u3"))).toMatchObject({ kind: "paused" });
+    expect(calls).toHaveLength(3);
+    expect(ledger.list()).toHaveLength(n);
+    expect((await ladder.status()).exhaustedWindow).toBe(clock - 60_000 + 3_600_000);
+  });
+
+  it("does not duplicate the escalation if state was lost after the ledger write", async () => {
+    script = {
+      claude_code: [{ code: 75 }],
+      "github-copilot": [{ code: 75 }],
+      google: [{ code: 75 }],
+    };
+    await make().run(task());
+    const n = ledger.list().length;
+    const saved = await state.get<LadderState>(LADDER_STATE_KEY);
+    await state.set(LADDER_STATE_KEY, { ...saved, exhaustedWindow: undefined });
+    expect((await make().run(task("u2"))).kind).toBe("paused");
+    expect(ledger.list()).toHaveLength(n);
+  });
+
+  it("returns to tier 1 after the cooldown passes", async () => {
+    script = { claude_code: [{ code: 75 }] };
+    const ladder = make();
+    await ladder.run(task());
+    expect(profiles()).toEqual(["claude_code", "github-copilot"]);
+
+    clock += 3_599_999;
+    calls = [];
+    await ladder.run(task("u2"));
+    expect(profiles()).toEqual(["github-copilot"]);
+
+    clock += 1;
+    calls = [];
+    const out = await ladder.run(task("u3"));
+    expect(out).toMatchObject({ kind: "ok", profile: "claude_code" });
+    expect(profiles()).toEqual(["claude_code"]);
+    expect((await ladder.status()).activeTierIndex).toBe(0);
+  });
+
+  it("starts a new exhaustion window after recovery and re-exhaustion", async () => {
+    script = {
+      claude_code: [{ code: 75 }, { code: 75 }],
+      "github-copilot": [{ code: 75 }, { code: 75 }],
+      google: [{ code: 75 }, { code: 75 }],
+    };
+    const ladder = make();
+    await ladder.run(task());
+    clock += 4_000_000;
+    await ladder.run(task("u2"));
+    expect(types().filter((t) => t === "ESCALATED_PROVIDER_EXHAUSTED")).toHaveLength(2);
+  });
+
+  it("tolerates a missing or invalid result file", async () => {
+    script = { claude_code: [{ code: 1 }] };
+    expect(await make().run(task())).toMatchObject({ kind: "unit_failed" });
+    writeFileSync(join(dir, "u1-claude_code.json"), "not json");
+    script = { claude_code: [{ code: 1 }] };
+    expect(await make().run(task())).toMatchObject({ kind: "unit_failed" });
+    writeFileSync(join(dir, "u1-claude_code.json"), "42");
+    script = { claude_code: [{ code: 1 }] };
+    expect(await make().run(task())).toMatchObject({ kind: "unit_failed" });
+  });
+
+  it("prefers the spawn's resultFile and an injected readResult", async () => {
+    const ladder = createLadder({
+      ledger,
+      state,
+      now: () => clock,
+      spawnTirion: async () => ({ code: 1, stderr: "", resultFile: "/elsewhere.json" }),
+      readResult: (p) => (p === "/elsewhere.json" ? { exit_classification: "rate_limited" } : undefined),
+      tiers: [
+        { profile: "a", model: "m" },
+        { profile: "b", model: "m" },
+      ],
+    });
+    // both tiers return rate_limited -> exhausted
+    expect((await ladder.run(task())).kind).toBe("paused");
+    expect(ledger.list({ type: "PROVIDER_FALLBACK" })).toHaveLength(2);
+  });
+});
+
+describe("spawnTirionProcess", () => {
+  let dir: string;
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), "cc-spawn-"));
+  });
+  afterEach(() => rmSync(dir, { recursive: true, force: true }));
+
+  const script = (body: string): string => {
+    const p = join(dir, "fake-tirion");
+    writeFileSync(p, `#!/bin/sh\n${body}\n`);
+    chmodSync(p, 0o755);
+    return p;
+  };
+
+  it("captures exit code, stderr, env and the result file path", async () => {
+    const cmd = script('echo "profile=$TIRION_BUILD_PROVIDER_PROFILE" >&2; exit 75');
+    const out = await spawnTirionProcess(
+      ["--result-file", "/tmp/r.json"],
+      { TIRION_BUILD_PROVIDER_PROFILE: "google" },
+      cmd,
+    );
+    expect(out.code).toBe(75);
+    expect(out.stderr).toContain("profile=google");
+    expect(out.resultFile).toBe("/tmp/r.json");
+  });
+
+  it("maps a signal death to 143 and a missing flag to an empty result file", async () => {
+    const cmd = script("kill -TERM $$");
+    const out = await spawnTirionProcess([], {}, cmd);
+    expect(out.code).toBe(143);
+    expect(out.resultFile).toBe("");
+  });
+
+  it("rejects when the binary cannot be spawned", async () => {
+    await expect(spawnTirionProcess([], {}, join(dir, "missing"))).rejects.toThrow();
+  });
+});
