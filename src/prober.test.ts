@@ -246,6 +246,18 @@ describe("seedIdentities", () => {
     expect(join?.body).toEqual({ accessCode: resources.team.accessCode });
   });
 
+  it("seeds an outsider who is neither a prober identity nor a team member", async () => {
+    const fake = createFakeUmami();
+    const { identities, resources } = await seedIdentities(fake.client, { adminUser: "admin", adminPassword: "umami" });
+    const created = fake.calls.filter((c) => c.method === "POST" && c.path === "/api/users");
+    expect(created).toHaveLength(4);
+    expect((created[3]?.body as { username: string; role: string }).username).toMatch(/^cc-outsider-/);
+    expect((created[3]?.body as { role: string }).role).toBe("user");
+    expect(resources.outsiderId).toBeTruthy();
+    expect(Object.values(identities).map((i) => i.id)).not.toContain(resources.outsiderId);
+    expect(fake.calls.filter((c) => c.path === "/api/teams/join")).toHaveLength(1);
+  });
+
   it("randomizes usernames and passwords between seeds", async () => {
     const a = await seedIdentities(createFakeUmami().client, {
       adminUser: "admin",
@@ -341,6 +353,39 @@ describe("probeRule against a correct server", () => {
     expect(u.verdict).toBe("pass");
     expect(u.results.map((r) => r.identity)).toEqual(["hostile", "owner"]);
     expect(u.results[0]?.path).toBe(`/api/users/${ctx.identities.owner.id}`);
+  });
+});
+
+describe("probeRule team-membership ids", () => {
+  const expectDeny = { owner: "allow", collaborator: "deny", hostile: "deny" } as const;
+
+  it.each([
+    ["GET", "view"],
+    ["POST", "update"],
+    ["DELETE", "delete"],
+  ] as const)("%s .../users/{userId} targets the collaborator, not the owner", async (method, action) => {
+    const { ctx } = await setup();
+    const out = await probeRule(rule(method, "/api/teams/{teamId}/users/{userId}", action, expectDeny, "team"), ctx);
+    const target = `/api/teams/${ctx.resources.team.id}/users/${ctx.identities.collaborator.id}`;
+    expect(out.results).toHaveLength(3);
+    expect(out.results.every((r) => r.path === target)).toBe(true);
+  });
+
+  it("fills the seeded team and outsider ids into override bodies", async () => {
+    const { fake, ctx } = await setup();
+    const path = "/api/teams/{teamId}/users";
+    const spec: OpenApiSpec = {
+      paths: { [path]: { post: { requestBody: { content: { "application/json": { schema: { type: "object" } } } } } } },
+    };
+    await probeRule(
+      { ...rule("POST", path, "update", expectDeny, "team"), operationRef: { path, method: "POST" } },
+      { ...ctx, spec, overrides: { [`POST ${path}`]: { body: { userId: "{outsiderId}", teamId: "{teamId}" } } } },
+    );
+    const sent = fake.calls.filter((c) => c.method === "POST" && c.path.endsWith("/users") && c.path !== "/api/users");
+    expect(sent).toHaveLength(3);
+    for (const call of sent) {
+      expect(call.body).toEqual({ userId: ctx.resources.outsiderId, teamId: ctx.resources.team.id });
+    }
   });
 });
 

@@ -106,6 +106,8 @@ export interface Resources {
   privateSite: SeededSite;
   teamSite: SeededSite;
   team: SeededTeam;
+  /** A plain user who is NOT in the team, for "add a member" bodies; never a prober identity. */
+  outsiderId?: string;
   children?: Children;
   seedReport?: SeedReportEntry[];
 }
@@ -172,7 +174,7 @@ export async function seedIdentities(
 
   const admin = await login("admin login", adminUser, adminPassword);
 
-  const makeIdentity = async (label: IdentityName): Promise<Identity> => {
+  const makeIdentity = async (label: IdentityName | "outsider"): Promise<Identity> => {
     const username = `cc-${label === "collaborator" ? "collab" : label}-${hex(random, 4)}`;
     const password = hex(random, 16);
     const created = firstObject(
@@ -193,6 +195,7 @@ export async function seedIdentities(
   const owner = await makeIdentity("owner");
   const collaborator = await makeIdentity("collaborator");
   const hostile = await makeIdentity("hostile");
+  const { id: outsiderId } = await makeIdentity("outsider");
 
   const teamName = `cc-team-${hex(random, 4)}`;
   const teamRec = firstObject(
@@ -237,7 +240,7 @@ export async function seedIdentities(
 
   return {
     identities: { owner, collaborator, hostile },
-    resources: { privateSite, teamSite, team },
+    resources: { privateSite, teamSite, team, outsiderId },
   };
 }
 
@@ -308,14 +311,26 @@ const SEEDED_PARAMS: readonly string[] = ["websiteId", "teamId", "userId", ...CH
 /** The collaborator only ever shares the team's resources. */
 const scopeFor = (identity: IdentityName): ChildScope => (identity === "collaborator" ? "team" : "private");
 
-function idsFor(identity: IdentityName, ctx: ProbeContext): Record<string, string> {
+/** Paths that act on a team membership. */
+const TEAM_MEMBER_PATH = /^\/api\/teams\/\{teamId\}\/users\/\{userId\}(?:\/|$)/;
+
+/**
+ * The user `{userId}` names. On a team-membership path it is the collaborator, a plain member: the
+ * team owner cannot modify or remove themself. Everywhere else it is the owner.
+ */
+function userIdFor(rulePath: string, identities: Identities): string {
+  return TEAM_MEMBER_PATH.test(rulePath) ? identities.collaborator.id : identities.owner.id;
+}
+
+function idsFor(identity: IdentityName, rulePath: string, ctx: ProbeContext): Record<string, string> {
   const scope = scopeFor(identity);
   const site = scope === "team" ? ctx.resources.teamSite : ctx.resources.privateSite;
   return {
     ...ctx.resources.children?.[scope],
     websiteId: site.id,
     teamId: ctx.resources.team.id,
-    userId: ctx.identities.owner.id,
+    userId: userIdFor(rulePath, ctx.identities),
+    ...(ctx.resources.outsiderId ? { outsiderId: ctx.resources.outsiderId } : {}),
     // For bodies that require a unique slug; fresh with every reseed.
     slug: `cc-probe-${site.id}`,
   };
@@ -403,7 +418,7 @@ function missingIdsReason(rule: PolicyRule, planned: IdentityName[], ctx: ProbeC
   const missing = new Set<string>();
   const failed = new Set<string>();
   for (const id of planned) {
-    for (const m of substitute(rule.path, idsFor(id, ctx)).matchAll(/\{(\w+)\}/g)) {
+    for (const m of substitute(rule.path, idsFor(id, rule.path, ctx)).matchAll(/\{(\w+)\}/g)) {
       const param = m[1] as string;
       missing.add(param);
       const entry = ctx.resources.seedReport?.find((e) => e.param === param && e.scope === scopeFor(id));
@@ -454,7 +469,7 @@ export async function probeRule(rule: PolicyRule, ctx: ProbeContext): Promise<Ru
 
   for (const identity of planned) {
     const expect = decisions[identity] as "allow" | "deny" | "public";
-    const ids = idsFor(identity, ctx);
+    const ids = idsFor(identity, rule.path, ctx);
     const path = substitute(rule.path, ids);
     const ownPath = substitute(resourcePathOf(rule.path), ids);
     const ownerToken = ctx.identities.owner.token;

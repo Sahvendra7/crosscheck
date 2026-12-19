@@ -201,6 +201,34 @@ describe("buildPolicy", () => {
     expect(policy.rules.filter((r) => r.class === "owner" && r.expect.collaborator === "allow")).toHaveLength(118);
   });
 
+  it("applies an override and records its reason and evidence", () => {
+    const override = { ruleId: "GET /api/websites/{websiteId}", expect: { collaborator: "deny" as const }, reason: "why", evidence: "r.ts:1" };
+    const [r] = buildPolicy([op({})], roles, undefined, [override]).rules;
+    expect(r!.expect).toEqual({ owner: "allow", collaborator: "deny", hostile: "deny" });
+    expect(r!.override).toEqual({ reason: "why", evidence: "r.ts:1" });
+  });
+
+  it("throws on an override for a rule that does not exist", () => {
+    const override = { ruleId: "GET /nope", expect: {}, reason: "why", evidence: "r.ts:1" };
+    expect(() => buildPolicy([op({})], roles, undefined, [override])).toThrow(/unknown rule id: GET \/nope/);
+  });
+
+  it("loads the fixture's overrides next to the spec, and they are part of the hashed policy", () => {
+    const policy = surveyFiles(SPEC, CONSTANTS);
+    const find = (id: string) => policy.rules.find((r) => r.id === id);
+    const view = find("GET /api/teams/{teamId}/users/{userId}");
+    expect(view?.expect).toEqual({ owner: "allow", collaborator: "deny", hostile: "deny" });
+    expect(view?.override?.evidence).toBe("src/app/api/teams/[teamId]/users/[userId]/route.ts:21");
+    const remove = find("DELETE /api/teams/{teamId}/users/{userId}");
+    expect(remove?.expect).toEqual({ owner: "allow", collaborator: "n/a", hostile: "deny" });
+    expect(remove?.override?.evidence).toBe("src/permissions/team.ts:101");
+    const transfer = find("POST /api/websites/{websiteId}/transfer");
+    expect(transfer?.expect).toEqual({ owner: "allow", collaborator: "deny", hostile: "deny" });
+    expect(transfer?.override?.evidence).toBe("src/permissions/website.ts:278");
+    expect(policy.rules.filter((r) => r.override)).toHaveLength(3);
+    expect(surveyTarget(specText, constantsText).rules.some((r) => r.override)).toBe(false);
+  });
+
   it("treats admin paths as n/a, deny, deny", () => {
     const r = rule(op({ path: "/api/admin/users/{userId}/2fa", resource: "user", method: "POST", action: "update" }));
     expect(r.expect).toEqual({ owner: "n/a", collaborator: "deny", hostile: "deny" });

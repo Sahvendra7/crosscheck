@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { buildProbeRequest } from "./probe-request.js";
+import { buildProbeRequest, type ProbeOverrides } from "./probe-request.js";
 import type { OpenApiComponents, OpenApiOperation, OpenApiSpec } from "./surveyor.js";
 
 const NOW = new Date("2026-01-01T00:00:00Z");
@@ -309,6 +309,59 @@ describe("buildProbeRequest formats, sizes and overrides", () => {
 
 describe("buildProbeRequest on the fixture", () => {
   const spec = JSON.parse(readFileSync("fixtures/umami/openapi.json", "utf8")) as OpenApiSpec;
+  const overrides = JSON.parse(readFileSync("fixtures/umami/probe-overrides.json", "utf8")) as ProbeOverrides;
+  const IDS = { websiteId: "site-1", teamId: "team-1", userId: "owner-1", outsiderId: "outsider-1" };
+  const STEPS = [
+    { type: "path", value: "/" },
+    { type: "path", value: "/" },
+  ];
+
+  const fixtureRequest = (method: "get" | "post", path: string) => {
+    const op = spec.paths?.[path]?.[method] as OpenApiOperation;
+    const override = overrides[`${method.toUpperCase()} ${path}`];
+    return buildProbeRequest(op, spec.components, IDS, NOW, override ? { override } : {});
+  };
+
+  it("sends breakdown's undeclared fields parameter as a JSON array string", () => {
+    const { query } = fixtureRequest("get", "/api/websites/{websiteId}/breakdown");
+    expect(JSON.parse(query["fields"] as string)).toEqual(["path"]);
+  });
+
+  it("sends funnel stats' window and steps", () => {
+    const { query } = fixtureRequest("get", "/api/websites/{websiteId}/funnels/stats");
+    expect(query["window"]).toBe("60");
+    expect(JSON.parse(query["steps"] as string)).toEqual(STEPS);
+  });
+
+  it("fills an annotation's required date and note", () => {
+    const body = fixtureRequest("post", "/api/websites/{websiteId}/annotations").body as Record<string, string>;
+    expect(body["note"]).toBeTypeOf("string");
+    expect(Number.isNaN(Date.parse(body["date"] as string))).toBe(false);
+  });
+
+  it("fills a funnel's name and nested parameters", () => {
+    const { body } = fixtureRequest("post", "/api/websites/{websiteId}/funnels");
+    expect(body).toMatchObject({ name: expect.any(String), parameters: { window: 60, steps: STEPS } });
+  });
+
+  it("transfers a website into the seeded team, naming no user", () => {
+    expect(fixtureRequest("post", "/api/websites/{websiteId}/transfer").body).toEqual({ teamId: "team-1" });
+  });
+
+  it("adds the outsider to the team as a member", () => {
+    expect(fixtureRequest("post", "/api/teams/{teamId}/users").body).toEqual({
+      userId: "outsider-1",
+      role: "team-member",
+    });
+  });
+
+  it("fills placeholders in queries and arrays, leaving unknown names as written", () => {
+    const override = { query: { team: "{teamId}" }, body: { ids: ["{outsiderId}", "{nope}", 1] } };
+    const op = { requestBody: { content: { "application/json": { schema: { type: "object" } } } } };
+    const out = buildProbeRequest(op, undefined, IDS, NOW, { override });
+    expect(out.query).toEqual({ team: "team-1" });
+    expect(out.body).toEqual({ ids: ["outsider-1", "{nope}", 1] });
+  });
 
   it("builds a request for every operation without throwing", () => {
     let ops = 0;

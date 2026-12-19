@@ -190,11 +190,11 @@ describe("runProbeCommand", () => {
     expect(summary.outcomes.map((o) => o.verdict)).toEqual(["pass", "breach", "skipped"]);
   });
 
-  it("logs in as the admin user given and seeds three random identities", async () => {
+  it("logs in as the admin user given and seeds three identities plus an outsider", async () => {
     await runProbeCommand(opts({ adminUser: "root", adminPassword: "pw", limit: 1 }));
     const firstLogin = requests.find((r) => r.path === "/api/auth/login");
     expect(firstLogin?.body).toEqual({ username: "root", password: "pw" });
-    expect(requests.filter((r) => r.path === "/api/users")).toHaveLength(3);
+    expect(requests.filter((r) => r.path === "/api/users")).toHaveLength(4);
   });
 
   it("honours --limit and --rule", async () => {

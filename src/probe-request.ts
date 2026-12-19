@@ -173,6 +173,22 @@ function queryValue(name: string, schema: JsonSchema | undefined, ctx: SampleCon
   }
 }
 
+const PLACEHOLDER = /^\{(\w+)\}$/;
+
+/**
+ * Override values may name a seeded id: a string that is exactly `"{name}"` becomes `ids[name]`.
+ * A name with no seeded id is left as written, so the server's rejection shows it.
+ */
+function fillIds(value: unknown, ids: Record<string, string>): unknown {
+  if (Array.isArray(value)) return value.map((item) => fillIds(item, ids));
+  if (isRecord(value)) {
+    return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, fillIds(item, ids)]));
+  }
+  if (typeof value !== "string") return value;
+  const name = PLACEHOLDER.exec(value)?.[1];
+  return name === undefined ? value : (own(ids, name) ?? value);
+}
+
 /** Objects are merged key by key; anything else (arrays included) is replaced by the override. */
 function merge(base: unknown, over: unknown): unknown {
   if (!isRecord(base) || !isRecord(over)) return structuredClone(over);
@@ -210,13 +226,13 @@ export function buildProbeRequest(
     }
   }
 
-  Object.assign(query, options.override?.query);
+  Object.assign(query, fillIds(options.override?.query ?? {}, ids));
 
   const parts: ProbeRequestParts = { query };
   const bodySchema = operation.requestBody?.content?.["application/json"]?.schema;
   if (bodySchema !== undefined) {
     let body = sample(bodySchema, ctx, 0);
-    if (options.override?.body !== undefined) body = merge(body, options.override.body);
+    if (options.override?.body !== undefined) body = merge(body, fillIds(options.override.body, ids));
     const nameProp = deref(bodySchema, components).properties?.["name"];
     if (
       options.mutationName !== undefined &&

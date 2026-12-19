@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import {
   createWorkQueue,
   createWorkQueueSqliteEventStore,
@@ -39,6 +40,17 @@ export interface PolicyRule {
   operationRef?: { path: string; method: string };
   expect: { owner: Decision; collaborator: Decision; hostile: Decision };
   reason?: string;
+  /** Set when a pre-registered override changed `expect`. */
+  override?: { reason: string; evidence: string };
+}
+
+/** A reviewed correction to one rule's expectations, as in `policy-overrides.json`. */
+export interface PolicyOverride {
+  ruleId: string;
+  expect: Partial<PolicyRule["expect"]>;
+  reason: string;
+  /** `<source file>:<line>` in the target that shows the behaviour is intended. */
+  evidence: string;
 }
 
 export interface Policy {
@@ -206,10 +218,21 @@ function roleHas(roleTable: RoleTable, role: string, permission: string): boolea
   return list.includes("all") || list.includes(permission);
 }
 
+function applyOverrides(rules: PolicyRule[], overrides: readonly PolicyOverride[]): PolicyRule[] {
+  const byId = new Map(rules.map((rule) => [rule.id, rule]));
+  for (const { ruleId, expect, reason, evidence } of overrides) {
+    const rule = byId.get(ruleId);
+    if (!rule) throw new Error(`policy override for unknown rule id: ${ruleId}`);
+    byId.set(ruleId, { ...rule, expect: { ...rule.expect, ...expect }, override: { reason, evidence } });
+  }
+  return [...byId.values()];
+}
+
 export function buildPolicy(
   ops: SurveyedOperation[],
   roleTable: RoleTable,
   generatedFrom: { spec: string; roles: string } = { spec: "", roles: sha256(canonicalJson(roleTable)) },
+  overrides: readonly PolicyOverride[] = [],
 ): Policy {
   const rules: PolicyRule[] = ops.map((op) => {
     const base = {
@@ -269,21 +292,37 @@ export function buildPolicy(
     }
     return { ...base, class: "owner" as const, expect: { owner: "allow", collaborator, hostile: "deny" } };
   });
-  return { version: 1, generatedFrom, rules };
+  return { version: 1, generatedFrom, rules: applyOverrides(rules, overrides) };
 }
 
 /** Build the policy straight from the spec and constants texts, recording both hashes. */
-export function surveyTarget(specText: string, constantsText: string): Policy {
+export function surveyTarget(
+  specText: string,
+  constantsText: string,
+  overrides: readonly PolicyOverride[] = [],
+): Policy {
   const spec = JSON.parse(specText) as OpenApiSpec;
   const roleTable = parseRoleTable(constantsText);
-  return buildPolicy(surveyOperations(spec), roleTable, {
-    spec: sha256(specText),
-    roles: sha256(canonicalJson(roleTable)),
-  });
+  return buildPolicy(
+    surveyOperations(spec),
+    roleTable,
+    { spec: sha256(specText), roles: sha256(canonicalJson(roleTable)) },
+    overrides,
+  );
+}
+
+/** `policy-overrides.json` next to the spec file, or `[]` if there is none. */
+function loadPolicyOverrides(specPath: string): PolicyOverride[] {
+  const path = join(dirname(specPath), "policy-overrides.json");
+  return existsSync(path) ? (JSON.parse(readFileSync(path, "utf8")) as PolicyOverride[]) : [];
 }
 
 export function surveyFiles(specPath: string, constantsPath: string): Policy {
-  return surveyTarget(readFileSync(specPath, "utf8"), readFileSync(constantsPath, "utf8"));
+  return surveyTarget(
+    readFileSync(specPath, "utf8"),
+    readFileSync(constantsPath, "utf8"),
+    loadPolicyOverrides(specPath),
+  );
 }
 
 function serializePolicy(policy: Policy): string {
