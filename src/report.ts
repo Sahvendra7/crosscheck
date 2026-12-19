@@ -25,6 +25,15 @@ export function renderMorningReport(dbPath: string): string {
     const failedEvents = of("UNIT_FAILED");
     const failed = new Set(failedEvents.map((e) => e.unitId));
 
+    // A run is a stub run only when its RUN_STARTED says so; old events default to live.
+    const stubRuns = new Set(starts.filter((s) => s.mode === "stub").map((s) => s.runId));
+    const stubUnits = new Set(
+      of("UNIT_STARTED")
+        .filter((e) => e.runId !== undefined && stubRuns.has(e.runId))
+        .map((e) => e.unitId),
+    );
+    const tag = (unitId: string): string => (stubUnits.has(unitId) ? " (stub)" : "");
+
     const window: string[] = [];
     const first = starts[0];
     const lastFinish = finishes[finishes.length - 1];
@@ -39,6 +48,7 @@ export function renderMorningReport(dbPath: string): string {
           : "Finished: not recorded (the last run did not finish)",
       );
       window.push(`Runs: ${starts.length} started, ${finishes.length} finished`);
+      if (stubRuns.size > 0) window.push(`Stub runs: ${stubRuns.size} of ${starts.length}`);
     }
 
     const seenBreach = new Set<string>();
@@ -46,9 +56,10 @@ export function renderMorningReport(dbPath: string): string {
     for (const probe of of("PROBE_RESULT")) {
       if (probe.verdict !== "breach") continue;
       const d = probe.detail ?? {};
-      const line = `${code(String(d["ruleId"] ?? probe.unitId))} as ${String(d["identity"] ?? "?")}: status ${String(d["status"] ?? "?")}${
+      const base = `${code(String(d["ruleId"] ?? probe.unitId))} as ${String(d["identity"] ?? "?")}: status ${String(d["status"] ?? "?")}${
         d["reason"] ? ` (${String(d["reason"])})` : ""
       }`;
+      const line = `${base}${tag(probe.unitId)}`;
       if (seenBreach.has(line)) continue;
       seenBreach.add(line);
       breaches.push(line);
@@ -58,9 +69,9 @@ export function renderMorningReport(dbPath: string): string {
     for (const g of of("GATE_VERDICT")) gateByPr.set(g.pr, g);
     const opened = of("PR_OPENED").map((e) => {
       const gate = gateByPr.get(e.number);
-      return `#${e.number} for ${code(e.unitId)} at ${code(e.headSha)}${gate ? `, gate ${gate.status}` : ""}`;
+      return `#${e.number} for ${code(e.unitId)} at ${code(e.headSha)}${gate ? `, gate ${gate.status}` : ""}${tag(e.unitId)}`;
     });
-    const merged = of("MERGED").map((e) => `#${e.pr} for ${code(e.unitId)}, merge commit ${code(e.mergeSha)}`);
+    const merged = of("MERGED").map((e) => `#${e.pr} for ${code(e.unitId)}, merge commit ${code(e.mergeSha)}${tag(e.unitId)}`);
 
     const fallbacks = of("PROVIDER_FALLBACK").map(
       (e) => `${e.at}: ${code(e.from)} -> ${e.to === null ? "none" : code(e.to)} on ${code(e.unitId)}: ${e.reason}`,
@@ -79,6 +90,12 @@ export function renderMorningReport(dbPath: string): string {
       : `BROKEN at seq ${chain.brokenAt} (${chain.reason}) after ${chain.checked} valid events`;
 
     const out: string[] = ["# CrossCheck Morning Report", ""];
+    if (stubRuns.size > 0) {
+      out.push(
+        "> STUB DRILL: Tirion, the prober, GitHub and Sonar were simulated. Breaches, PR numbers and SHAs below are not real.",
+        "",
+      );
+    }
     const section = (title: string, body: string[]): void => {
       out.push(`## ${title}`, "", ...body, "");
     };

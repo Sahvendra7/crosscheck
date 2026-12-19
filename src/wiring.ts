@@ -5,6 +5,9 @@ import { runPatchUnit, type Exec } from "./patcher.js";
 import { probeRule, type HttpClient, type SeedResult } from "./prober.js";
 import type { CrewGate, CrewIntegrator, CrewPatcher, CrewProber } from "./run.js";
 
+/** PRs go to the fork, so the quality gate reads the fork's SonarQube project. */
+export const DEFAULT_SONAR_PROJECT = "Sahvendra7_umami";
+
 /** Binds the integrator's PR and merge functions to a GitHub client and the ledger. */
 export function createCrewIntegrator(opts: {
   gh: GitHubClient;

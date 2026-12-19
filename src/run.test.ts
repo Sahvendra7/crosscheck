@@ -196,7 +196,7 @@ describe("runCrew", () => {
     expect(res.reason).toBe("queue_empty");
     expect(res.counts).toMatchObject({ processed: 2, done: 2, failed: 0, merged: 2, held: 0 });
     expect(events("RUN_STARTED")).toHaveLength(1);
-    expect(events("RUN_STARTED")[0]).toMatchObject({ policySha });
+    expect(events("RUN_STARTED")[0]).toMatchObject({ policySha, mode: "live" });
     expect(events("UNIT_STARTED")).toHaveLength(2);
     expect(events("PR_OPENED")).toHaveLength(2);
     expect(events("MERGED")).toHaveLength(2);
@@ -205,6 +205,12 @@ describe("runCrew", () => {
     expect(queue.list({ state: "done" })).toHaveLength(2);
     expect(prompts[0]).toContain("regression test");
     expect(verifyRun(db).ok).toBe(true);
+  });
+
+  it("records mode stub on RUN_STARTED when the run is simulated", async () => {
+    seed([RULE_A]);
+    await runCrew(options({ mode: "stub" }));
+    expect(events("RUN_STARTED")[0]).toMatchObject({ mode: "stub" });
   });
 
   it("treats a breach as a fix unit: re-probes after the patch and holds the PR for a human", async () => {

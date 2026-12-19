@@ -2,7 +2,15 @@ import { createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 
 export type LedgerEvent =
-  | { type: "RUN_STARTED"; at: string; runId: string; target?: string; policySha?: string }
+  | {
+      type: "RUN_STARTED";
+      at: string;
+      runId: string;
+      target?: string;
+      policySha?: string;
+      /** `stub` for simulated runs; absent (old events) means `live`. */
+      mode?: "live" | "stub";
+    }
   | { type: "UNIT_QUEUED"; at: string; unitId: string; detail?: Record<string, unknown> }
   | { type: "UNIT_STARTED"; at: string; unitId: string; runId?: string; attempt?: number }
   | { type: "UNIT_DONE"; at: string; unitId: string; detail?: Record<string, unknown> }

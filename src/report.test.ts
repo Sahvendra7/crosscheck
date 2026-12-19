@@ -112,6 +112,56 @@ describe("renderMorningReport", () => {
     expect(renderMorningReport(db)).toContain(`Finished: ${at(1)}\n`);
   });
 
+  it("has no stub banner or tags when every run is live or pre-dates the mode field", () => {
+    seed([
+      { type: "RUN_STARTED", at: at(0), runId: "r1" },
+      { type: "RUN_STARTED", at: at(1), runId: "r2", mode: "live" },
+      { type: "UNIT_STARTED", at: at(2), unitId: "test:GET /a", runId: "r2" },
+      { type: "PR_OPENED", at: at(3), unitId: "test:GET /a", number: 5, headSha: "aa" },
+    ]);
+    const md = renderMorningReport(db);
+    expect(md).not.toContain("STUB");
+    expect(md).not.toContain("(stub)");
+  });
+
+  it("banners stub runs under the title and tags only their PRs, merges and breaches", () => {
+    seed([
+      { type: "RUN_STARTED", at: at(0), runId: "live1", mode: "live" },
+      { type: "UNIT_STARTED", at: at(0), unitId: "test:GET /live", runId: "live1" },
+      { type: "RUN_STARTED", at: at(1), runId: "stub1", mode: "stub" },
+      { type: "UNIT_STARTED", at: at(1), unitId: "test:GET /fake", runId: "stub1" },
+      {
+        type: "PROBE_RESULT",
+        at: at(2),
+        unitId: "test:GET /fake",
+        verdict: "breach",
+        detail: { ruleId: "GET /fake", identity: "hostile", status: 200 },
+      },
+      {
+        type: "PROBE_RESULT",
+        at: at(2),
+        unitId: "test:GET /live",
+        verdict: "breach",
+        detail: { ruleId: "GET /live", identity: "hostile", status: 200 },
+      },
+      { type: "PR_OPENED", at: at(3), unitId: "test:GET /fake", number: 7, headSha: "f1" },
+      { type: "PR_OPENED", at: at(3), unitId: "test:GET /live", number: 8, headSha: "l1" },
+      { type: "MERGED", at: at(4), unitId: "test:GET /fake", pr: 7, mergeSha: "m1" },
+      { type: "MERGED", at: at(4), unitId: "test:GET /live", pr: 8, mergeSha: "m2" },
+    ]);
+    const md = renderMorningReport(db);
+    const banner =
+      "> STUB DRILL: Tirion, the prober, GitHub and Sonar were simulated. Breaches, PR numbers and SHAs below are not real.";
+    expect(md.startsWith(`# CrossCheck Morning Report\n\n${banner}\n`)).toBe(true);
+    expect(md).toContain("Stub runs: 1 of 2");
+    expect(md).toContain("`GET /fake` as hostile: status 200 (stub)");
+    expect(md).toContain("`GET /live` as hostile: status 200\n");
+    expect(md).toContain("#7 for `test:GET /fake` at `f1` (stub)");
+    expect(md).toContain("#8 for `test:GET /live` at `l1`\n");
+    expect(md).toContain("#7 for `test:GET /fake`, merge commit `m1` (stub)");
+    expect(md).toContain("#8 for `test:GET /live`, merge commit `m2`\n");
+  });
+
   it("shows a broken chain", () => {
     seed([
       { type: "UNIT_QUEUED", at: at(0), unitId: "u1" },

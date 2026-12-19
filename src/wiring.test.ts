@@ -17,7 +17,13 @@ import {
   createStubSpawn,
   stubSha,
 } from "./stubs.js";
-import { createCrewGate, createCrewIntegrator, createCrewPatcher, createCrewProber } from "./wiring.js";
+import {
+  DEFAULT_SONAR_PROJECT,
+  createCrewGate,
+  createCrewIntegrator,
+  createCrewPatcher,
+  createCrewProber,
+} from "./wiring.js";
 import { makeCertificate } from "./integrator.js";
 
 const RULE: PolicyRule = {
@@ -77,6 +83,10 @@ describe("wiring and stubs", () => {
     expect(held.kind).toBe("held");
     const merged = await integrator.merge({ unitId: "u", pr: pr.number, certificate, receipt, kind: "test" });
     expect(merged).toEqual({ kind: "merged", mergeSha: "m1" });
+  });
+
+  it("defaults the Sonar project to the fork's, not the CrossCheck repo's", () => {
+    expect(DEFAULT_SONAR_PROJECT).toBe("Sahvendra7_umami");
   });
 
   it("createCrewGate passes its timing through and times out with NEEDS_YOU", async () => {

@@ -56,6 +56,8 @@ export interface RunCrewOptions {
   /** Epoch milliseconds; no new unit is leased at or after this instant. */
   stopAt?: number;
   runId?: string;
+  /** `stub` marks a simulated run in the ledger; defaults to `live`. */
+  mode?: "live" | "stub";
   /** Test seam: defaults to the durable state in `dbPath`. */
   state?: State;
 }
@@ -153,7 +155,7 @@ export async function runCrew(opts: RunCrewOptions): Promise<CrewResult> {
     return true;
   };
 
-  ledger.append({ type: "RUN_STARTED", at: iso(), runId, policySha: opts.policySha });
+  ledger.append({ type: "RUN_STARTED", at: iso(), runId, policySha: opts.policySha, mode: opts.mode ?? "live" });
 
   try {
     // A killed run leaves its lease dangling: the single worker is gone, so release every lease now.

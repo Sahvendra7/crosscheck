@@ -1,0 +1,28 @@
+tirion: session sess_43bf686bb64adaa0
+tool: read_slice
+tool: grep, RUN_STARTED
+tool: read_slice, src/ledger.ts
+tool: read_slice, src/report.test.ts
+tool: read_slice, src/wiring.ts
+tool: grep, ^export
+tool: read_slice, src/prober.ts
+tool: read_slice, src/prober.ts
+tool: read_slice, src/stubs.ts
+tool: grep, export (function|interface|const) (loadPolicy|Policy|PolicyRule)
+tool: grep, Sahvendra7_crosscheck|sonar-project
+tool: read_slice, src/ledger.ts
+tool: read_slice, src/prober.ts
+tool: grep, createCrewGate|openLedger\(|describe\(|^import
+tool: apply_patch, src/ledger.ts
+tool: write_file, src/probe-cmd.ts
+tool: read_slice, src/prober.ts
+tool: read_slice, src/prober.ts
+tool: apply_patch, src/report.ts
+tool: grep, UNIT_QUEUED|unitId|idempotencyKey
+tool: apply_patch, src/report.test.ts
+tool: read_slice, src/run.test.ts
+tool: apply_patch, src/run.test.ts
+tool: shell, npx tsc -p tsconfig.json --noEmit && npx vitest run --coverage 2>&1 | tail -60
+tool: apply_patch, src/probe-cmd.test.ts
+tool: shell, npx tsc -p tsconfig.json --noEmit && npx vitest run --coverage 2>&1 | grep -E "Tests|Test Files|FAIL|All files|probe-cmd|report.ts|ERROR|threshold"
+tirion: completed in 1m 33s, 26 tool calls, 12 files, claude-sonnet-5-5, 633,665 input and 13,936 output tokens, $0.43, session sess_43bf686bb64adaa0

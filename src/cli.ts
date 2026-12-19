@@ -10,6 +10,7 @@ import { createLadder, type SpawnTirion } from "./ladder.js";
 import { openLedger } from "./ledger.js";
 import { createSandboxedSpawn, execReal } from "./patcher.js";
 import { createFetchClient, seedIdentities } from "./prober.js";
+import { assertLocalUrl, runProbeCommand } from "./probe-cmd.js";
 import { renderMorningReport } from "./report.js";
 import { runCrew } from "./run.js";
 import { openState } from "./state.js";
@@ -23,6 +24,7 @@ import {
 import { openUnitQueue, queueUnits, surveyFiles, writePolicy } from "./surveyor.js";
 import { verifyRun } from "./verify.js";
 import {
+  DEFAULT_SONAR_PROJECT,
   createCrewGate,
   createCrewIntegrator,
   createCrewPatcher,
@@ -33,6 +35,9 @@ const USAGE = `crosscheck <command>
   survey --spec <openapi.json> --roles <constants.ts> --out <dir> [--db <file>]
   run    --db <file> --policy <file> --policy-sha <sha> [--stub-tirion] [--max-units N]
          [--stop-at <iso time>] [--repo <fork checkout>] [--lock <path>]... [--umami-url <url>] [--sonar-project <key>]
+         (default sonar project: Sahvendra7_umami)
+  probe  --policy <file> --policy-sha <sha> --umami-url <url> [--admin-user admin] [--limit N] [--rule <id>]...
+         (local only: localhost, 127.0.0.1 or [::1]; admin password from CROSSCHECK_ADMIN_PASSWORD)
   drill  --db <file> --policy <file> --policy-sha <sha> [--max-units N]
   verify --db <file>
   report --db <file>
@@ -50,6 +55,9 @@ const OPTIONS = {
   "stop-at": { type: "string" },
   repo: { type: "string" },
   lock: { type: "string", multiple: true },
+  rule: { type: "string", multiple: true },
+  limit: { type: "string" },
+  "admin-user": { type: "string" },
   "umami-url": { type: "string" },
   "sonar-project": { type: "string" },
 } as const;
@@ -162,7 +170,7 @@ async function run(values: Values): Promise<number> {
         }),
         gate: createCrewGate({
           sonar: createSonarClient(),
-          projectKey: values["sonar-project"] ?? "Sahvendra7_crosscheck",
+          projectKey: values["sonar-project"] ?? DEFAULT_SONAR_PROJECT,
           ledger,
           now: nowDate,
           sleep: (ms) => sleep(ms),
@@ -183,6 +191,7 @@ async function run(values: Values): Promise<number> {
       ladder,
       now,
       ...deps,
+      mode: stub ? "stub" : "live",
       ...(maxUnits !== undefined ? { maxUnits } : {}),
       ...(stopAt !== undefined ? { stopAt } : {}),
     });
@@ -191,6 +200,34 @@ async function run(values: Values): Promise<number> {
   } finally {
     queue.close?.();
     state.close();
+    ledger.close();
+  }
+}
+
+async function probe(values: Values): Promise<number> {
+  const umamiUrl = need(values, "umami-url");
+  assertLocalUrl(umamiUrl);
+  const limitRaw = values["limit"];
+  const limit = limitRaw === undefined ? undefined : Number(limitRaw);
+  if (limit !== undefined && (!Number.isInteger(limit) || limit < 1)) {
+    throw new Error("--limit must be a positive integer");
+  }
+  const ledger = openLedger(":memory:");
+  try {
+    await runProbeCommand({
+      policyPath: resolve(need(values, "policy")),
+      policySha: need(values, "policy-sha"),
+      umamiUrl,
+      adminUser: values["admin-user"] ?? "admin",
+      adminPassword: process.env["CROSSCHECK_ADMIN_PASSWORD"] ?? "umami",
+      ...(limit !== undefined ? { limit } : {}),
+      ...(values.rule !== undefined ? { rules: values.rule } : {}),
+      client: createFetchClient(umamiUrl),
+      ledger,
+      log: (line) => console.log(line),
+    });
+    return 0;
+  } finally {
     ledger.close();
   }
 }
@@ -277,6 +314,8 @@ async function main(argv: string[]): Promise<number> {
       return run(values);
     case "drill":
       return drill(values);
+    case "probe":
+      return probe(values);
     case "verify": {
       const db = resolve(need(values, "db"));
       if (!existsSync(db)) throw new Error(`no such db: ${db}`);
