@@ -353,9 +353,15 @@ export async function probeRule(rule: PolicyRule, ctx: ProbeContext): Promise<Ru
   if (PROBE_ORDER.some((id) => decisions[id] === "escalate")) return skipped("rule is escalated, not probeable");
 
   // A public rule is probed as the hostile identity only.
+  // Identities expected to be DENIED go first and the owner LAST, so an allowed (destructive)
+  // owner write cannot change what the deny probes see.
+  const rank = (id: IdentityName): number => (id === "owner" ? 2 : decisions[id] === "deny" ? 0 : 1);
   const planned = PROBE_ORDER.filter(
     (id) => decisions[id] === "allow" || decisions[id] === "deny" || (decisions[id] === "public" && id === "hostile"),
-  );
+  )
+    .map((id, index) => ({ id, index }))
+    .sort((a, b) => rank(a.id) - rank(b.id) || a.index - b.index)
+    .map((entry) => entry.id);
   if (planned.length === 0) return skipped("no identity has an allow or deny expectation");
 
   const missing = new Set<string>();

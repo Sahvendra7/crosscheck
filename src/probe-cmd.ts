@@ -1,6 +1,8 @@
 import type { Ledger } from "./ledger.js";
 import { probeRule, seedIdentities, type HttpClient, type RuleOutcome, type RuleVerdict } from "./prober.js";
-import { loadPolicy, type OpenApiSpec } from "./surveyor.js";
+import { loadPolicy, type Action, type OpenApiSpec } from "./surveyor.js";
+
+const ACTION_RANK: Record<Action, number> = { view: 0, update: 1, delete: 2 };
 
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
@@ -34,6 +36,8 @@ export interface ProbeCommandOptions {
   rules?: readonly string[];
   client: HttpClient;
   ledger: Ledger;
+  /** Optional hook called before every write (update/delete) rule, ahead of the reseed. */
+  resetDb?: () => Promise<void>;
   log: (line: string) => void;
 }
 
@@ -56,21 +60,35 @@ export async function runProbeCommand(opts: ProbeCommandOptions): Promise<ProbeS
     if (unknown.length > 0) throw new Error(`unknown rule id: ${unknown.join(", ")}`);
     rules = rules.filter((r) => wanted.has(r.id));
   }
+  // Reads first, then updates, then deletes (stable within each group).
+  rules = rules
+    .map((rule, index) => ({ rule, index }))
+    .sort((a, b) => ACTION_RANK[a.rule.action] - ACTION_RANK[b.rule.action] || a.index - b.index)
+    .map((entry) => entry.rule);
   if (opts.limit !== undefined) rules = rules.slice(0, opts.limit);
 
-  const { identities, resources } = await seedIdentities(opts.client, {
-    adminUser: opts.adminUser,
-    adminPassword: opts.adminPassword,
-  });
+  const seed = () => seedIdentities(opts.client, { adminUser: opts.adminUser, adminPassword: opts.adminPassword });
+  let { identities, resources } = await seed();
 
   const counts: Record<RuleVerdict, number> = { pass: 0, breach: 0, broken: 0, skipped: 0 };
   const outcomes: RuleOutcome[] = [];
   for (const rule of rules) {
-    const outcome = await probeRule(rule, { client: opts.client, ledger: opts.ledger,
-      identities,
-      resources,
-      spec: opts.spec,
-    });
+    let outcome: RuleOutcome;
+    let reseedError: string | undefined;
+    if (rule.action !== "view") {
+      // Isolate every write rule: fresh randomized identities and resources.
+      try {
+        if (opts.resetDb) await opts.resetDb();
+        ({ identities, resources } = await seed());
+      } catch (err) {
+        reseedError = err instanceof Error ? err.message : String(err);
+      }
+    }
+    if (reseedError !== undefined) {
+      outcome = { ruleId: rule.id, results: [], verdict: "broken", reason: `reseed_failed: ${reseedError}` };
+    } else {
+      outcome = await probeRule(rule, { client: opts.client, ledger: opts.ledger, identities, resources, spec: opts.spec });
+    }
     outcomes.push(outcome);
     counts[outcome.verdict]++;
     const detail =

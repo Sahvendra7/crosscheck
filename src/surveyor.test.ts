@@ -143,11 +143,62 @@ describe("buildPolicy", () => {
   });
 
   it("honours the `all` permission and role overrides", () => {
-    const table = { "team-member": ["all"] };
+    const table = { user: ["website:update"], "team-member": ["all"] };
     expect(buildPolicy([op({ action: "update", method: "POST" })], table).rules[0]!.expect.collaborator).toBe(
       "allow",
     );
-    expect(buildPolicy([op({ action: "update", method: "POST" })], {}).rules[0]!.expect.collaborator).toBe("deny");
+    const noMember = { user: ["all"] };
+    expect(buildPolicy([op({ action: "update", method: "POST" })], noMember).rules[0]!.expect.collaborator).toBe(
+      "deny",
+    );
+    expect(buildPolicy([op({ action: "update", method: "POST" })], {}).rules[0]!.class).toBe("escalate");
+  });
+
+  it("collaborator is deny on user-scoped resources and on non-team-ownable kinds", () => {
+    const user = op({ path: "/api/users/{userId}", resource: "user", routeFile: "src/app/api/users/[userId]/route.ts" });
+    expect(rule(user).expect).toEqual({ owner: "allow", collaborator: "deny", hostile: "deny" });
+    expect(rule({ ...user, path: "/api/users/{userId}/teams" }).expect.collaborator).toBe("deny");
+    expect(rule(op({ resource: "share" })).expect.collaborator).toBe("deny");
+    expect(rule(op({ resource: "apiKey" })).expect.collaborator).toBe("deny");
+    for (const resource of ["website", "link", "pixel", "board", "team"]) {
+      expect(rule(op({ resource })).expect.collaborator).toBe("allow");
+    }
+  });
+
+  it("owner writes follow the role table: website and team allow, user deletion escalates", () => {
+    const web = op({ method: "DELETE", action: "delete" });
+    expect(rule(web).expect.owner).toBe("allow");
+    expect(rule({ ...web, method: "POST", action: "update" }).expect.owner).toBe("allow");
+    const team = op({ path: "/api/teams/{teamId}", resource: "team", method: "DELETE", action: "delete" });
+    expect(rule(team).expect.owner).toBe("allow");
+    expect(rule({ ...team, method: "POST", action: "update" }).expect.owner).toBe("allow");
+    // team writes resolve through team-owner, not the plain user role
+    expect(buildPolicy([team], { user: ["all"] }).rules[0]!.class).toBe("escalate");
+    expect(buildPolicy([team], { "team-owner": ["team:delete"] }).rules[0]!.expect.owner).toBe("allow");
+
+    const del = rule(op({ method: "DELETE", path: "/api/users/{userId}", resource: "user", action: "delete" }));
+    expect(del).toMatchObject({
+      id: "DELETE /api/users/{userId}",
+      class: "escalate",
+      expect: { owner: "escalate", collaborator: "escalate", hostile: "escalate" },
+      reason: "no declared permission for user to delete user",
+    });
+    // views are never gated by the role table
+    expect(buildPolicy([op({ resource: "user" })], {}).rules[0]!.expect.owner).toBe("allow");
+  });
+
+  it("fixture policy counts: 147 rules = 127 owner + 15 escalate + 4 admin + 1 public", () => {
+    const policy = surveyTarget(specText, constantsText);
+    const counts: Record<string, number> = {};
+    for (const r of policy.rules) counts[r.class as string] = (counts[r.class as string] ?? 0) + 1;
+    expect(counts).toEqual({ owner: 127, escalate: 15, admin: 4, public: 1 });
+    expect(policy.rules.find((r) => r.id === "DELETE /api/users/{userId}")?.class).toBe("escalate");
+    expect(policy.rules.find((r) => r.id === "DELETE /api/websites/{websiteId}")?.expect.owner).toBe("allow");
+    expect(policy.rules.find((r) => r.id === "DELETE /api/teams/{teamId}")?.expect.owner).toBe("allow");
+    expect(policy.rules.find((r) => r.id === "POST /api/teams/{teamId}")?.expect.owner).toBe("allow");
+    const userRules = policy.rules.filter((r) => r.resource === "user" && r.class === "owner");
+    expect(userRules.every((r) => r.expect.collaborator === "deny")).toBe(true);
+    expect(policy.rules.filter((r) => r.class === "owner" && r.expect.collaborator === "allow")).toHaveLength(118);
   });
 
   it("treats admin paths as n/a, deny, deny", () => {
@@ -167,10 +218,10 @@ describe("buildPolicy", () => {
   it("never lets hostile be anything but deny on the fixture, one rule per op", () => {
     const policy = surveyTarget(specText, constantsText);
     expect(policy.rules).toHaveLength(147);
-    expect(policy.rules.filter((r) => r.expect.hostile !== "deny").map((r) => r.id)).toEqual([
-      "GET /api/websites/{websiteId}/recorder",
-    ]);
-    expect(policy.rules.every((r) => r.expect.owner !== "escalate")).toBe(true);
+    expect(
+      policy.rules.filter((r) => r.expect.hostile !== "deny" && r.class !== "escalate").map((r) => r.id),
+    ).toEqual(["GET /api/websites/{websiteId}/recorder"]);
+    expect(policy.rules.filter((r) => r.expect.owner === "escalate")).toHaveLength(15);
     expect(new Set(policy.rules.map((r) => r.id)).size).toBe(147);
     expect(policy.generatedFrom.spec).toBe(sha256(specText));
     expect(policy.version).toBe(1);
@@ -187,7 +238,7 @@ describe("buildPolicy", () => {
     });
     expect(policy.rules.every((r) => r.operationRef !== undefined)).toBe(true);
     expect(policy.rules.every((r) => r.class !== undefined)).toBe(true);
-    expect(new Set(policy.rules.map((r) => r.class))).toEqual(new Set(["public", "owner", "admin"]));
+    expect(new Set(policy.rules.map((r) => r.class))).toEqual(new Set(["public", "owner", "admin", "escalate"]));
   });
 
   it("detects public operations by empty security or the collect audience", () => {
@@ -274,19 +325,19 @@ describe("queueUnits", () => {
     const qPath = join(dir, "queue.db");
     const queue = openUnitQueue(qPath, () => 1000);
     const first = queueUnits({ policy, ledger, queue, now: fixedNow });
-    expect(first).toEqual({ queued: 147, deduped: 0, escalated: 0 });
-    expect(queue.size()).toBe(147);
+    expect(first).toEqual({ queued: 132, deduped: 0, escalated: 15 });
+    expect(queue.size()).toBe(132);
     queue.close?.();
 
     const reopened = openUnitQueue(qPath);
     const second = queueUnits({ policy, ledger, queue: reopened, now: fixedNow });
-    expect(second).toEqual({ queued: 0, deduped: 147, escalated: 0 });
+    expect(second).toEqual({ queued: 0, deduped: 132, escalated: 15 });
     reopened.close?.();
 
     const events = ledger.list({ type: "UNIT_QUEUED" });
-    expect(events).toHaveLength(147);
+    expect(events).toHaveLength(132);
     const ruleIds = events.map((e) => (e.event as { detail?: { ruleId?: string } }).detail?.ruleId);
-    expect(new Set(ruleIds)).toEqual(new Set(policy.rules.map((r) => r.id)));
+    expect(new Set(ruleIds)).toEqual(new Set(policy.rules.filter((r) => r.class !== "escalate").map((r) => r.id)));
     expect(events[0]!.event).toMatchObject({ at: "2026-01-01T00:00:00.000Z", detail: { kind: "test" } });
     expect(ledger.verifyChain().ok).toBe(true);
   });

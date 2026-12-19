@@ -195,6 +195,9 @@ export function parseRoleTable(constantsSource: string): RoleTable {
   return table;
 }
 
+/** Resources a team can own (so a team member may view them), plus `team` itself. */
+const TEAM_OWNABLE: ReadonlySet<string> = new Set(["website", "link", "pixel", "board", "team"]);
+
 function roleHas(roleTable: RoleTable, role: string, permission: string): boolean {
   const list = roleTable[role] ?? [];
   return list.includes("all") || list.includes(permission);
@@ -240,9 +243,27 @@ export function buildPolicy(
         reason,
       };
     }
-    let collaborator: Decision;
-    if (op.action === "view") collaborator = "allow";
-    else collaborator = roleHas(roleTable, "team-member", `${op.resource}:${op.action}`) ? "allow" : "deny";
+    // The owner is a plain role-`user` account (team paths: the owner's team role is `team-owner`).
+    // Writes are `allow` only when the role table declares the matching permission; never guessed.
+    if (op.action !== "view") {
+      const ownerRole = op.resource === "team" ? "team-owner" : "user";
+      if (!roleHas(roleTable, ownerRole, `${op.resource}:${op.action}`)) {
+        return {
+          ...base,
+          class: "escalate" as const,
+          expect: { owner: "escalate", collaborator: "escalate", hostile: "escalate" },
+          reason: `no declared permission for ${ownerRole} to ${op.action} ${op.resource}`,
+        };
+      }
+    }
+    // A team member is a different user, so only team-ownable resources can be shared with them.
+    let collaborator: Decision = "deny";
+    if (TEAM_OWNABLE.has(op.resource)) {
+      if (op.action === "view") collaborator = "allow";
+      else if (op.resource !== "team" && roleHas(roleTable, "team-member", `${op.resource}:${op.action}`)) {
+        collaborator = "allow";
+      }
+    }
     return { ...base, class: "owner" as const, expect: { owner: "allow", collaborator, hostile: "deny" } };
   });
   return { version: 1, generatedFrom, rules };
