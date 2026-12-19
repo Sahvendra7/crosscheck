@@ -1,10 +1,11 @@
 import { waitForGate, type SonarClient } from "./gatekeeper.js";
 import { mergeIfProven, openOrReuse, type GitHubClient } from "./integrator.js";
 import type { Ledger } from "./ledger.js";
-import { runPatchUnit, type Exec } from "./patcher.js";
+import { deleteUnitBranch, pruneWorktrees, runPatchUnit, type Exec } from "./patcher.js";
 import { probeRule, type HttpClient, type SeedResult } from "./prober.js";
 import type { CrewGate, CrewIntegrator, CrewPatcher, CrewProber } from "./run.js";
 import type { OpenApiSpec } from "./surveyor.js";
+import type { TestRunner } from "./test-runner.js";
 
 /** PRs go to the fork, so the quality gate reads the fork's SonarQube project. */
 export const DEFAULT_SONAR_PROJECT = "Sahvendra7_umami";
@@ -63,8 +64,11 @@ export function createCrewPatcher(opts: {
   baseRef?: string;
   resultDir?: string;
   now?: () => Date;
+  testRunner?: TestRunner;
 }): CrewPatcher {
   return {
+    prune: () => pruneWorktrees(opts.repoDir, opts.exec),
+    dropBranch: (unitId) => deleteUnitBranch(opts.repoDir, unitId, opts.exec),
     patch: ({ unit, prompt, ladder }) =>
       runPatchUnit({
         unit,
@@ -78,6 +82,7 @@ export function createCrewPatcher(opts: {
         ...(opts.baseRef !== undefined ? { baseRef: opts.baseRef } : {}),
         ...(opts.resultDir !== undefined ? { resultDir: opts.resultDir } : {}),
         ...(opts.now ? { now: opts.now } : {}),
+        ...(opts.testRunner ? { testRunner: opts.testRunner } : {}),
       }),
   };
 }

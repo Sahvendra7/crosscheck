@@ -1,6 +1,12 @@
 import type { WorkQueue, LeasedWork } from "@future-agi/omega-core";
 import type { SonarReceipt } from "./gatekeeper.js";
-import { makeCertificate, type DifferentialAuthCertificate, type MergeOutcome, type PrRef } from "./integrator.js";
+import {
+  makeCertificate,
+  type DifferentialAuthCertificate,
+  type MergeOutcome,
+  type PrRef,
+  type TestRunSummary,
+} from "./integrator.js";
 import type { Ladder } from "./ladder.js";
 import type { Ledger, LedgerEvent } from "./ledger.js";
 import type { PatchOutcome, PatchUnit } from "./patcher.js";
@@ -20,6 +26,10 @@ export interface CrewProber {
 /** Runs Tirion (through the ladder) in an isolated worktree and commits the result. */
 export interface CrewPatcher {
   patch(input: { unit: PatchUnit; rule: PolicyRule; prompt: string; ladder: Ladder }): Promise<PatchOutcome>;
+  /** Removes worktrees left by an earlier process and returns their names. */
+  prune?(): Promise<string[]>;
+  /** Deletes a unit's local branch once the unit is merged or failed. */
+  dropBranch?(unitId: string): Promise<void>;
 }
 
 /** Waits for the SonarQube verdict on the exact pushed commit. */
@@ -80,7 +90,7 @@ interface UnitProgress {
   before?: RuleVerdict;
   note?: string;
   evidence?: ProbeEvidence[];
-  patch?: { branch: string; headSha: string; committed: boolean };
+  patch?: { branch: string; headSha: string; committed: boolean; testRun?: TestRunSummary };
   after?: RuleVerdict;
   pr?: PrRef;
   receipt?: SonarReceipt;
@@ -192,6 +202,9 @@ export async function runCrew(opts: RunCrewOptions): Promise<CrewResult> {
   ledger.append({ type: "RUN_STARTED", at: iso(), runId, policySha: opts.policySha, mode: opts.mode ?? "live" });
 
   try {
+    const pruned = (await patcher.prune?.()) ?? [];
+    if (pruned.length > 0) ledger.append({ type: "WORKTREES_PRUNED", at: iso(), removed: pruned });
+
     // A killed run leaves its lease dangling: the single worker is gone, so release every lease now.
     const leased = queue.list({ state: "leased" });
     if (leased.length > 0) {
@@ -205,6 +218,7 @@ export async function runCrew(opts: RunCrewOptions): Promise<CrewResult> {
             unitId: item.idempotencyKey,
             reason: `retries_exhausted: ${item.lastError ?? "lease expired"}`,
           });
+          await patcher.dropBranch?.(item.idempotencyKey);
         }
       }
     }
@@ -214,16 +228,21 @@ export async function runCrew(opts: RunCrewOptions): Promise<CrewResult> {
       const unitId = item.idempotencyKey;
       const opt = { now: now() };
 
-      const finishDone = (detail: Record<string, unknown>, merged = false): void => {
+      // A held unit keeps its branch: its PR is still open.
+      const finishDone = async (detail: Record<string, unknown>, merged = false): Promise<void> => {
         recordTerminal({ type: "UNIT_DONE", at: iso(), unitId, detail });
         queue.complete(leaseId, { ...opt, result: detail as JsonObject });
         counts["done"] = (counts["done"] ?? 0) + 1;
-        if (merged) counts["merged"] = (counts["merged"] ?? 0) + 1;
+        if (merged) {
+          counts["merged"] = (counts["merged"] ?? 0) + 1;
+          await patcher.dropBranch?.(unitId);
+        }
       };
-      const finishFailed = (reason: string): void => {
+      const finishFailed = async (reason: string): Promise<void> => {
         recordTerminal({ type: "UNIT_FAILED", at: iso(), unitId, reason });
         queue.fail(leaseId, reason, { ...opt, retryable: false });
         counts["failed"] = (counts["failed"] ?? 0) + 1;
+        await patcher.dropBranch?.(unitId);
       };
 
       const prior = terminalOf(ledger, unitId);
@@ -231,6 +250,10 @@ export async function runCrew(opts: RunCrewOptions): Promise<CrewResult> {
         // The ledger already has the verdict; only the queue lease was lost in a crash.
         if (prior.type === "UNIT_FAILED") queue.fail(leaseId, prior.reason, { ...opt, retryable: false });
         else queue.complete(leaseId, opt);
+        // The crash may also have come before the branch was deleted.
+        if (prior.type === "UNIT_FAILED" || (prior.type === "UNIT_DONE" && prior.detail?.["merged"] === true)) {
+          await patcher.dropBranch?.(unitId);
+        }
         return {};
       }
 
@@ -238,7 +261,7 @@ export async function runCrew(opts: RunCrewOptions): Promise<CrewResult> {
 
       const rule = rules.get(String(item.payload["ruleId"]));
       if (!rule) {
-        finishFailed(`unknown_rule: ${String(item.payload["ruleId"])}`);
+        await finishFailed(`unknown_rule: ${String(item.payload["ruleId"])}`);
         return {};
       }
 
@@ -259,11 +282,11 @@ export async function runCrew(opts: RunCrewOptions): Promise<CrewResult> {
         await save();
       }
       if (progress.before === "skipped") {
-        finishDone({ kind: "test", ruleId: rule.id, skipped: true, reason: progress.note ?? "" });
+        await finishDone({ kind: "test", ruleId: rule.id, skipped: true, reason: progress.note ?? "" });
         return {};
       }
       if (progress.before === "broken") {
-        finishFailed(`probe_broken: ${progress.note ?? ""}`);
+        await finishFailed(`probe_broken: ${progress.note ?? ""}`);
         return {};
       }
       const kind: UnitKind = progress.before === "breach" ? "fix" : "test";
@@ -277,14 +300,19 @@ export async function runCrew(opts: RunCrewOptions): Promise<CrewResult> {
         });
         if (outcome.kind === "paused") return { paused: outcome.resumeAt };
         if (outcome.kind === "failed") {
-          finishFailed(outcome.reason);
+          await finishFailed(outcome.reason);
           return {};
         }
         if (!outcome.committed) {
-          finishFailed("no_changes: tirion produced no edits");
+          await finishFailed("no_changes: tirion produced no edits");
           return {};
         }
-        progress.patch = { branch: outcome.branch, headSha: outcome.headSha, committed: true };
+        progress.patch = {
+          branch: outcome.branch,
+          headSha: outcome.headSha,
+          committed: true,
+          ...(outcome.testRun ? { testRun: outcome.testRun } : {}),
+        };
         await save();
       }
       const patch = progress.patch;
@@ -312,7 +340,7 @@ export async function runCrew(opts: RunCrewOptions): Promise<CrewResult> {
 
       const mergedEvent = lastOf(ledger, "MERGED", unitId);
       if (mergedEvent) {
-        finishDone({ kind, ruleId: rule.id, pr: mergedEvent.pr, mergeSha: mergedEvent.mergeSha, merged: true }, true);
+        await finishDone({ kind, ruleId: rule.id, pr: mergedEvent.pr, mergeSha: mergedEvent.mergeSha, merged: true }, true);
         return {};
       }
 
@@ -328,13 +356,14 @@ export async function runCrew(opts: RunCrewOptions): Promise<CrewResult> {
         kind,
         ...(kind === "fix" ? { before: asProbeVerdict(progress.before) } : {}),
         after,
+        ...(patch.testRun ? { testRun: patch.testRun } : {}),
       });
       const merge = await integrator.merge({ unitId, pr: pr.number, certificate, receipt, kind });
 
       if (merge.kind === "merged") {
-        finishDone({ kind, ruleId: rule.id, pr: pr.number, mergeSha: merge.mergeSha, merged: true }, true);
+        await finishDone({ kind, ruleId: rule.id, pr: pr.number, mergeSha: merge.mergeSha, merged: true }, true);
       } else if (merge.kind === "already_merged") {
-        finishDone({ kind, ruleId: rule.id, pr: pr.number, merged: true, alreadyMerged: true }, true);
+        await finishDone({ kind, ruleId: rule.id, pr: pr.number, merged: true, alreadyMerged: true }, true);
       } else {
         // Fix PRs get their NEEDS_YOU from the integrator; held test PRs are announced here.
         if (kind === "test") {
@@ -345,7 +374,7 @@ export async function runCrew(opts: RunCrewOptions): Promise<CrewResult> {
           if (!known) ledger.append({ type: "NEEDS_YOU", at: iso(), unitId, reason });
         }
         counts["held"] = (counts["held"] ?? 0) + 1;
-        finishDone({ kind, ruleId: rule.id, pr: pr.number, held: true, reasons: merge.reasons });
+        await finishDone({ kind, ruleId: rule.id, pr: pr.number, held: true, reasons: merge.reasons });
       }
       return {};
     };

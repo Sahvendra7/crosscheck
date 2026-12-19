@@ -16,6 +16,7 @@ import {
   createStubPatcher,
   createStubProber,
   createStubSpawn,
+  createStubTestRunner,
   stubSha,
 } from "./stubs.js";
 import {
@@ -79,7 +80,8 @@ describe("wiring and stubs", () => {
     expect(ledger.list({ type: "PR_OPENED" })).toHaveLength(1);
 
     const receipt = { pr: 1, headSha: "h1", analyzedSha: "h1", status: "OK" as const, conditions: [], at: "t" };
-    const certificate = makeCertificate({ unitId: "u", ruleId: RULE.id, kind: "test", after: "pass" });
+    const testRun = { command: "c", newTests: ["t"], verdict: "pass" as const };
+    const certificate = makeCertificate({ unitId: "u", ruleId: RULE.id, kind: "test", after: "pass", testRun });
     const held = await integrator.merge({ unitId: "u", pr: pr.number, certificate, receipt, kind: "fix" });
     expect(held.kind).toBe("held");
     const merged = await integrator.merge({ unitId: "u", pr: pr.number, certificate, receipt, kind: "test" });
@@ -145,11 +147,38 @@ describe("wiring and stubs", () => {
     const ladder: Ladder = { run: async () => ({ kind: "paused", resumeAt: 1 }), status: async () => ({ activeTierIndex: 0, cooldownUntil: {} }) };
     const out = await patcher.patch({ unit: { id: "test:x" }, rule: RULE, prompt: "p", ladder });
     expect(out).toMatchObject({ kind: "failed" });
-    expect(calls[1]).toContain("main");
+    expect(calls[2]).toContain("main");
     expect(ledger.list({ type: "UNIT_FAILED" })).toHaveLength(1);
 
     const plain = createCrewPatcher({ repoDir: dir, exec, timeoutSec: 5 });
     expect(await plain.patch({ unit: { id: "test:y" }, rule: RULE, prompt: "p", ladder })).toMatchObject({ kind: "failed" });
+  });
+
+  it("createCrewPatcher prunes worktrees, drops branches and passes the test runner on", async () => {
+    const calls: string[] = [];
+    mkdirSync(join(dir, ".git"));
+    mkdirSync(join(dir, ".crosscheck", "worktrees", "old"), { recursive: true });
+    const exec: Exec = async (_cmd, args) => {
+      calls.push(args.join(" "));
+      return { code: 0, stdout: args.includes("--git-common-dir") ? ".git\n" : "", stderr: "" };
+    };
+    const patcher = createCrewPatcher({
+      repoDir: dir,
+      exec,
+      timeoutSec: 5,
+      testRunner: { run: async () => ({ kind: "failed", reason: "no_test_added" }) },
+    });
+    expect(await patcher.prune?.()).toEqual(["old"]);
+    await patcher.dropBranch?.("test:x");
+    expect(calls.at(-1)).toBe(`branch -D crosscheck/${safeUnitId("test:x")}`);
+    const ladder: Ladder = {
+      run: async () => ({ kind: "ok", profile: "p", resultFile: "r" }),
+      status: async () => ({ activeTierIndex: 0, cooldownUntil: {} }),
+    };
+    expect(await patcher.patch({ unit: { id: "test:x" }, rule: RULE, prompt: "p", ladder })).toEqual({
+      kind: "failed",
+      reason: "no_test_added",
+    });
   });
 
   it("createCrewProber seeds once, lazily, and probes through the client", async () => {
@@ -221,7 +250,32 @@ describe("wiring and stubs", () => {
       branch: `crosscheck/${safeUnitId("test:GET /a")}`,
       headSha: stubSha(`crosscheck/${safeUnitId("test:GET /a")}`),
       committed: true,
+      testRun: { command: "stub", newTests: ["stub test for test:GET /a"], verdict: "pass" },
     });
+
+    const recorded = createStubPatcher({
+      resultDir: join(dir, "res"),
+      cwd: dir,
+      testRunner: createStubTestRunner(ledger, () => new Date(0)),
+    });
+    await recorded.patch({ unit: { id: "u1", kind: "fix" }, rule: RULE, prompt: "p", ladder });
+    expect(ledger.list({ type: "TEST_RUN" })[0]?.event).toMatchObject({ unitId: "u1", verdict: "pass" });
+    const refusing = createStubPatcher({
+      resultDir: join(dir, "res"),
+      cwd: dir,
+      testRunner: { run: async () => ({ kind: "failed", reason: "no_test_added" }) },
+    });
+    expect(await refusing.patch({ unit: { id: "u4" }, rule: RULE, prompt: "p", ladder })).toEqual({
+      kind: "failed",
+      reason: "no_test_added",
+    });
+    const untouched = createStubPatcher({
+      resultDir: join(dir, "res"),
+      cwd: dir,
+      testRunner: { run: async () => ({ kind: "pass" }) },
+    });
+    const bare = await untouched.patch({ unit: { id: "u5", kind: "fix" }, rule: RULE, prompt: "p", ladder });
+    expect(bare).not.toHaveProperty("testRun");
 
     const failing = createLadder({
       ledger,

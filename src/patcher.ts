@@ -1,11 +1,14 @@
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
-import { appendFileSync, existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { LocalSandbox, SubagentSupervisor, createShellSubagentProfile } from "@future-agi/omega-core";
 import { buildSandboxEnv, SECRET_ENV } from "./child-env.js";
+import { compareCodePoints } from "./compare.js";
+import type { TestRunSummary } from "./integrator.js";
 import type { Ladder, SpawnResult, SpawnTirion } from "./ladder.js";
 import type { Ledger } from "./ledger.js";
+import type { TestRunner } from "./test-runner.js";
 import { safeUnitId } from "./unit-id.js";
 
 export interface ExecResult {
@@ -14,12 +17,25 @@ export interface ExecResult {
   stderr: string;
 }
 
-export type Exec = (cmd: string, args: string[], opts: { cwd: string }) => Promise<ExecResult>;
+export interface ExecOptions {
+  cwd: string;
+  /** Replaces the whole environment when set. */
+  env?: Record<string, string>;
+  timeoutMs?: number;
+}
+
+export type Exec = (cmd: string, args: string[], opts: ExecOptions) => Promise<ExecResult>;
 
 /** Real `exec` based on `execFile`. Never rejects on a non-zero exit; reports it in `code`. */
 export const execReal: Exec = (cmd, args, opts) =>
   new Promise((resolve) => {
-    execFile(cmd, args, { cwd: opts.cwd, maxBuffer: 32 * 1024 * 1024 }, (error, stdout, stderr) => {
+    const options = {
+      cwd: opts.cwd,
+      maxBuffer: 32 * 1024 * 1024,
+      ...(opts.env ? { env: opts.env } : {}),
+      ...(opts.timeoutMs !== undefined ? { timeout: opts.timeoutMs, killSignal: "SIGKILL" as const } : {}),
+    };
+    execFile(cmd, args, options, (error, stdout, stderr) => {
       if (error === null) {
         resolve({ code: 0, stdout, stderr });
         return;
@@ -78,11 +94,45 @@ export async function createWorktree({
   if (existsSync(join(path, ".git"))) return { path, branch, reused: true };
 
   mkdirSync(join(repoDir, ".crosscheck", "worktrees"), { recursive: true });
-  const res = await exec("git", ["worktree", "add", "-B", branch, path, baseRef], { cwd: repoDir });
+  // An existing branch may hold a committed patch: check it out as it is, never reset it.
+  const known = await exec("git", ["show-ref", "--verify", "--quiet", `refs/heads/${branch}`], { cwd: repoDir });
+  const target = known.code === 0 ? [path, branch] : ["-B", branch, path, baseRef];
+  const res = await exec("git", ["worktree", "add", ...target], { cwd: repoDir });
   if (res.code !== 0) {
     throw new Error(`git worktree add failed (exit ${res.code}): ${res.stderr.trim()}`);
   }
   return { path, branch, reused: false };
+}
+
+/** Removes a unit's worktree; its local branch stays, because the integrator pushes from it. */
+export async function removeWorktree(repoDir: string, path: string, exec: Exec): Promise<void> {
+  const res = await exec("git", ["worktree", "remove", "--force", path], { cwd: repoDir });
+  if (res.code === 0) return;
+  rmSync(path, { recursive: true, force: true });
+  await exec("git", ["worktree", "prune"], { cwd: repoDir });
+}
+
+/**
+ * Removes every leftover under `.crosscheck/worktrees/` and returns their names. Only safe at startup:
+ * a single crew process owns that directory.
+ */
+export async function pruneWorktrees(repoDir: string, exec: Exec): Promise<string[]> {
+  await exec("git", ["worktree", "prune"], { cwd: repoDir });
+  const root = join(repoDir, ".crosscheck", "worktrees");
+  if (!existsSync(root)) return [];
+  const removed = readdirSync(root, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => entry.name)
+    .sort(compareCodePoints);
+  for (const name of removed) rmSync(join(root, name), { recursive: true, force: true });
+  // Drop git's registrations of what was just deleted, so their branches can be checked out again.
+  if (removed.length > 0) await exec("git", ["worktree", "prune"], { cwd: repoDir });
+  return removed;
+}
+
+/** Deletes a finished unit's local branch; a branch that does not exist is fine. */
+export async function deleteUnitBranch(repoDir: string, unitId: string, exec: Exec): Promise<void> {
+  await exec("git", ["branch", "-D", `crosscheck/${safeUnitId(unitId)}`], { cwd: repoDir });
 }
 
 export interface FileLock {
@@ -197,10 +247,13 @@ export interface RunPatchUnitOptions {
   baseRef?: string;
   resultDir?: string;
   now?: () => Date;
+  /** Runs the touched spec files before anything is committed. Without it a test unit cannot merge. */
+  testRunner?: TestRunner;
 }
 
 export type PatchOutcome =
-  | { kind: "ok"; branch: string; headSha: string; committed: boolean }
+  /** `committed`: the branch carries commits beyond its base, from this attempt or an earlier one. */
+  | { kind: "ok"; branch: string; headSha: string; committed: boolean; testRun?: TestRunSummary }
   | { kind: "failed"; reason: string }
   | { kind: "paused"; resumeAt: number };
 
@@ -220,9 +273,24 @@ export async function runPatchUnit(options: RunPatchUnitOptions): Promise<PatchO
     return fail(`worktree_failed: ${err instanceof Error ? err.message : String(err)}`);
   }
 
+  try {
+    return await patchInWorktree(options, wt, fail);
+  } finally {
+    await removeWorktree(repoDir, wt.path, exec);
+  }
+}
+
+async function patchInWorktree(
+  options: RunPatchUnitOptions,
+  wt: WorktreeInfo,
+  fail: (reason: string) => PatchOutcome,
+): Promise<PatchOutcome> {
+  const { unit, repoDir, ladder, exec, prompt, lockedPaths, timeoutSec, testRunner } = options;
   const resultDir = options.resultDir ?? join(repoDir, ".crosscheck", "results");
   mkdirSync(resultDir, { recursive: true });
   const locks = lockFiles(wt.path, lockedPaths);
+  const modules = join(wt.path, "node_modules");
+  const hadModules = existsSync(modules);
 
   const outcome = await ladder.run({ unitId: unit.id, prompt, cwd: wt.path, timeoutSec, resultDir });
 
@@ -236,10 +304,32 @@ export async function runPatchUnit(options: RunPatchUnitOptions): Promise<PatchO
   const status = await exec("git", ["-C", wt.path, "status", "--porcelain"], { cwd: wt.path });
   if (status.code !== 0) return fail(`git_status_failed: ${status.stderr.trim()}`);
 
-  let committed = false;
-  if (status.stdout.trim() !== "") {
+  // Stage before testing, so nothing the (untrusted) test run writes can end up in the commit.
+  const dirty = status.stdout.trim() !== "";
+  if (dirty) {
     const add = await exec("git", ["-C", wt.path, "add", "-A"], { cwd: wt.path });
     if (add.code !== 0) return fail(`git_add_failed: ${add.stderr.trim()}`);
+  }
+
+  const baseRef = options.baseRef ?? "master";
+  let testRun: TestRunSummary | undefined;
+  if (testRunner) {
+    // A `node_modules` that appeared during the Tirion run could hold a fake test binary.
+    if (!hadModules && existsSync(modules)) return fail("untrusted_node_modules");
+    const base = await exec("git", ["-C", wt.path, "merge-base", baseRef, "HEAD"], { cwd: wt.path });
+    if (base.code !== 0) return fail(`git_merge_base_failed: ${base.stderr.trim()}`);
+    const tested = await testRunner.run({
+      unitId: unit.id,
+      kind: unit.kind ?? "test",
+      repoDir,
+      worktree: wt.path,
+      baseSha: base.stdout.trim(),
+    });
+    if (tested.kind === "failed") return fail(tested.reason);
+    testRun = tested.testRun;
+  }
+
+  if (dirty) {
     const summary = (unit.summary ?? `patch ${unit.kind ?? "unit"}`).replace(/\s+/g, " ").trim();
     const commit = await exec(
       "git",
@@ -247,10 +337,22 @@ export async function runPatchUnit(options: RunPatchUnitOptions): Promise<PatchO
       { cwd: wt.path },
     );
     if (commit.code !== 0) return fail(`git_commit_failed: ${(commit.stderr || commit.stdout).trim()}`);
-    committed = true;
   }
 
   const head = await exec("git", ["-C", wt.path, "rev-parse", "HEAD"], { cwd: wt.path });
   if (head.code !== 0) return fail(`git_rev_parse_failed: ${head.stderr.trim()}`);
-  return { kind: "ok", branch: wt.branch, headSha: head.stdout.trim(), committed };
+  // A resumed unit may find its patch already committed.
+  let committed = dirty;
+  if (!committed) {
+    const ahead = await exec("git", ["-C", wt.path, "rev-list", "--count", `${baseRef}..HEAD`], { cwd: wt.path });
+    if (ahead.code !== 0) return fail(`git_rev_list_failed: ${ahead.stderr.trim()}`);
+    committed = Number(ahead.stdout.trim()) > 0;
+  }
+  return {
+    kind: "ok",
+    branch: wt.branch,
+    headSha: head.stdout.trim(),
+    committed,
+    ...(testRun ? { testRun } : {}),
+  };
 }

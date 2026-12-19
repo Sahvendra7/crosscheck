@@ -15,12 +15,14 @@ import { assertLocalUrl, runProbeCommand } from "./probe-cmd.js";
 import { renderMorningReport } from "./report.js";
 import { runCrew } from "./run.js";
 import { openState } from "./state.js";
+import { createPlaywrightTestRunner } from "./test-runner.js";
 import {
   createStubGate,
   createStubGitHub,
   createStubPatcher,
   createStubProber,
   createStubSpawn,
+  createStubTestRunner,
 } from "./stubs.js";
 import { openUnitQueue, queueUnits, surveyFiles, writePolicy, type OpenApiSpec } from "./surveyor.js";
 import { verifyRun } from "./verify.js";
@@ -144,7 +146,11 @@ async function run(values: Values): Promise<number> {
       const gh = createStubGitHub(state);
       deps = {
         prober: createStubProber(ledger),
-        patcher: createStubPatcher({ resultDir: join(dirname(db), "stub-results"), cwd: dirname(db) }),
+        patcher: createStubPatcher({
+          resultDir: join(dirname(db), "stub-results"),
+          cwd: dirname(db),
+          testRunner: createStubTestRunner(ledger),
+        }),
         gate: createStubGate(ledger),
         integrator: createCrewIntegrator({ gh, ledger }),
       };
@@ -153,7 +159,8 @@ async function run(values: Values): Promise<number> {
       const adminUser = process.env["UMAMI_ADMIN_USER"];
       const adminPassword = process.env["UMAMI_ADMIN_PASSWORD"];
       if (!adminUser || !adminPassword) throw new Error("set UMAMI_ADMIN_USER and UMAMI_ADMIN_PASSWORD");
-      const client = createFetchClient(values["umami-url"] ?? "http://localhost:3100");
+      const umamiUrl = values["umami-url"] ?? "http://localhost:3100";
+      const client = createFetchClient(umamiUrl);
       const resetCmd = process.env["CROSSCHECK_RESET_CMD"];
       deps = {
         prober: createCrewProber({
@@ -176,6 +183,7 @@ async function run(values: Values): Promise<number> {
           lockedPaths: values.lock ?? [],
           timeoutSec: 1800,
           ledger,
+          testRunner: createPlaywrightTestRunner({ exec: execReal, baseUrl: umamiUrl, state, ledger }),
         }),
         gate: createCrewGate({
           sonar: createSonarClient(),

@@ -40,6 +40,7 @@ function rule(path: string, over: Partial<PolicyRule> = {}): PolicyRule {
 
 const RULE_A = rule("/api/a/{websiteId}");
 const RULE_B = rule("/api/b/{websiteId}");
+const TEST_RUN = { command: "c", newTests: ["t"], verdict: "pass" as const };
 
 function outcome(r: PolicyRule, verdict: RuleVerdict, reason?: string): RuleOutcome {
   return {
@@ -182,7 +183,13 @@ describe("runCrew", () => {
     afterVerdict = "pass";
     gateStatus = "OK";
     gateHook = () => {};
-    patchScript = (id) => ({ kind: "ok", branch: `crosscheck/${id}`, headSha: `head-${id}`, committed: true });
+    patchScript = (id) => ({
+      kind: "ok",
+      branch: `crosscheck/${id}`,
+      headSha: `head-${id}`,
+      committed: true,
+      testRun: TEST_RUN,
+    });
   });
   afterEach(() => {
     queue.close?.();
@@ -298,7 +305,7 @@ describe("runCrew", () => {
     expect(second.reason).toBe("providers_cooling_down");
 
     clock = resumeAt + 1;
-    patchScript = (id) => ({ kind: "ok", branch: `crosscheck/${id}`, headSha: "h", committed: true });
+    patchScript = (id) => ({ kind: "ok", branch: `crosscheck/${id}`, headSha: "h", committed: true, testRun: TEST_RUN });
     const third = await runCrew(options());
     expect(third.reason).toBe("queue_empty");
     expect(queue.list({ state: "done" })).toHaveLength(2);
@@ -328,6 +335,37 @@ describe("runCrew", () => {
     seed([RULE_A]);
     await expect(runCrew(options({ policySha: "0".repeat(64) }))).rejects.toThrow(/policy hash mismatch/);
     expect(events("RUN_STARTED")).toHaveLength(0);
+  });
+
+  it("prunes at startup and drops branches only of merged and failed units", async () => {
+    const dropped: string[] = [];
+    let leftovers = ["old"];
+    const hygienic: CrewPatcher = {
+      ...patcher,
+      prune: async () => leftovers,
+      dropBranch: async (id) => void dropped.push(id),
+    };
+    const failing = rule("/api/f/{websiteId}");
+    const held = rule("/api/h/{websiteId}");
+    verdicts[held.id] = "breach";
+    const ok = patchScript;
+    patchScript = (id) => (id === `test:${failing.id}` ? { kind: "failed", reason: "boom" } : ok(id));
+    seed([RULE_A, failing, held]);
+    await runCrew(options({ patcher: hygienic }));
+    expect(dropped.sort()).toEqual([`test:${RULE_A.id}`, `test:${failing.id}`].sort());
+    expect(events("WORKTREES_PRUNED")).toEqual([expect.objectContaining({ removed: ["old"] })]);
+
+    leftovers = [];
+    await runCrew(options({ patcher: hygienic }));
+    expect(events("WORKTREES_PRUNED")).toHaveLength(1);
+  });
+
+  it("holds a test unit whose patch carries no passing test run", async () => {
+    patchScript = () => ({ kind: "ok", branch: "b", headSha: "h", committed: true });
+    seed([RULE_A]);
+    const res = await runCrew(options());
+    expect(res.counts).toMatchObject({ held: 1, merged: 0 });
+    expect(gh.merges).toEqual([]);
   });
 
   describe("crash recovery", () => {

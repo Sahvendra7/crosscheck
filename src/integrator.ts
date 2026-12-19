@@ -161,6 +161,13 @@ export interface LockedFile {
   sha256: string;
 }
 
+/** The local run of the spec files a unit touched. */
+export interface TestRunSummary {
+  command: string;
+  newTests: string[];
+  verdict: "pass" | "fail";
+}
+
 export interface DifferentialAuthCertificate {
   unitId: string;
   ruleId: string;
@@ -168,10 +175,15 @@ export interface DifferentialAuthCertificate {
   before?: ProbeVerdict;
   after: ProbeVerdict;
   lockedFiles: LockedFile[];
+  /** Absent only when a fix unit touched no spec file. */
+  testRun?: TestRunSummary;
   ok: boolean;
 }
 
-/** `ok` only if `after` passes and, for a fix, `before` was a breach or broken (the fix really changed something). */
+/**
+ * `ok` only if `after` passes; for a fix, `before` was a breach or broken (the fix really changed
+ * something); and the test run passed. A test unit must have one.
+ */
 export function makeCertificate(args: {
   unitId: string;
   ruleId: string;
@@ -179,9 +191,11 @@ export function makeCertificate(args: {
   before?: ProbeVerdict;
   after: ProbeVerdict;
   lockedFiles?: LockedFile[];
+  testRun?: TestRunSummary;
 }): DifferentialAuthCertificate {
-  const { unitId, ruleId, kind, before, after } = args;
+  const { unitId, ruleId, kind, before, after, testRun } = args;
   const beforeOk = kind === "fix" ? before === "breach" || before === "broken" : true;
+  const testOk = testRun === undefined ? kind === "fix" : testRun.verdict === "pass";
   return {
     unitId,
     ruleId,
@@ -189,7 +203,8 @@ export function makeCertificate(args: {
     ...(before !== undefined ? { before } : {}),
     after,
     lockedFiles: args.lockedFiles ?? [],
-    ok: after === "pass" && beforeOk,
+    ...(testRun !== undefined ? { testRun } : {}),
+    ok: after === "pass" && beforeOk && testOk,
   };
 }
 
@@ -255,6 +270,7 @@ export async function mergeIfProven(opts: MergeIfProvenOptions): Promise<MergeOu
   if (current.state.toUpperCase() !== "OPEN") reasons.push(`PR #${pr} is ${current.state}, not open`);
   if (certificate.unitId !== unitId) reasons.push(`certificate is for unit ${certificate.unitId}, not ${unitId}`);
   if (!certificate.ok) reasons.push("differential auth certificate is not ok");
+  if (kind === "test" && certificate.testRun?.verdict !== "pass") reasons.push("certificate has no passing test run");
   if (receipt.pr !== pr) reasons.push(`Sonar receipt is for PR #${receipt.pr}, not #${pr}`);
   if (receipt.status !== "OK") reasons.push(`Sonar quality gate status is ${receipt.status}, not OK`);
   if (receipt.analyzedSha !== receipt.headSha) {

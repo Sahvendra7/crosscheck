@@ -10,8 +10,11 @@ import {
   checkLocks,
   createSandboxedSpawn,
   createWorktree,
+  deleteUnitBranch,
   execReal,
   lockFiles,
+  pruneWorktrees,
+  removeWorktree,
   runPatchUnit,
   safeUnitId,
   type Exec,
@@ -121,17 +124,34 @@ describe("createWorktree", () => {
     mkdirSync(join(dir, ".git"));
     const exec: Exec = async (cmd, args, opts) => {
       calls.push({ cmd, args, cwd: opts.cwd });
-      return { code: 0, stdout: args[0] === "rev-parse" ? ".git\n" : "", stderr: "" };
+      // show-ref exits 1: the branch does not exist yet.
+      return { code: args[0] === "show-ref" ? 1 : 0, stdout: args[0] === "rev-parse" ? ".git\n" : "", stderr: "" };
     };
     const wt = await createWorktree({ repoDir: dir, unitId: "u1", baseRef: "main", exec });
     expect(calls).toEqual([
       { cmd: "git", args: ["rev-parse", "--git-common-dir"], cwd: dir },
       {
         cmd: "git",
+        args: ["show-ref", "--verify", "--quiet", `refs/heads/crosscheck/${safeUnitId("u1")}`],
+        cwd: dir,
+      },
+      {
+        cmd: "git",
         args: ["worktree", "add", "-B", `crosscheck/${safeUnitId("u1")}`, wt.path, "main"],
         cwd: dir,
       },
     ]);
+  });
+
+  it("checks out an existing branch instead of resetting it", async () => {
+    const calls: string[][] = [];
+    mkdirSync(join(dir, ".git"));
+    const exec: Exec = async (_cmd, args) => {
+      calls.push(args);
+      return { code: 0, stdout: args[0] === "rev-parse" ? ".git\n" : "", stderr: "" };
+    };
+    const wt = await createWorktree({ repoDir: dir, unitId: "u1", exec });
+    expect(calls.at(-1)).toEqual(["worktree", "add", wt.path, wt.branch]);
   });
 
   it("throws when git fails", async () => {
@@ -146,6 +166,38 @@ describe("createWorktree", () => {
     await expect(createWorktree({ repoDir: dir, unitId: "u1", exec: addFails })).rejects.toThrow(
       /git worktree add failed \(exit 1\): add broke/,
     );
+  });
+});
+
+describe("worktree hygiene", () => {
+  it("prunes leftover worktrees so their branches can be checked out again", async () => {
+    const repo = await initRepo();
+    expect(await pruneWorktrees(repo, execReal)).toEqual([]);
+    const wt = await createWorktree({ repoDir: repo, unitId: "test:r1", exec: execReal });
+    mkdirSync(join(repo, ".crosscheck", "worktrees", "stray"));
+    expect(await pruneWorktrees(repo, execReal)).toEqual(["stray", R1].sort());
+    expect(existsSync(wt.path)).toBe(false);
+    expect(await git(repo, "worktree", "list")).not.toContain(".crosscheck");
+    const again = await createWorktree({ repoDir: repo, unitId: "test:r1", exec: execReal });
+    expect(again.reused).toBe(false);
+    expect(await pruneWorktrees(repo, execReal)).toEqual([R1]);
+  });
+
+  it("removes a directory git refuses to remove", async () => {
+    const repo = await initRepo();
+    const stray = join(repo, ".crosscheck", "worktrees", "stray");
+    mkdirSync(stray, { recursive: true });
+    await removeWorktree(repo, stray, execReal);
+    expect(existsSync(stray)).toBe(false);
+  });
+
+  it("deletes a unit's branch and ignores one that does not exist", async () => {
+    const repo = await initRepo();
+    const wt = await createWorktree({ repoDir: repo, unitId: "test:r1", exec: execReal });
+    await removeWorktree(repo, wt.path, execReal);
+    await deleteUnitBranch(repo, "test:r1", execReal);
+    await deleteUnitBranch(repo, "test:r1", execReal);
+    expect(await git(repo, "branch", "--list", "crosscheck/*")).toBe("");
   });
 });
 
@@ -301,8 +353,9 @@ describe("runPatchUnit", () => {
     expect(res.branch).toBe(`crosscheck/${R1}`);
     expect(res.committed).toBe(true);
     const wt = join(repo, ".crosscheck", "worktrees", R1);
-    expect(await git(wt, "rev-parse", "HEAD")).toBe(res.headSha);
-    expect(await git(wt, "log", "-1", "--format=%s")).toBe("crosscheck(test:r1): add test");
+    expect(existsSync(wt)).toBe(false);
+    expect(await git(repo, "rev-parse", res.branch)).toBe(res.headSha);
+    expect(await git(repo, "log", "-1", "--format=%s", res.branch)).toBe("crosscheck(test:r1): add test");
     expect(ladder.tasks[0]).toMatchObject({ unitId: "test:r1", prompt: "do it", cwd: wt, timeoutSec: 30 });
     expect(ladder.tasks[0]?.resultDir).toBe(join(repo, ".crosscheck", "results"));
   });
@@ -316,8 +369,7 @@ describe("runPatchUnit", () => {
       }),
     );
     expect(res).toEqual({ kind: "ok", branch: `crosscheck/${safeUnitId("u2")}`, headSha: base, committed: false });
-    const wt = join(repo, ".crosscheck", "worktrees", safeUnitId("u2"));
-    expect(await git(wt, "rev-list", "--count", "master..HEAD")).toBe("0");
+    expect(await git(repo, "rev-list", "--count", `master..crosscheck/${safeUnitId("u2")}`)).toBe("0");
   });
 
   it("uses a default summary and honours baseRef/resultDir/now", async () => {
@@ -331,8 +383,9 @@ describe("runPatchUnit", () => {
     );
     expect(res.kind).toBe("ok");
     expect(ladder.tasks[0]?.resultDir).toBe(resultDir);
-    const wt = join(repo, ".crosscheck", "worktrees", safeUnitId("u3"));
-    expect(await git(wt, "log", "-1", "--format=%s")).toBe("crosscheck(u3): patch fix");
+    expect(await git(repo, "log", "-1", "--format=%s", `crosscheck/${safeUnitId("u3")}`)).toBe(
+      "crosscheck(u3): patch fix",
+    );
   });
 
   it("fails with locked_file_changed (and ledgers it) whatever the ladder claimed", async () => {
@@ -353,8 +406,8 @@ describe("runPatchUnit", () => {
         reason: "locked_file_changed: policy.json",
         at: "2026-01-01T00:00:00.000Z",
       });
-      const wt = join(repo, ".crosscheck", "worktrees", R1);
-      expect(await git(wt, "rev-list", "--count", "master..HEAD")).toBe("0");
+      expect(existsSync(join(repo, ".crosscheck", "worktrees", R1))).toBe(false);
+      expect(await git(repo, "rev-list", "--count", `master..crosscheck/${R1}`)).toBe("0");
     } finally {
       ledger.close();
     }
@@ -396,6 +449,41 @@ describe("runPatchUnit", () => {
     expect(res.kind).toBe("failed");
     expect(res.kind === "failed" && res.reason).toMatch(/^worktree_failed: /);
     expect(ladder.tasks).toHaveLength(0);
+  });
+
+  it("removes the worktree when the run throws", async () => {
+    const repo = await initRepo();
+    const ladder = fakeLadder({ kind: "paused", resumeAt: 1 }, () => {
+      throw new Error("ladder blew up");
+    });
+    await expect(runPatchUnit(baseOptions(repo, ladder))).rejects.toThrow("ladder blew up");
+    expect(existsSync(join(repo, ".crosscheck", "worktrees", R1))).toBe(false);
+    expect(await git(repo, "worktree", "list")).not.toContain(".crosscheck");
+    expect(await git(repo, "branch", "--list", "crosscheck/*")).toContain(R1);
+  });
+
+  it("keeps the committed patch when a unit is resumed", async () => {
+    const repo = await initRepo();
+    const ok: LadderOutcome = { kind: "ok", profile: "p", resultFile: "r" };
+    const first = await runPatchUnit(
+      baseOptions(repo, fakeLadder(ok, (task) => writeFileSync(join(task.cwd, "patch.txt"), "x"))),
+    );
+    let seen = "";
+    const again = await runPatchUnit(
+      baseOptions(repo, fakeLadder(ok, (task) => void (seen = readFileSync(join(task.cwd, "patch.txt"), "utf8")))),
+    );
+    expect(seen).toBe("x");
+    expect(again).toEqual(first);
+    expect(again).toMatchObject({ committed: true });
+  });
+
+  it("fails when the commits ahead of the base cannot be counted", async () => {
+    const repo = await initRepo();
+    const exec: Exec = async (cmd, args, opts) =>
+      args.includes("rev-list") ? { code: 1, stdout: "", stderr: "no count" } : execReal(cmd, args, opts);
+    const ladder = fakeLadder({ kind: "ok", profile: "p", resultFile: "r" });
+    const res = await runPatchUnit({ ...baseOptions(repo, ladder), exec });
+    expect(res).toEqual({ kind: "failed", reason: "git_rev_list_failed: no count" });
   });
 
   it.each(["status", "add", "commit", "rev-parse"])("fails when git %s fails", async (failing) => {

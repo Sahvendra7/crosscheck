@@ -10,6 +10,7 @@ import { safeUnitId } from "./patcher.js";
 import type { ProbeResult, RuleOutcome } from "./prober.js";
 import type { CrewGate, CrewPatcher, CrewProber } from "./run.js";
 import type { State } from "./state.js";
+import type { TestRunner } from "./test-runner.js";
 
 /*
  * Offline, deterministic stand-ins used by `--stub-tirion` drills: no model quota, no network,
@@ -61,8 +62,28 @@ export function createStubProber(ledger: Ledger, now: () => Date = () => new Dat
   };
 }
 
+/** A test runner that runs nothing and passes. */
+export function createStubTestRunner(ledger?: Ledger, now: () => Date = () => new Date()): TestRunner {
+  return {
+    async run({ unitId }) {
+      const testRun = { command: "stub", newTests: [`stub test for ${unitId}`], verdict: "pass" as const };
+      ledger?.append({
+        type: "TEST_RUN",
+        at: now().toISOString(),
+        unitId,
+        files: [],
+        passed: testRun.newTests,
+        failed: [],
+        ...testRun,
+      });
+      return { kind: "pass", testRun };
+    },
+  };
+}
+
 /** Runs the real ladder (so the stub spawn is exercised) but touches no git. */
-export function createStubPatcher(opts: { resultDir: string; cwd: string }): CrewPatcher {
+export function createStubPatcher(opts: { resultDir: string; cwd: string; testRunner?: TestRunner }): CrewPatcher {
+  const testRunner = opts.testRunner ?? createStubTestRunner();
   return {
     async patch({ unit, prompt, ladder }) {
       const outcome = await ladder.run({
@@ -75,7 +96,21 @@ export function createStubPatcher(opts: { resultDir: string; cwd: string }): Cre
       if (outcome.kind === "paused") return { kind: "paused", resumeAt: outcome.resumeAt };
       if (outcome.kind === "unit_failed") return { kind: "failed", reason: outcome.reason };
       const branch = `crosscheck/${safeUnitId(unit.id)}`;
-      return { kind: "ok", branch, headSha: stubSha(branch), committed: true };
+      const tested = await testRunner.run({
+        unitId: unit.id,
+        kind: unit.kind ?? "test",
+        repoDir: opts.cwd,
+        worktree: opts.cwd,
+        baseSha: stubSha("base"),
+      });
+      if (tested.kind === "failed") return { kind: "failed", reason: tested.reason };
+      return {
+        kind: "ok",
+        branch,
+        headSha: stubSha(branch),
+        committed: true,
+        ...(tested.testRun ? { testRun: tested.testRun } : {}),
+      };
     },
   };
 }

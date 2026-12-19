@@ -1,0 +1,328 @@
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import type { Ladder } from "./ladder.js";
+import { openLedger, type Ledger, type LedgerEvent } from "./ledger.js";
+import { execReal, runPatchUnit, type Exec, type ExecOptions, type PatchOutcome } from "./patcher.js";
+import { openState, type State } from "./state.js";
+import { createPlaywrightTestRunner, isSpecFile, parsePlaywrightReport, type TestRunner } from "./test-runner.js";
+import { safeUnitId } from "./unit-id.js";
+
+const FIXTURE = readFileSync(fileURLToPath(new URL("../fixtures/playwright/report.json", import.meta.url)), "utf8");
+const SPEC = "tests/api/websites.spec.ts";
+const OLD = `${SPEC} › websites › owner reads a website`;
+const NEW = `${SPEC} › websites › viewer is denied another user's website`;
+
+interface Report {
+  suites: { suites: { specs: { title: string; tests: { status: string; expectedStatus: string }[] }[] }[] }[];
+  errors: { message: string }[];
+}
+
+/** The recorded report with the old test's status, and the new test's (`null` leaves it out). */
+function report(old = "expected", added: string | null = "expected", edit?: (r: Report) => void): string {
+  const json = JSON.parse(FIXTURE) as Report;
+  const specs = json.suites[0]?.suites[0]?.specs ?? [];
+  const [first, second] = specs;
+  if (first?.tests[0]) first.tests[0].status = old;
+  if (added === null) specs.splice(1, 1);
+  else if (second?.tests[0]) second.tests[0].status = added;
+  edit?.(json);
+  return JSON.stringify(json, null, 2);
+}
+
+interface PlayCall {
+  cmd: string;
+  args: string[];
+  opts: ExecOptions;
+  onBase: boolean;
+}
+
+describe("parsePlaywrightReport", () => {
+  it("reads titles, files and statuses, skipping output logged before the report", () => {
+    const parsed = parsePlaywrightReport(`seeding {users}\n${report("flaky", "skipped")}`);
+    expect(parsed?.errors).toEqual([]);
+    expect(parsed?.tests).toEqual([
+      { title: "websites › owner reads a website", file: "websites.spec.ts", status: "flaky" },
+      { title: "websites › viewer is denied another user's website", file: "websites.spec.ts", status: "skipped" },
+    ]);
+  });
+
+  it("does not count a test declared to fail as a pass", () => {
+    const parsed = parsePlaywrightReport(
+      report("expected", "expected", (r) => {
+        const test = r.suites[0]?.suites[0]?.specs[1]?.tests[0];
+        if (test) test.expectedStatus = "failed";
+      }),
+    );
+    expect(parsed?.tests.map((t) => t.status)).toEqual(["passed", "failed"]);
+  });
+
+  it.each(["", "Error: no config", "{\n broken", '{\n "stats": {}\n}'])("returns undefined for %j", (stdout) => {
+    expect(parsePlaywrightReport(stdout)).toBeUndefined();
+  });
+
+  it("recognises spec files under tests/api only", () => {
+    expect([SPEC, "tests/api/a/b.spec.ts", "tests/api/client.ts", "tests/e2e/a.spec.ts"].map(isSpecFile)).toEqual([
+      true,
+      true,
+      false,
+      false,
+    ]);
+  });
+});
+
+describe("Playwright test runner", () => {
+  let dir: string;
+  let repo: string;
+  let ledger: Ledger;
+  let state: State;
+  let calls: PlayCall[];
+  let onBase: { code: number; stdout: string };
+  let onBranch: { code: number; stdout: string };
+
+  async function git(cwd: string, ...args: string[]): Promise<string> {
+    const r = await execReal("git", args, { cwd });
+    if (r.code !== 0) throw new Error(`git ${args.join(" ")} failed: ${r.stderr}`);
+    return r.stdout.trim();
+  }
+
+  /** Real git; only the Playwright binary is faked. */
+  const exec: Exec = async (cmd, args, opts) => {
+    if (!cmd.endsWith("playwright")) return execReal(cmd, args, opts);
+    const isBase = opts.cwd.includes(`${join("worktrees", "base-")}`);
+    calls.push({ cmd, args, opts, onBase: isBase });
+    expect(existsSync(join(opts.cwd, "node_modules", ".bin", "playwright"))).toBe(true);
+    writeFileSync(join(opts.cwd, "run-artifact.txt"), "written by the test run\n");
+    return { stderr: "boom\nstack", ...(isBase ? onBase : onBranch) };
+  };
+
+  const runner = (): TestRunner =>
+    createPlaywrightTestRunner({
+      exec,
+      state,
+      ledger,
+      baseUrl: "http://localhost:3100",
+      hostEnv: { PATH: "/bin", HOME: "/h", GITHUB_TOKEN: "a", GH_TOKEN: "b", SONAR_TOKEN: "c", GEMINI_API_KEY: "d" },
+      now: () => new Date(0),
+    });
+
+  const patch = (
+    edit: (cwd: string) => void,
+    kind: "test" | "fix" = "test",
+    testRunner: TestRunner = runner(),
+  ): Promise<PatchOutcome> => {
+    const ladder: Ladder = {
+      run: async (task) => {
+        edit(task.cwd);
+        return { kind: "ok", profile: "p", resultFile: "r" };
+      },
+      status: async () => ({ activeTierIndex: 0, cooldownUntil: {} }),
+    };
+    return runPatchUnit({
+      unit: { id: "u1", kind },
+      repoDir: repo,
+      ladder,
+      exec,
+      prompt: "p",
+      lockedPaths: [],
+      timeoutSec: 5,
+      testRunner,
+    });
+  };
+
+  const addTest = (cwd: string): void => writeFileSync(join(cwd, SPEC), "// old test\n// new test\n");
+  const testRuns = (): LedgerEvent[] => ledger.list({ type: "TEST_RUN" }).map((e) => e.event);
+  const commits = (): Promise<string> => git(repo, "rev-list", "--count", `master..crosscheck/${safeUnitId("u1")}`);
+  const reasonOf = (out: PatchOutcome): string => (out.kind === "failed" ? out.reason : `not failed: ${out.kind}`);
+
+  beforeEach(async () => {
+    dir = mkdtempSync(join(tmpdir(), "cc-runner-"));
+    repo = join(dir, "repo");
+    mkdirSync(join(repo, "tests", "api"), { recursive: true });
+    mkdirSync(join(repo, "node_modules", ".bin"), { recursive: true });
+    writeFileSync(join(repo, "node_modules", ".bin", "playwright"), "");
+    writeFileSync(join(repo, ".gitignore"), "node_modules/\n");
+    writeFileSync(join(repo, SPEC), "// old test\n");
+    await git(repo, "init", "-q", "-b", "master");
+    await git(repo, "config", "user.email", "cc@example.test");
+    await git(repo, "config", "user.name", "CrossCheck Test");
+    await git(repo, "config", "commit.gpgsign", "false");
+    await git(repo, "add", "-A");
+    await git(repo, "commit", "-q", "-m", "init");
+    ledger = openLedger(join(dir, "l.db"));
+    state = openState(join(dir, "l.db"));
+    calls = [];
+    onBase = { code: 0, stdout: report("expected", null) };
+    onBranch = { code: 0, stdout: report() };
+  });
+  afterEach(() => {
+    state.close();
+    ledger.close();
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it("commits when the new test passes, and records the run", async () => {
+    const out = await patch(addTest);
+    expect(out).toMatchObject({ kind: "ok", committed: true, testRun: { verdict: "pass", newTests: [NEW] } });
+    expect(await commits()).toBe("1");
+    // Neither the dependency link nor anything the run wrote is committed.
+    expect(await git(repo, "show", "--name-only", "--format=", `crosscheck/${safeUnitId("u1")}`)).toBe(SPEC);
+
+    const command = `node_modules/.bin/playwright test -c playwright.api.config.ts ${SPEC} --reporter=json`;
+    expect(testRuns()).toEqual([
+      {
+        type: "TEST_RUN",
+        at: "1970-01-01T00:00:00.000Z",
+        unitId: "u1",
+        command,
+        files: [SPEC],
+        newTests: [NEW],
+        passed: [OLD, NEW],
+        failed: [],
+        verdict: "pass",
+      },
+    ]);
+    expect(calls.map((c) => c.onBase)).toEqual([false, true]);
+    expect(calls[0]?.args.join(" ")).toBe(command.replace("node_modules/.bin/playwright ", ""));
+    expect(existsSync(join(repo, ".crosscheck", "worktrees", `base-${safeUnitId("u1")}`))).toBe(false);
+  });
+
+  it("gives the test code only the sandbox allowlist, the target URL and CI", async () => {
+    await patch(addTest);
+    for (const call of calls) {
+      expect(call.opts.env).toEqual({ PATH: "/bin", HOME: "/h", PLAYWRIGHT_BASE_URL: "http://localhost:3100", CI: "1" });
+      expect(call.opts.timeoutMs).toBe(600_000);
+    }
+  });
+
+  it("fails without committing when the new test fails", async () => {
+    onBranch = { code: 1, stdout: report("expected", "unexpected") };
+    expect(reasonOf(await patch(addTest))).toBe(`generated_test_failed: ${NEW}`);
+    expect(await git(repo, "branch", "--list", "crosscheck/*")).toContain(safeUnitId("u1"));
+    expect(await commits()).toBe("0");
+    expect(testRuns()[0]).toMatchObject({ verdict: "fail", failed: [NEW] });
+  });
+
+  it("tolerates a test that already failed on the base", async () => {
+    onBase = { code: 1, stdout: report("unexpected", null) };
+    onBranch = { code: 1, stdout: report("unexpected", "expected") };
+    expect(await patch(addTest)).toMatchObject({ kind: "ok", committed: true });
+  });
+
+  it.each([
+    ["now fails", report("unexpected")],
+    ["is skipped", report("skipped")],
+    ["is gone", report("expected", "expected", (r) => r.suites[0]?.suites[0]?.specs.splice(0, 1))],
+  ])("rejects a test that passed on the base and %s on the branch", async (_what, stdout) => {
+    onBranch = { code: 1, stdout };
+    expect(reasonOf(await patch(addTest))).toBe(`generated_test_failed: ${OLD}`);
+    expect(await commits()).toBe("0");
+  });
+
+  it("rejects load errors, unreadable reports and unexplained exit codes", async () => {
+    onBranch = { code: 1, stdout: report("expected", "expected", (r) => r.errors.push({ message: "SyntaxError: x\nat y" })) };
+    expect(reasonOf(await patch(addTest))).toBe("generated_test_failed: SyntaxError: x");
+    onBranch = { code: 1, stdout: "Error: config not found" };
+    expect(reasonOf(await patch(addTest))).toBe("generated_test_failed: no JSON report (exit 1) boom");
+    onBranch = { code: 1, stdout: report() };
+    expect(reasonOf(await patch(addTest))).toBe("generated_test_failed: playwright exited 1 without a failed test");
+    expect(await commits()).toBe("0");
+  });
+
+  it("runs the base once per base commit and file", async () => {
+    onBranch = { code: 1, stdout: report("expected", "unexpected") };
+    await patch(addTest);
+    await patch(addTest);
+    expect(calls.filter((c) => c.onBase)).toHaveLength(1);
+    expect(calls.filter((c) => !c.onBase)).toHaveLength(2);
+  });
+
+  it("fails, without caching, when the base run has no report", async () => {
+    onBase = { code: 1, stdout: "" };
+    expect(reasonOf(await patch(addTest))).toBe("base_test_run_failed: no JSON report (exit 1)");
+    onBase = { code: 0, stdout: report("expected", null) };
+    expect(await patch(addTest)).toMatchObject({ kind: "ok" });
+    expect(calls.filter((c) => c.onBase)).toHaveLength(2);
+  });
+
+  it("does not run the base for a spec file the base does not have", async () => {
+    onBranch = { code: 0, stdout: report().replaceAll("websites.spec.ts", "new.spec.ts") };
+    const out = await patch((cwd) => writeFileSync(join(cwd, "tests", "api", "new.spec.ts"), "// new\n"));
+    expect(out).toMatchObject({ kind: "ok", committed: true });
+    expect(calls.map((c) => c.onBase)).toEqual([false]);
+  });
+
+  it("sees untracked spec files", async () => {
+    onBranch = { code: 0, stdout: report().replaceAll("websites.spec.ts", "new.spec.ts") };
+    const worktree = join(dir, "loose");
+    await git(repo, "worktree", "add", "-q", "--detach", worktree, "master");
+    writeFileSync(join(worktree, "tests", "api", "new.spec.ts"), "// new\n");
+    const out = await runner().run({ unitId: "u1", kind: "test", repoDir: repo, worktree, baseSha: "master" });
+    expect(out).toMatchObject({ kind: "pass" });
+    expect(testRuns()[0]).toMatchObject({ files: ["tests/api/new.spec.ts"] });
+  });
+
+  it("fails a test unit that adds no test", async () => {
+    expect(reasonOf(await patch((cwd) => writeFileSync(join(cwd, "notes.txt"), "x")))).toBe("no_test_added");
+    expect(reasonOf(await patch((cwd) => unlinkSync(join(cwd, SPEC))))).toBe("no_test_added");
+    expect(calls).toEqual([]);
+    onBranch = { code: 0, stdout: report("expected", null) };
+    expect(reasonOf(await patch(addTest))).toBe("no_test_added");
+    expect(await commits()).toBe("0");
+  });
+
+  it("lets a fix unit without spec changes through, with no test run", async () => {
+    const out = await patch((cwd) => writeFileSync(join(cwd, "route.ts"), "x"), "fix");
+    expect(out).toMatchObject({ kind: "ok", committed: true });
+    expect(out).not.toHaveProperty("testRun");
+    expect(testRuns()).toEqual([]);
+  });
+
+  it("rejects a fix that deletes a passing spec file, without running the whole suite", async () => {
+    expect(reasonOf(await patch((cwd) => unlinkSync(join(cwd, SPEC)), "fix"))).toBe(`generated_test_failed: ${OLD}`);
+    expect(calls.map((c) => c.onBase)).toEqual([true]);
+  });
+
+  it("fails with deps_missing when the checkout has no node_modules", async () => {
+    rmSync(join(repo, "node_modules"), { recursive: true });
+    expect(reasonOf(await patch(addTest))).toBe("deps_missing");
+    expect(calls).toEqual([]);
+  });
+
+  it("rejects a node_modules that appeared during the Tirion run", async () => {
+    const out = await patch((cwd) => {
+      addTest(cwd);
+      mkdirSync(join(cwd, "node_modules"));
+    });
+    expect(reasonOf(out)).toBe("untrusted_node_modules");
+    expect(calls).toEqual([]);
+  });
+
+  it("replaces a dangling node_modules link", async () => {
+    const out = await patch((cwd) => {
+      addTest(cwd);
+      symlinkSync(join(dir, "nowhere"), join(cwd, "node_modules"));
+    });
+    expect(out).toMatchObject({ kind: "ok" });
+  });
+
+  it("fails when the base commit cannot be found", async () => {
+    const out = await runPatchUnit({
+      unit: { id: "u1" },
+      repoDir: repo,
+      ladder: {
+        run: async () => ({ kind: "ok", profile: "p", resultFile: "r" }),
+        status: async () => ({ activeTierIndex: 0, cooldownUntil: {} }),
+      },
+      exec: async (cmd, args, opts) =>
+        args.includes("merge-base") ? { code: 1, stdout: "", stderr: "no base" } : execReal(cmd, args, opts),
+      prompt: "p",
+      lockedPaths: [],
+      timeoutSec: 5,
+      testRunner: runner(),
+    });
+    expect(reasonOf(out)).toBe("git_merge_base_failed: no base");
+  });
+});

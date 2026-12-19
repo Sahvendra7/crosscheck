@@ -67,15 +67,25 @@ const receipt = (over: Partial<SonarReceipt> = {}): SonarReceipt => ({
   ...over,
 });
 
+const testRun = { command: "c", newTests: ["t"], verdict: "pass" as const };
+
 describe("makeCertificate", () => {
   it("is ok for a passing test unit with no before verdict", () => {
-    expect(makeCertificate({ unitId: "u", ruleId: "r", kind: "test", after: "pass" })).toEqual({
-      unitId: "u", ruleId: "r", kind: "test", after: "pass", lockedFiles: [], ok: true,
+    expect(makeCertificate({ unitId: "u", ruleId: "r", kind: "test", after: "pass", testRun })).toEqual({
+      unitId: "u", ruleId: "r", kind: "test", after: "pass", lockedFiles: [], testRun, ok: true,
     });
   });
   it("is not ok when after is not a pass", () => {
-    expect(makeCertificate({ unitId: "u", ruleId: "r", kind: "test", after: "breach" }).ok).toBe(false);
-    expect(makeCertificate({ unitId: "u", ruleId: "r", kind: "test", after: "broken" }).ok).toBe(false);
+    expect(makeCertificate({ unitId: "u", ruleId: "r", kind: "test", after: "breach", testRun }).ok).toBe(false);
+    expect(makeCertificate({ unitId: "u", ruleId: "r", kind: "test", after: "broken", testRun }).ok).toBe(false);
+  });
+  it("needs a passing test run for a test unit, and refuses a failed one for any unit", () => {
+    const failed = { ...testRun, verdict: "fail" as const };
+    expect(makeCertificate({ unitId: "u", ruleId: "r", kind: "test", after: "pass" }).ok).toBe(false);
+    expect(makeCertificate({ unitId: "u", ruleId: "r", kind: "test", after: "pass", testRun: failed }).ok).toBe(false);
+    const fix = { unitId: "u", ruleId: "r", kind: "fix" as const, before: "breach" as const, after: "pass" as const };
+    expect(makeCertificate({ ...fix, testRun: failed }).ok).toBe(false);
+    expect(makeCertificate({ ...fix, testRun }).ok).toBe(true);
   });
   it("requires a fix to go from breach or broken to pass", () => {
     const files = [{ path: "a.test.ts", sha256: "x" }];
@@ -106,7 +116,14 @@ describe("integrator", () => {
   const open = () =>
     openOrReuse({ gh, ledger, unitId: "u1", branch: "cc/u1", title: "t", body: "b", now });
   const cert = (kind: "test" | "fix" = "test", after: "pass" | "breach" = "pass") =>
-    makeCertificate({ unitId: "u1", ruleId: "r1", kind, ...(kind === "fix" ? { before: "breach" as const } : {}), after });
+    makeCertificate({
+      unitId: "u1",
+      ruleId: "r1",
+      kind,
+      ...(kind === "fix" ? { before: "breach" as const } : {}),
+      after,
+      testRun,
+    });
 
   describe("openOrReuse", () => {
     it("opens one PR and does not duplicate it or its ledger event on re-run", async () => {
@@ -165,6 +182,13 @@ describe("integrator", () => {
       expect(ledger.list({ type: "NEEDS_YOU" })).toEqual([]); // only held fixes escalate
     });
 
+    it("refuses a test certificate without a passing test run, even one marked ok", async () => {
+      const { testRun: _dropped, ...bare } = cert();
+      const out = await merge({ certificate: bare });
+      expect(out).toEqual({ kind: "held", reasons: ["certificate has no passing test run"] });
+      expect(gh.merges).toEqual([]);
+    });
+
     it("holds when the gate is not OK, for every non-OK status", async () => {
       for (const status of ["ERROR", "WARN", "NONE", "TIMEOUT"] as const) {
         const out = await merge({ receipt: receipt({ status }) });
@@ -195,7 +219,7 @@ describe("integrator", () => {
     it("holds a closed PR, a certificate for another unit and a receipt for another PR", async () => {
       (gh.prs.get(41) as PrState).state = "CLOSED";
       const out = await merge({
-        certificate: makeCertificate({ unitId: "other", ruleId: "r", kind: "test", after: "pass" }),
+        certificate: makeCertificate({ unitId: "other", ruleId: "r", kind: "test", after: "pass", testRun }),
         receipt: receipt({ pr: 99 }),
       });
       expect(out.kind).toBe("held");

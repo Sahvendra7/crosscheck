@@ -37,6 +37,18 @@ export type LedgerEvent =
       unitId: string;
       cooldownUntil: Record<string, number>;
     }
+  | {
+      type: "TEST_RUN";
+      at: string;
+      unitId: string;
+      command: string;
+      files: string[];
+      newTests: string[];
+      passed: string[];
+      failed: string[];
+      verdict: "pass" | "fail";
+    }
+  | { type: "WORKTREES_PRUNED"; at: string; removed: string[] }
   | { type: "PR_OPENED"; at: string; unitId: string; number: number; headSha: string }
   | {
       type: "GATE_VERDICT";
