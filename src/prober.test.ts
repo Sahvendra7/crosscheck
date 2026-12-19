@@ -238,8 +238,14 @@ describe("seedIdentities", () => {
     }
     expect(resources.team.accessCode).toBeTruthy();
     const create = fake.calls.filter((c) => c.method === "POST" && c.path === "/api/websites");
-    expect(create).toHaveLength(2);
+    expect(create).toHaveLength(3);
     expect((create[1]?.body as { teamId: string }).teamId).toBe(resources.team.id);
+    // The third website and the second team are the hostile user's own.
+    expect(create[2]?.token).toBe(identities.hostile.token);
+    expect(resources.hostileSite?.id).toBeTruthy();
+    expect(resources.hostileTeam?.id).not.toBe(resources.team.id);
+    const teamCreates = fake.calls.filter((c) => c.method === "POST" && c.path === "/api/teams");
+    expect(teamCreates.map((c) => c.token)).toEqual([identities.owner.token, identities.hostile.token]);
     expect((create[0]?.body as Record<string, unknown>)["teamId"]).toBeUndefined();
     const join = fake.calls.find((c) => c.path === "/api/teams/join");
     expect(join?.token).toBe(identities.collaborator.token);

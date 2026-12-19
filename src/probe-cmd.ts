@@ -1,3 +1,5 @@
+import { mkdirSync, writeFileSync } from "node:fs";
+import { dirname } from "node:path";
 import type { Ledger } from "./ledger.js";
 import type { ProbeOverrides } from "./probe-request.js";
 import { probeRule, seedIdentities, type HttpClient, type RuleOutcome, type RuleVerdict } from "./prober.js";
@@ -38,6 +40,8 @@ export interface ProbeCommandOptions {
   limit?: number;
   /** Probe only these rule ids. */
   rules?: readonly string[];
+  /** Evidence file for every probe outcome. The caller validates the path (see `safePath`). */
+  jsonPath?: string;
   client: HttpClient;
   ledger: Ledger;
   /** Optional hook called before every write (update/delete) rule, ahead of the reseed. */
@@ -49,6 +53,27 @@ export interface ProbeSummary {
   total: number;
   counts: Record<RuleVerdict, number>;
   outcomes: RuleOutcome[];
+}
+
+/** One record per request sent; rules that sent none are listed under `unprobed`. */
+function writeEvidence(path: string, summary: ProbeSummary): void {
+  const probes = summary.outcomes.flatMap((o) =>
+    o.results.map((r) => ({
+      rule: o.ruleId,
+      identity: r.identity,
+      method: r.method,
+      path: r.path,
+      status: r.status,
+      verdict: r.verdict,
+      ...(r.reason ? { reason: r.reason } : {}),
+    })),
+  );
+  const unprobed = summary.outcomes
+    .filter((o) => o.results.length === 0)
+    .map((o) => ({ rule: o.ruleId, verdict: o.verdict, reason: o.reason ?? "" }));
+  const evidence = { total: summary.total, counts: summary.counts, probes, unprobed };
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, `${JSON.stringify(evidence, null, 2)}\n`);
 }
 
 /** Local-only live probe: seeds three identities, probes the selected rules, prints one line per rule. */
@@ -103,6 +128,11 @@ export async function runProbeCommand(opts: ProbeCommandOptions): Promise<ProbeS
         resources,
         spec: opts.spec,
         ...overrides,
+        reseed: async () => {
+          const fresh = await seed();
+          ({ identities, resources } = fresh);
+          return fresh;
+        },
       });
     }
     outcomes.push(outcome);
@@ -116,5 +146,7 @@ export async function runProbeCommand(opts: ProbeCommandOptions): Promise<ProbeS
   opts.log(
     `summary: ${outcomes.length} rules, ${counts.pass} pass, ${counts.breach} breach, ${counts.broken} broken, ${counts.skipped} skipped`,
   );
-  return { total: outcomes.length, counts, outcomes };
+  const summary = { total: outcomes.length, counts, outcomes };
+  if (opts.jsonPath !== undefined) writeEvidence(opts.jsonPath, summary);
+  return summary;
 }

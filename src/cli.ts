@@ -42,6 +42,7 @@ const USAGE = `crosscheck <command>
          [--spec <openapi.json>] (live probes build valid requests from the spec)
          (default sonar project: Sahvendra7_umami)
   probe  --policy <file> --policy-sha <sha> --spec <openapi.json> --umami-url <url> [--admin-user admin] [--limit N] [--rule <id>]...
+         [--json <file>] (writes every probe outcome as evidence)
          (local only: localhost, 127.0.0.1 or [::1]; admin password from CROSSCHECK_ADMIN_PASSWORD)
   drill  --db <file> --policy <file> --policy-sha <sha> [--max-units N]
   verify --db <file>
@@ -65,6 +66,7 @@ const OPTIONS = {
   "admin-user": { type: "string" },
   "umami-url": { type: "string" },
   "sonar-project": { type: "string" },
+  json: { type: "string" },
 } as const;
 
 type Values = ReturnType<typeof parse>["values"];
@@ -237,6 +239,7 @@ async function probe(values: Values): Promise<number> {
   if (limit !== undefined && (!Number.isInteger(limit) || limit < 1)) {
     throw new Error("--limit must be a positive integer");
   }
+  const jsonPath = values.json === undefined ? undefined : safePath(values.json);
   const ledger = openLedger(":memory:");
   try {
     await runProbeCommand({
@@ -249,6 +252,7 @@ async function probe(values: Values): Promise<number> {
       adminPassword: process.env["CROSSCHECK_ADMIN_PASSWORD"] ?? "umami",
       ...(limit !== undefined ? { limit } : {}),
       ...(values.rule !== undefined ? { rules: values.rule } : {}),
+      ...(jsonPath !== undefined ? { jsonPath } : {}),
       client: createFetchClient(umamiUrl),
       ledger,
       log: (line) => console.log(line),

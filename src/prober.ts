@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { compareCodePoints } from "./compare.js";
-import type { Ledger } from "./ledger.js";
+import { canonicalJson, type Ledger } from "./ledger.js";
 import { buildProbeRequest, type ProbeOverrides } from "./probe-request.js";
 import type { Decision, OpenApiOperation, OpenApiSpec, PolicyRule } from "./surveyor.js";
 
@@ -45,6 +45,9 @@ export function createFetchClient(baseUrl: string, fetchImpl: typeof fetch = fet
 }
 
 export type IdentityName = "owner" | "collaborator" | "hostile";
+
+/** `hostile-swap` is the hostile user sending its own parent id with the owner's child id(s). */
+export type ProbeIdentity = IdentityName | "hostile-swap";
 
 export interface Identity {
   id: string;
@@ -108,6 +111,9 @@ export interface Resources {
   team: SeededTeam;
   /** A plain user who is NOT in the team, for "add a member" bodies; never a prober identity. */
   outsiderId?: string;
+  /** The hostile user's own website and team: the parents of the `hostile-swap` probe. */
+  hostileSite?: SeededSite;
+  hostileTeam?: SeededTeam;
   children?: Children;
   seedReport?: SeedReportEntry[];
 }
@@ -197,21 +203,17 @@ export async function seedIdentities(
   const hostile = await makeIdentity("hostile");
   const { id: outsiderId } = await makeIdentity("outsider");
 
-  const teamName = `cc-team-${hex(random, 4)}`;
-  const teamRec = firstObject(
-    await must(client, "create team", {
-      method: "POST",
-      path: "/api/teams",
-      token: owner.token,
-      body: { name: teamName },
-    }),
-    "create team",
-  );
-  const team: SeededTeam = {
-    id: stringField(teamRec, "id", "create team"),
-    name: teamName,
-    accessCode: stringField(teamRec, "accessCode", "create team"),
+  const makeTeam = async (label: string, token: string): Promise<SeededTeam> => {
+    const name = `cc-${label}-${hex(random, 4)}`;
+    const step = `create ${label}`;
+    const rec = firstObject(
+      await must(client, step, { method: "POST", path: "/api/teams", token, body: { name } }),
+      step,
+    );
+    return { id: stringField(rec, "id", step), name, accessCode: stringField(rec, "accessCode", step) };
   };
+
+  const team = await makeTeam("team", owner.token);
 
   await must(client, "join team", {
     method: "POST",
@@ -220,14 +222,14 @@ export async function seedIdentities(
     body: { accessCode: team.accessCode },
   });
 
-  const makeSite = async (label: string, teamId?: string): Promise<SeededSite> => {
+  const makeSite = async (label: string, token: string, teamId?: string): Promise<SeededSite> => {
     const suffix = hex(random, 4);
     const name = `cc-${label}-${suffix}`;
     const rec = firstObject(
       await must(client, `create ${label}`, {
         method: "POST",
         path: "/api/websites",
-        token: owner.token,
+        token,
         body: { name, domain: `${name}.example.test`, ...(teamId ? { teamId } : {}) },
       }),
       `create ${label}`,
@@ -235,12 +237,15 @@ export async function seedIdentities(
     return { id: stringField(rec, "id", `create ${label}`), name };
   };
 
-  const privateSite = await makeSite("private-site");
-  const teamSite = await makeSite("team-site", team.id);
+  const privateSite = await makeSite("private-site", owner.token);
+  const teamSite = await makeSite("team-site", owner.token, team.id);
+  // The hostile user's own objects: they give no access to anything of the owner's or the team's.
+  const hostileSite = await makeSite("hostile-site", hostile.token);
+  const hostileTeam = await makeTeam("hostile-team", hostile.token);
 
   return {
     identities: { owner, collaborator, hostile },
-    resources: { privateSite, teamSite, team, outsiderId },
+    resources: { privateSite, teamSite, team, outsiderId, hostileSite, hostileTeam },
   };
 }
 
@@ -248,7 +253,7 @@ export type ProbeVerdict = "pass" | "breach" | "broken";
 export type RuleVerdict = ProbeVerdict | "skipped";
 
 export interface ProbeResult {
-  identity: IdentityName;
+  identity: ProbeIdentity;
   expect: "allow" | "deny" | "public";
   method: string;
   path: string;
@@ -274,6 +279,11 @@ export interface ProbeContext {
    * must restore the seeded state (identities and resources) so later probes still work.
    */
   resetDb?: () => Promise<void>;
+  /**
+   * Fresh identities and resources, used when a write on a swap rule got through, so the identities
+   * probed after it do not meet the damaged object.
+   */
+  reseed?: () => Promise<SeedResult>;
   now?: () => Date;
   /** The target's OpenAPI spec; rules with an `operationRef` get valid query/body from it. */
   spec?: OpenApiSpec;
@@ -304,12 +314,14 @@ export function judgeStatus(
 }
 
 /** Hostile first and owner last, so an allowed owner write cannot hide state from deny probes. */
-const PROBE_ORDER: readonly IdentityName[] = ["hostile", "collaborator", "owner"];
+const PROBE_ORDER: readonly ProbeIdentity[] = ["hostile", "hostile-swap", "collaborator", "owner"];
 
 const SEEDED_PARAMS: readonly string[] = ["websiteId", "teamId", "userId", ...CHILD_PARAMS];
 
 /** The collaborator only ever shares the team's resources. */
-const scopeFor = (identity: IdentityName): ChildScope => (identity === "collaborator" ? "team" : "private");
+const scopeFor = (identity: ProbeIdentity): ChildScope => (identity === "collaborator" ? "team" : "private");
+
+const userFor = (identity: ProbeIdentity): IdentityName => (identity === "hostile-swap" ? "hostile" : identity);
 
 /** Paths that act on a team membership. */
 const TEAM_MEMBER_PATH = /^\/api\/teams\/\{teamId\}\/users\/\{userId\}(?:\/|$)/;
@@ -322,10 +334,13 @@ function userIdFor(rulePath: string, identities: Identities): string {
   return TEAM_MEMBER_PATH.test(rulePath) ? identities.collaborator.id : identities.owner.id;
 }
 
-function idsFor(identity: IdentityName, rulePath: string, ctx: ProbeContext): Record<string, string> {
+/** The path's first id parameter: the parent the `hostile-swap` probe replaces with its own. */
+const FIRST_ID = /\{(\w*Id)\}/;
+
+function idsFor(identity: ProbeIdentity, rulePath: string, ctx: ProbeContext): Record<string, string> {
   const scope = scopeFor(identity);
   const site = scope === "team" ? ctx.resources.teamSite : ctx.resources.privateSite;
-  return {
+  const ids: Record<string, string> = {
     ...ctx.resources.children?.[scope],
     websiteId: site.id,
     teamId: ctx.resources.team.id,
@@ -334,6 +349,17 @@ function idsFor(identity: IdentityName, rulePath: string, ctx: ProbeContext): Re
     // For bodies that require a unique slug; fresh with every reseed.
     slug: `cc-probe-${site.id}`,
   };
+  if (identity !== "hostile-swap") return ids;
+
+  const parent = FIRST_ID.exec(rulePath)?.[1] ?? "";
+  const own: Record<string, string | undefined> = {
+    websiteId: ctx.resources.hostileSite?.id,
+    teamId: ctx.resources.hostileTeam?.id,
+  };
+  const ownId = own[parent];
+  // Without a parent of its own the placeholder stays, so the rule is skipped, never sent as the owner's.
+  delete ids[parent];
+  return ownId === undefined ? ids : { ...ids, [parent]: ownId };
 }
 
 function substitute(path: string, ids: Record<string, string>): string {
@@ -355,6 +381,9 @@ function resourcePathOf(path: string): string {
   return m ? (m[1] as string) : path;
 }
 
+/** Greedy: ends at the last id parameter, the child a swap probe aims at. */
+const LAST_ID_PATH = /^(.*\{\w*Id\})/;
+
 function nameOf(body: unknown): string | undefined {
   const rec = asRecord(body);
   if (!rec) return undefined;
@@ -363,14 +392,20 @@ function nameOf(body: unknown): string | undefined {
   return undefined;
 }
 
+/** What a read-back compares: the name, or (swap probes) the whole child. */
+type Fingerprint = (body: unknown) => string | undefined;
+
+const wholeBody: Fingerprint = (body) => canonicalJson(body ?? null);
+
 interface Snapshot {
-  name: string | undefined;
+  value: string | undefined;
+  of: Fingerprint;
 }
 
-async function snapshot(client: HttpClient, token: string, path: string): Promise<Snapshot | null> {
+async function snapshot(client: HttpClient, token: string, path: string, of: Fingerprint): Promise<Snapshot | null> {
   try {
     const res = await client({ method: "GET", path, token });
-    return is2xx(res.status) ? { name: nameOf(res.body) } : null;
+    return is2xx(res.status) ? { value: of(res.body), of } : null;
   } catch {
     return null;
   }
@@ -382,6 +417,7 @@ async function detectStateChange(
   token: string,
   path: string,
   before: Snapshot,
+  changed: "state_changed" | "silent_mutation",
 ): Promise<{ verdict: ProbeVerdict; reason: string } | null> {
   let res: HttpResponse;
   try {
@@ -389,9 +425,9 @@ async function detectStateChange(
   } catch {
     return { verdict: "broken", reason: "readback_failed" };
   }
-  if (res.status === 404 || res.status === 410) return { verdict: "breach", reason: "state_changed" };
+  if (res.status === 404 || res.status === 410) return { verdict: "breach", reason: changed };
   if (!is2xx(res.status)) return { verdict: "broken", reason: "readback_failed" };
-  if (nameOf(res.body) !== before.name) return { verdict: "breach", reason: "state_changed" };
+  if (before.of(res.body) !== before.value) return { verdict: "breach", reason: changed };
   return null;
 }
 
@@ -413,8 +449,24 @@ function overrideFor(rule: PolicyRule, ctx: ProbeContext) {
   return ref ? ctx.overrides?.[`${ref.method.toUpperCase()} ${ref.path}`] : undefined;
 }
 
+/**
+ * The owner's own path to the child a swap probe aims at, with the query the spec's `GET` needs
+ * (some answer 400 without a date window).
+ */
+function childReadPath(rule: PolicyRule, ctx: ProbeContext, now: Date): string {
+  const template = LAST_ID_PATH.exec(rule.path)?.[1] ?? rule.path;
+  const ids = idsFor("owner", rule.path, ctx);
+  const path = substitute(template, ids);
+  const operation = ctx.spec?.paths?.[template]?.["get"];
+  if (!operation) return path;
+  const override = ctx.overrides?.[`GET ${template}`];
+  const built = buildProbeRequest(operation, ctx.spec?.components, ids, now, override ? { override } : {});
+  const query = new URLSearchParams(built.query).toString();
+  return query === "" ? path : `${path}?${query}`;
+}
+
 /** Why the planned identities cannot fill the rule's path, or `undefined` if they all can. */
-function missingIdsReason(rule: PolicyRule, planned: IdentityName[], ctx: ProbeContext): string | undefined {
+function missingIdsReason(rule: PolicyRule, planned: ProbeIdentity[], ctx: ProbeContext): string | undefined {
   const missing = new Set<string>();
   const failed = new Set<string>();
   for (const id of planned) {
@@ -438,13 +490,13 @@ export async function probeRule(rule: PolicyRule, ctx: ProbeContext): Promise<Ru
     reason,
   });
 
-  const decisions = rule.expect as Record<IdentityName, Decision>;
+  const decisions: Record<ProbeIdentity, Decision> = { ...rule.expect, "hostile-swap": rule.swap ? "deny" : "n/a" };
   if (PROBE_ORDER.some((id) => decisions[id] === "escalate")) return skipped("rule is escalated, not probeable");
 
   // A public rule is probed as the hostile identity only.
   // Identities expected to be DENIED go first and the owner LAST, so an allowed (destructive)
   // owner write cannot change what the deny probes see.
-  const rank = (id: IdentityName): number => (id === "owner" ? 2 : decisions[id] === "deny" ? 0 : 1);
+  const rank = (id: ProbeIdentity): number => (id === "owner" ? 2 : decisions[id] === "deny" ? 0 : 1);
   const planned = PROBE_ORDER.filter(
     (id) => decisions[id] === "allow" || decisions[id] === "deny" || (decisions[id] === "public" && id === "hostile"),
   )
@@ -467,14 +519,22 @@ export async function probeRule(rule: PolicyRule, ctx: ProbeContext): Promise<Ru
     ...(override ? { override } : {}),
   };
 
-  for (const identity of planned) {
+  let current = ctx;
+  for (const [index, identity] of planned.entries()) {
     const expect = decisions[identity] as "allow" | "deny" | "public";
-    const ids = idsFor(identity, rule.path, ctx);
+    const ids = idsFor(identity, rule.path, current);
     const path = substitute(rule.path, ids);
-    const ownPath = substitute(resourcePathOf(rule.path), ids);
-    const ownerToken = ctx.identities.owner.token;
+    const swap = identity === "hostile-swap";
+    // A swap probe reads the child back through the owner's parent, not the hostile's.
+    const ownPath = swap
+      ? childReadPath(rule, current, now())
+      : substitute(resourcePathOf(rule.path), ids);
+    const ownerToken = current.identities.owner.token;
 
-    const before = isWrite && expect === "deny" ? await snapshot(ctx.client, ownerToken, ownPath) : null;
+    const before =
+      isWrite && expect === "deny"
+        ? await snapshot(ctx.client, ownerToken, ownPath, swap ? wholeBody : nameOf)
+        : null;
 
     let status = 0;
     try {
@@ -486,7 +546,7 @@ export async function probeRule(rule: PolicyRule, ctx: ProbeContext): Promise<Ru
       const res = await ctx.client({
         method: rule.method,
         path: queryString === "" ? path : `${path}?${queryString}`,
-        token: ctx.identities[identity].token,
+        token: current.identities[userFor(identity)].token,
         ...(body !== undefined ? { body } : {}),
       });
       status = res.status;
@@ -499,9 +559,12 @@ export async function probeRule(rule: PolicyRule, ctx: ProbeContext): Promise<Ru
       reason = "owner_rejected_valid_request";
     }
     try {
-      if (before && verdict === "pass") {
-        const change = await detectStateChange(ctx.client, ownerToken, ownPath, before);
-        if (change) ({ verdict, reason } = change);
+      // A swap probe is read back after any refusal or failure: a change then is a silent mutation.
+      if (before && (swap ? !is2xx(status) : verdict === "pass")) {
+        const changed = swap ? "silent_mutation" : "state_changed";
+        const change = await detectStateChange(ctx.client, ownerToken, ownPath, before, changed);
+        // An unreadable child does not replace a verdict that already failed.
+        if (change && (verdict === "pass" || change.verdict === "breach")) ({ verdict, reason } = change);
       }
     } finally {
       if (isWrite && ctx.resetDb) await ctx.resetDb();
@@ -532,6 +595,17 @@ export async function probeRule(rule: PolicyRule, ctx: ProbeContext): Promise<Ru
         ...(reason ? { reason } : {}),
       },
     });
+
+    const remaining = planned.slice(index + 1);
+    if (rule.swap && isWrite && verdict === "breach" && remaining.length > 0 && ctx.reseed) {
+      // The child may be gone or altered. Without a usable new seed, stop: the breach is proven.
+      try {
+        current = { ...ctx, ...(await ctx.reseed()) };
+      } catch {
+        break;
+      }
+      if (missingIdsReason(rule, remaining, current) !== undefined) break;
+    }
   }
 
   let worst: ProbeVerdict = "pass";

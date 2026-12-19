@@ -121,6 +121,9 @@ function testTask(rule: PolicyRule): string[] {
   ];
 }
 
+const SWAP_HINT =
+  "`hostile-swap` is the hostile user sending its OWN websiteId or teamId in the path with the owner's child ID: the route must also check that the child belongs to the parent in the path.";
+
 function fixTask(rule: PolicyRule): string[] {
   return [
     `Task: a cross-user authorization gap was proven for ${rule.id}. Fix it with a minimal change.`,
@@ -132,6 +135,7 @@ function fixTask(rule: PolicyRule): string[] {
 /** `evidence` is the before-probe: per-identity results, or a short note when only that survived. */
 export function buildPrompt(rule: PolicyRule, kind: UnitKind, evidence: readonly ProbeEvidence[] | string): string {
   const e = rule.expect;
+  const swapped = Array.isArray(evidence) && evidence.some((r) => r.identity === "hostile-swap" && r.verdict === "breach");
   return [
     "The repository is Umami (Next.js + Prisma). API tests live in `tests/api/*.spec.ts`.",
     "Use `tests/api/fixtures.ts`, `tests/api/client.ts` and `tests/api/paths.ts` and the existing identities the way the neighbouring spec files do: `admin`; `user`, who owns a website and is a team member; `viewer`, who owns nothing.",
@@ -140,6 +144,7 @@ export function buildPrompt(rule: PolicyRule, kind: UnitKind, evidence: readonly
     `Policy for ${rule.id} (resource ${rule.resource}, action ${rule.action}): owner ${e.owner}, collaborator ${e.collaborator}, hostile ${e.hostile}.`,
     "Policy roles: owner owns the resource, collaborator is a team member, hostile is an unrelated signed-in user (`viewer` in the tests).",
     `Before-probe evidence: ${describeEvidence(evidence)}.`,
+    ...(swapped ? [SWAP_HINT] : []),
     "",
     ...(kind === "fix" ? fixTask(rule) : testTask(rule)),
     "",

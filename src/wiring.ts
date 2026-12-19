@@ -112,6 +112,7 @@ export function createCrewProber(opts: {
           ledger: opts.ledger,
           identities,
           resources,
+          reseed: opts.seed,
           ...(opts.resetDb ? { resetDb: opts.resetDb } : {}),
           ...(opts.now ? { now: opts.now } : {}),
           ...(opts.spec ? { spec: opts.spec } : {}),

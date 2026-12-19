@@ -44,6 +44,11 @@ export interface PolicyRule {
   inheritsFrom?: "entity";
   /** Set when a pre-registered override changed `expect`. */
   override?: { reason: string; evidence: string };
+  /**
+   * Also probed as `hostile-swap`: the hostile's own parent id with the owner's child id(s). The
+   * expectation is always deny.
+   */
+  swap?: true;
 }
 
 /** A reviewed correction to one rule's expectations, as in `policy-overrides.json`. */
@@ -127,6 +132,15 @@ const RESOURCE_BY_PARAM: Record<string, string> = {
 };
 
 const ID_PARAM = /\{(\w*Id)\}/;
+
+/** Parent parameters the hostile identity has an object of its own for (see `seedIdentities`). */
+const SWAP_PARENTS: ReadonlySet<string> = new Set(["websiteId", "teamId"]);
+
+/** At least two object ids, the first one naming a parent the hostile can own. */
+export function isSwapProbeable(path: string): boolean {
+  const ids = [...path.matchAll(new RegExp(ID_PARAM, "g"))].map((m) => m[1] as string);
+  return ids.length >= 2 && SWAP_PARENTS.has(ids[0] as string);
+}
 
 export function sha256(data: string): string {
   return createHash("sha256").update(data).digest("hex");
@@ -312,7 +326,11 @@ export function buildPolicy(
       ...(inherited ? { inheritsFrom: "entity" as const } : {}),
     };
   });
-  return { version: 1, generatedFrom, rules: applyOverrides(rules, overrides) };
+  // Decided after the overrides: only a rule that denies the hostile gets the swap probe.
+  const marked = applyOverrides(rules, overrides).map((rule) =>
+    rule.expect.hostile === "deny" && isSwapProbeable(rule.path) ? { ...rule, swap: true as const } : rule,
+  );
+  return { version: 1, generatedFrom, rules: marked };
 }
 
 /** Build the policy straight from the spec and constants texts, recording both hashes. */

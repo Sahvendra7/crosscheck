@@ -235,7 +235,9 @@ describe("runProbeCommand", () => {
       return { path, sha };
     }
 
-    const teamSeeds = () => requests.filter((r) => r.method === "POST" && r.path === "/api/teams");
+    // One per seed: the hostile user's own team is not counted.
+    const teamSeeds = () =>
+      requests.filter((r) => r.method === "POST" && r.path === "/api/teams" && r.token.startsWith("cc-owner"));
 
     it("runs views, then updates, then deletes, and a delete rule no longer breaks later rules", async () => {
       // Deliberately the worst order: deletes first, as the alphabetical run had it.
@@ -275,7 +277,7 @@ describe("runProbeCommand", () => {
       expect(teamSeeds()).toHaveLength(3);
       const marks = requests
         .map((r, i) => ({ r, i }))
-        .filter(({ r }) => (r.method === "POST" && r.path === "/api/teams") || /^\/api\/(websites|teams)\/(?!join$)[^/]+$/.test(r.path));
+        .filter(({ r }) => teamSeeds().includes(r) || /^\/api\/(websites|teams)\/(?!join$)[^/]+$/.test(r.path));
       const seq = marks.map(({ r }) => (r.path === "/api/teams" ? "seed" : `${r.method} ${r.path.split("/")[2]}`));
       // seed, 3 view probes (site) + 3 (team), seed, update probes x3, seed, delete probes x3
       expect(seq.slice(0, 1)).toEqual(["seed"]);
@@ -325,7 +327,8 @@ describe("runProbeCommand", () => {
       const inner = destructiveUmami(requests);
       let teamCalls = 0;
       const client: HttpClient = async (req) => {
-        if (req.method === "POST" && req.path === "/api/teams" && ++teamCalls > 1) {
+        // The first seed makes two teams (owner's and hostile's); every reseed after it fails.
+        if (req.method === "POST" && req.path === "/api/teams" && ++teamCalls > 2) {
           return { status: 500, body: null };
         }
         return inner(req);
@@ -341,7 +344,7 @@ describe("runProbeCommand", () => {
       const inner = destructiveUmami(requests);
       let teamCalls = 0;
       const client: HttpClient = async (req) => {
-        if (req.method === "POST" && req.path === "/api/teams" && ++teamCalls > 1) throw "boom";
+        if (req.method === "POST" && req.path === "/api/teams" && ++teamCalls > 2) throw "boom";
         return inner(req);
       };
       const summary = await runProbeCommand(opts({ policyPath: path, policySha: sha, client }));
