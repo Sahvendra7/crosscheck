@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { spawn, type ChildProcess } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { parseArgs } from "node:util";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -13,6 +13,7 @@ import { LessonsMemory } from "./lessons.js";
 import { createSandboxedSpawn, execReal } from "./patcher.js";
 import { createFetchClient, seedIdentities } from "./prober.js";
 import { assertLocalUrl, runProbeCommand } from "./probe-cmd.js";
+import { renderHtmlReport } from "./report-html.js";
 import { renderMorningReport } from "./report.js";
 import { runCrew } from "./run.js";
 import { loadOverrides, seedChildren } from "./seed-children.js";
@@ -47,7 +48,7 @@ const USAGE = `crosscheck <command>
          (local only: localhost, 127.0.0.1 or [::1]; admin password from CROSSCHECK_ADMIN_PASSWORD)
   drill  --db <file> --policy <file> --policy-sha <sha> [--max-units N]
   verify --db <file>
-  report --db <file>
+  report --db <file> [--html <file>] (markdown to stdout; --html also writes a self-contained HTML report)
 `;
 
 const OPTIONS = {
@@ -68,6 +69,7 @@ const OPTIONS = {
   "umami-url": { type: "string" },
   "sonar-project": { type: "string" },
   json: { type: "string" },
+  html: { type: "string" },
 } as const;
 
 type Values = ReturnType<typeof parse>["values"];
@@ -353,7 +355,13 @@ async function main(argv: string[]): Promise<number> {
     case "report": {
       const db = safePath(need(values, "db"));
       if (!existsSync(db)) throw new Error(`no such db: ${db}`);
+      const html = values.html === undefined ? undefined : safePath(values.html);
+      if (html === db) throw new Error("--html must not be the ledger database");
       process.stdout.write(renderMorningReport(db));
+      if (html !== undefined) {
+        mkdirSync(dirname(html), { recursive: true });
+        writeFileSync(html, renderHtmlReport(db));
+      }
       return 0;
     }
     default:

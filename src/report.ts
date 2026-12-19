@@ -14,6 +14,59 @@ function describeCertificate(event: Of<"CERTIFICATE"> | undefined): string {
   return `certificate ok: ${ok}, test run: ${testRun?.verdict ?? "none"}, new tests: ${testRun?.newTests.length ?? 0}`;
 }
 
+/** Units started by a run whose RUN_STARTED says `stub`; runs without a mode (old events) are live. */
+export function findStubs(events: readonly LedgerEvent[]): { runs: Set<string>; units: Set<string> } {
+  const runs = new Set<string>();
+  const units = new Set<string>();
+  for (const e of events) {
+    if (e.type === "RUN_STARTED" && e.mode === "stub") runs.add(e.runId);
+  }
+  for (const e of events) {
+    if (e.type === "UNIT_STARTED" && e.runId !== undefined && runs.has(e.runId)) units.add(e.unitId);
+  }
+  return { runs, units };
+}
+
+/** One line per distinct breach; a repeated probe with the same result is counted once. */
+export function distinctBreaches(events: readonly LedgerEvent[], stubUnits: ReadonlySet<string>): string[] {
+  const lines = new Set<string>();
+  for (const probe of events) {
+    if (probe.type !== "PROBE_RESULT" || probe.verdict !== "breach") continue;
+    const d = probe.detail ?? {};
+    const base = `${code(String(d["ruleId"] ?? probe.unitId))} as ${String(d["identity"] ?? "?")}: status ${String(d["status"] ?? "?")}${
+      d["reason"] ? ` (${String(d["reason"])})` : ""
+    }`;
+    lines.add(`${base}${stubUnits.has(probe.unitId) ? " (stub)" : ""}`);
+  }
+  return [...lines];
+}
+
+export interface LessonRow {
+  event: Of<"LESSON_RECORDED">;
+  recalls: number;
+}
+
+/** A recall counts for the latest lesson its named unit had recorded by then. */
+export function collectLessons(events: readonly LedgerEvent[]): { lessons: LessonRow[]; injections: number } {
+  const lessons: LessonRow[] = [];
+  const byUnit = new Map<string, LessonRow>();
+  let injections = 0;
+  for (const e of events) {
+    if (e.type === "LESSON_RECORDED") {
+      const row = { event: e, recalls: 0 };
+      lessons.push(row);
+      byUnit.set(e.unitId, row);
+    } else if (e.type === "LESSONS_RECALLED") {
+      injections++;
+      for (const id of new Set(e.lessonUnitIds)) {
+        const row = byUnit.get(id);
+        if (row) row.recalls++;
+      }
+    }
+  }
+  return { lessons, injections };
+}
+
 /** The Morning Report, built only from the ledger (no clock, no network, no other state). */
 export function renderMorningReport(dbPath: string): string {
   const ledger = openLedger(dbPath);
@@ -31,13 +84,7 @@ export function renderMorningReport(dbPath: string): string {
     const failedEvents = of("UNIT_FAILED");
     const failed = new Set(failedEvents.map((e) => e.unitId));
 
-    // A run is a stub run only when its RUN_STARTED says so; old events default to live.
-    const stubRuns = new Set(starts.filter((s) => s.mode === "stub").map((s) => s.runId));
-    const stubUnits = new Set(
-      of("UNIT_STARTED")
-        .filter((e) => e.runId !== undefined && stubRuns.has(e.runId))
-        .map((e) => e.unitId),
-    );
+    const { runs: stubRuns, units: stubUnits } = findStubs(events);
     const tag = (unitId: string): string => (stubUnits.has(unitId) ? " (stub)" : "");
 
     const window: string[] = [];
@@ -57,19 +104,7 @@ export function renderMorningReport(dbPath: string): string {
       if (stubRuns.size > 0) window.push(`Stub runs: ${stubRuns.size} of ${starts.length}`);
     }
 
-    const seenBreach = new Set<string>();
-    const breaches: string[] = [];
-    for (const probe of of("PROBE_RESULT")) {
-      if (probe.verdict !== "breach") continue;
-      const d = probe.detail ?? {};
-      const base = `${code(String(d["ruleId"] ?? probe.unitId))} as ${String(d["identity"] ?? "?")}: status ${String(d["status"] ?? "?")}${
-        d["reason"] ? ` (${String(d["reason"])})` : ""
-      }`;
-      const line = `${base}${tag(probe.unitId)}`;
-      if (seenBreach.has(line)) continue;
-      seenBreach.add(line);
-      breaches.push(line);
-    }
+    const breaches = distinctBreaches(events, stubUnits);
 
     const gateByPr = new Map<number, Of<"GATE_VERDICT">>();
     for (const g of of("GATE_VERDICT")) gateByPr.set(g.pr, g);
@@ -100,23 +135,7 @@ export function renderMorningReport(dbPath: string): string {
     });
     const needsYou = of("NEEDS_YOU").map((e) => `${code(e.unitId)}: ${e.reason}`);
 
-    // A recall counts for the latest lesson its named unit had recorded by then.
-    const lessons: { event: Of<"LESSON_RECORDED">; recalls: number }[] = [];
-    const lessonByUnit = new Map<string, { recalls: number }>();
-    let injections = 0;
-    for (const e of events) {
-      if (e.type === "LESSON_RECORDED") {
-        const row = { event: e, recalls: 0 };
-        lessons.push(row);
-        lessonByUnit.set(e.unitId, row);
-      } else if (e.type === "LESSONS_RECALLED") {
-        injections++;
-        for (const id of new Set(e.lessonUnitIds)) {
-          const row = lessonByUnit.get(id);
-          if (row) row.recalls++;
-        }
-      }
-    }
+    const { lessons, injections } = collectLessons(events);
     const lessonErrors = of("LESSON_ERROR").length;
     const learned = lessons
       .slice(-20)

@@ -33,6 +33,8 @@ export type LedgerEvent =
       to: string | null;
       reason: string;
     }
+  /** One Tirion start on a ladder tier; the report counts units and sessions per profile and model. */
+  | { type: "PROVIDER_SESSION"; at: string; unitId: string; profile: string; model: string; sessionId: string }
   | {
       type: "ESCALATED_PROVIDER_EXHAUSTED";
       at: string;

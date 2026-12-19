@@ -144,7 +144,12 @@ describe("ladder", () => {
     timeoutSec: 600,
     resultDir: dir,
   });
-  const types = () => ledger.list().map((e) => e.event.type);
+  /** Event types other than the per-spawn session records, which have their own test. */
+  const types = () =>
+    ledger
+      .list()
+      .map((e) => e.event.type)
+      .filter((t) => t !== "PROVIDER_SESSION");
   const profiles = () => calls.map((c) => c.env.TIRION_BUILD_PROVIDER_PROFILE);
 
   beforeEach(() => {
@@ -221,6 +226,17 @@ describe("ladder", () => {
       claude_code: clock + 3_600_000,
       "github-copilot": clock + 3_600_000,
     });
+  });
+
+  it("records a session with profile and model before each spawn", async () => {
+    script = { claude_code: [{ code: 75 }], "github-copilot": [{ code: 0 }] };
+    await make().run(task());
+    const sessions = ledger.list({ type: "PROVIDER_SESSION" }).map((e) => e.event);
+    expect(sessions).toMatchObject([
+      { unitId: "u1", profile: "claude_code", model: "claude-sonnet-5-5", sessionId: `cc-${U1}-claude_code` },
+      { unitId: "u1", profile: "github-copilot", model: "gpt-4.1", sessionId: `cc-${U1}-github-copilot` },
+    ]);
+    expect(ledger.list()[0]?.event.type).toBe("PROVIDER_SESSION");
   });
 
   it("names the ladder's profile, not the result file's provider", async () => {

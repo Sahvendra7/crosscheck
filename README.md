@@ -6,9 +6,14 @@ Umami analytics app.
 
 Status: under construction
 
+## Morning Report
+
+`crosscheck report --db runs/night.db` prints the report as markdown. Add
+`--html runs/report.html` to also write it as one self-contained HTML file.
+
 ## Path options
 
-`--spec`, `--roles`, `--out`, `--db`, `--policy` and `--repo` must point inside the
+`--spec`, `--roles`, `--out`, `--db`, `--policy`, `--repo` and `--html` must point inside the
 directory you run `crosscheck` from. To allow one more directory tree, set
 `CROSSCHECK_ALLOWED_ROOT` to it.
 

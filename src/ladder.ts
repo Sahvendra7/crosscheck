@@ -268,6 +268,7 @@ export function createLadder(options: LadderOptions): Ladder {
 
         const id = safeUnitId(task.unitId);
         const resultFile = join(task.resultDir, `${id}-${tier.profile}.json`);
+        const sessionId = `cc-${id}-${tier.profile}`;
         const args = [
           "--prompt",
           task.prompt,
@@ -282,7 +283,7 @@ export function createLadder(options: LadderOptions): Ladder {
           "--prompt-permission-mode",
           "fail-on-ask",
           "--session-id",
-          `cc-${id}-${tier.profile}`,
+          sessionId,
           "--resume-existing",
           "--timeout",
           String(task.timeoutSec),
@@ -291,6 +292,14 @@ export function createLadder(options: LadderOptions): Ladder {
           TIRION_BUILD_PROVIDER_PROFILE: tier.profile,
           TIRION_BUILD_BASE_MODEL: tier.model,
         };
+        ledger.append({
+          type: "PROVIDER_SESSION",
+          at: iso(now()),
+          unitId: task.unitId,
+          profile: tier.profile,
+          model: tier.model,
+          sessionId,
+        });
         const spawned = await spawnTirion(args, env);
         const file = spawned.resultFile || resultFile;
         const verdict = classifyTirionExit(spawned.code, readResult(file), spawned.stderr);
