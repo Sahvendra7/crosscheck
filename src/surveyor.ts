@@ -9,7 +9,9 @@ import { canonicalJson, type Ledger } from "./ledger.js";
 
 export type HttpMethod = "get" | "post" | "put" | "patch" | "delete";
 export type Action = "view" | "update" | "delete";
-export type Decision = "allow" | "deny" | "n/a" | "escalate";
+/** `public` = open by contract: the hostile identity must get 2xx, and it is never a breach. */
+export type Decision = "allow" | "deny" | "n/a" | "escalate" | "public";
+export type RuleClass = "public" | "owner" | "admin" | "escalate";
 
 export interface SurveyedOperation {
   method: string;
@@ -18,6 +20,8 @@ export interface SurveyedOperation {
   routeFile: string;
   resource: string;
   action: Action;
+  /** Set (to `true`) only when the operation is public by contract. */
+  public?: true;
 }
 
 export type RoleTable = Record<string, string[]>;
@@ -29,6 +33,10 @@ export interface PolicyRule {
   resource: string;
   action: Action;
   routeFile: string;
+  /** Which kind of rule this is; `buildPolicy` always sets it. */
+  class?: RuleClass;
+  /** The OpenAPI operation the prober builds requests from; `buildPolicy` always sets it. */
+  operationRef?: { path: string; method: string };
   expect: { owner: Decision; collaborator: Decision; hostile: Decision };
   reason?: string;
 }
@@ -39,8 +47,53 @@ export interface Policy {
   rules: PolicyRule[];
 }
 
+/** The subset of JSON Schema the probe request generator understands. */
+export interface JsonSchema {
+  $ref?: string;
+  type?: string | string[];
+  enum?: unknown[];
+  const?: unknown;
+  default?: unknown;
+  format?: string;
+  minimum?: number;
+  maximum?: number;
+  exclusiveMinimum?: number;
+  properties?: Record<string, JsonSchema>;
+  required?: string[];
+  items?: JsonSchema;
+  anyOf?: JsonSchema[];
+  oneOf?: JsonSchema[];
+  allOf?: JsonSchema[];
+}
+
+export interface OpenApiParameter {
+  name?: string;
+  in?: string;
+  required?: boolean;
+  schema?: JsonSchema;
+}
+
+export interface OpenApiOperation {
+  "x-umami-source"?: string;
+  "x-umami-audience"?: string;
+  security?: unknown[];
+  parameters?: OpenApiParameter[];
+  requestBody?: { content?: Record<string, { schema?: JsonSchema } | undefined> };
+}
+
+export interface OpenApiComponents {
+  schemas?: Record<string, JsonSchema>;
+}
+
 export interface OpenApiSpec {
-  paths?: Record<string, Record<string, { "x-umami-source"?: string } | undefined> | undefined>;
+  paths?: Record<string, Record<string, OpenApiOperation | undefined> | undefined>;
+  components?: OpenApiComponents;
+}
+
+/** Public by contract: `security: []` or the `collect` audience. */
+export function isPublicOperation(op: OpenApiOperation | undefined): boolean {
+  if (!op) return false;
+  return (Array.isArray(op.security) && op.security.length === 0) || op["x-umami-audience"] === "collect";
 }
 
 const METHODS: readonly string[] = ["get", "post", "put", "patch", "delete"];
@@ -93,6 +146,7 @@ export function surveyOperations(spec: OpenApiSpec): SurveyedOperation[] {
         routeFile: source === "" ? "" : routeFileFor(source),
         resource: RESOURCE_BY_PARAM[param] ?? `unknown:${param}`,
         action: actionFor(method),
+        ...(isPublicOperation(op) ? { public: true as const } : {}),
       });
     }
   }
@@ -159,9 +213,21 @@ export function buildPolicy(
       resource: op.resource,
       action: op.action,
       routeFile: op.routeFile,
+      operationRef: { path: op.path, method: op.method },
     };
+    if (op.public) {
+      return {
+        ...base,
+        class: "public" as const,
+        expect: { owner: "public", collaborator: "public", hostile: "public" },
+      };
+    }
     if (op.path.startsWith("/api/admin/")) {
-      return { ...base, expect: { owner: "n/a", collaborator: "deny", hostile: "deny" } };
+      return {
+        ...base,
+        class: "admin" as const,
+        expect: { owner: "n/a", collaborator: "deny", hostile: "deny" },
+      };
     }
     if (op.resource.startsWith("unknown:") || op.routeFile === "") {
       const reason = op.routeFile === "" && !op.resource.startsWith("unknown:")
@@ -169,6 +235,7 @@ export function buildPolicy(
         : `unknown resource kind ${op.resource.replace("unknown:", "")}`;
       return {
         ...base,
+        class: "escalate" as const,
         expect: { owner: "escalate", collaborator: "escalate", hostile: "escalate" },
         reason,
       };
@@ -176,7 +243,7 @@ export function buildPolicy(
     let collaborator: Decision;
     if (op.action === "view") collaborator = "allow";
     else collaborator = roleHas(roleTable, "team-member", `${op.resource}:${op.action}`) ? "allow" : "deny";
-    return { ...base, expect: { owner: "allow", collaborator, hostile: "deny" } };
+    return { ...base, class: "owner" as const, expect: { owner: "allow", collaborator, hostile: "deny" } };
   });
   return { version: 1, generatedFrom, rules };
 }

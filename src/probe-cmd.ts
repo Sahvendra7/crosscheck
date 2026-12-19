@@ -1,6 +1,6 @@
 import type { Ledger } from "./ledger.js";
 import { probeRule, seedIdentities, type HttpClient, type RuleOutcome, type RuleVerdict } from "./prober.js";
-import { loadPolicy } from "./surveyor.js";
+import { loadPolicy, type OpenApiSpec } from "./surveyor.js";
 
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
@@ -23,6 +23,8 @@ export function assertLocalUrl(url: string): void {
 export interface ProbeCommandOptions {
   policyPath: string;
   policySha: string;
+  /** The target's OpenAPI spec: probe requests are built from each rule's operation. */
+  spec: OpenApiSpec;
   umamiUrl: string;
   adminUser: string;
   adminPassword: string;
@@ -64,7 +66,11 @@ export async function runProbeCommand(opts: ProbeCommandOptions): Promise<ProbeS
   const counts: Record<RuleVerdict, number> = { pass: 0, breach: 0, broken: 0, skipped: 0 };
   const outcomes: RuleOutcome[] = [];
   for (const rule of rules) {
-    const outcome = await probeRule(rule, { client: opts.client, ledger: opts.ledger, identities, resources });
+    const outcome = await probeRule(rule, { client: opts.client, ledger: opts.ledger,
+      identities,
+      resources,
+      spec: opts.spec,
+    });
     outcomes.push(outcome);
     counts[outcome.verdict]++;
     const detail =

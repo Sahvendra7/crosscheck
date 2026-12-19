@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import type { Ledger } from "./ledger.js";
-import type { Decision, PolicyRule } from "./surveyor.js";
+import { buildProbeRequest } from "./probe-request.js";
+import type { Decision, OpenApiOperation, OpenApiSpec, PolicyRule } from "./surveyor.js";
 
 export interface HttpRequest {
   method: string;
@@ -208,7 +209,7 @@ export type RuleVerdict = ProbeVerdict | "skipped";
 
 export interface ProbeResult {
   identity: IdentityName;
-  expect: "allow" | "deny";
+  expect: "allow" | "deny" | "public";
   method: string;
   path: string;
   status: number;
@@ -234,18 +235,24 @@ export interface ProbeContext {
    */
   resetDb?: () => Promise<void>;
   now?: () => Date;
+  /** The target's OpenAPI spec; rules with an `operationRef` get valid query/body from it. */
+  spec?: OpenApiSpec;
 }
 
 /**
  * Strict oracle. `allow` passes only on 2xx. `deny` passes only on exactly 401/403/404.
  * Any 5xx (and a transport failure, status 0) is always `broken`. A 2xx on a deny is a breach.
+ * `public` passes only on 2xx and is never a breach.
  */
 export function judgeStatus(
-  expect: "allow" | "deny",
+  expect: "allow" | "deny" | "public",
   status: number,
 ): { verdict: ProbeVerdict; reason?: string } {
   if (status === 0) return { verdict: "broken", reason: "request_failed" };
   if (status >= 500) return { verdict: "broken", reason: "server_error" };
+  if (expect === "public") {
+    return is2xx(status) ? { verdict: "pass" } : { verdict: "broken", reason: "public_rejected" };
+  }
   if (expect === "allow") {
     return is2xx(status) ? { verdict: "pass" } : { verdict: "broken", reason: "allow_rejected" };
   }
@@ -327,6 +334,11 @@ function bodyFor(rule: PolicyRule): unknown {
     : { name: "cc-probe-mutated" };
 }
 
+function operationFor(rule: PolicyRule, spec: OpenApiSpec | undefined): OpenApiOperation | undefined {
+  if (!rule.operationRef || !spec) return undefined;
+  return spec.paths?.[rule.operationRef.path]?.[rule.operationRef.method.toLowerCase()];
+}
+
 const WORST: Record<ProbeVerdict, number> = { pass: 0, breach: 1, broken: 2 };
 
 export async function probeRule(rule: PolicyRule, ctx: ProbeContext): Promise<RuleOutcome> {
@@ -340,7 +352,10 @@ export async function probeRule(rule: PolicyRule, ctx: ProbeContext): Promise<Ru
   const decisions = rule.expect as Record<IdentityName, Decision>;
   if (PROBE_ORDER.some((id) => decisions[id] === "escalate")) return skipped("rule is escalated, not probeable");
 
-  const planned = PROBE_ORDER.filter((id) => decisions[id] === "allow" || decisions[id] === "deny");
+  // A public rule is probed as the hostile identity only.
+  const planned = PROBE_ORDER.filter(
+    (id) => decisions[id] === "allow" || decisions[id] === "deny" || (decisions[id] === "public" && id === "hostile"),
+  );
   if (planned.length === 0) return skipped("no identity has an allow or deny expectation");
 
   const missing = new Set<string>();
@@ -355,9 +370,10 @@ export async function probeRule(rule: PolicyRule, ctx: ProbeContext): Promise<Ru
   const isWrite = rule.action !== "view";
   const unitId = `test:${rule.id}`;
   const results: ProbeResult[] = [];
+  const operation = operationFor(rule, ctx.spec);
 
   for (const identity of planned) {
-    const expect = decisions[identity] as "allow" | "deny";
+    const expect = decisions[identity] as "allow" | "deny" | "public";
     const ids = idsFor(identity, ctx);
     const path = substitute(rule.path, ids);
     const ownPath = substitute(resourcePathOf(rule.path), ids);
@@ -367,10 +383,14 @@ export async function probeRule(rule: PolicyRule, ctx: ProbeContext): Promise<Ru
 
     let status = 0;
     try {
-      const body = bodyFor(rule);
+      const built = operation
+        ? buildProbeRequest(operation, ctx.spec?.components, ids, now(), isWrite ? { mutationName: "cc-probe-mutated" } : {})
+        : undefined;
+      const body = built ? built.body : bodyFor(rule);
+      const queryString = built ? new URLSearchParams(built.query).toString() : "";
       const res = await ctx.client({
         method: rule.method,
-        path,
+        path: queryString === "" ? path : `${path}?${queryString}`,
         token: ctx.identities[identity].token,
         ...(body !== undefined ? { body } : {}),
       });
@@ -380,6 +400,9 @@ export async function probeRule(rule: PolicyRule, ctx: ProbeContext): Promise<Ru
     }
 
     let { verdict, reason } = judgeStatus(expect, status);
+    if (identity === "owner" && expect === "allow" && reason === "allow_rejected" && status >= 400 && status < 500) {
+      reason = "owner_rejected_valid_request";
+    }
     try {
       if (before && verdict === "pass") {
         const change = await detectStateChange(ctx.client, ownerToken, ownPath, before);

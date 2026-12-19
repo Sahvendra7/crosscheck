@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { spawn, type ChildProcess } from "node:child_process";
-import { existsSync, mkdirSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -21,7 +21,7 @@ import {
   createStubProber,
   createStubSpawn,
 } from "./stubs.js";
-import { openUnitQueue, queueUnits, surveyFiles, writePolicy } from "./surveyor.js";
+import { openUnitQueue, queueUnits, surveyFiles, writePolicy, type OpenApiSpec } from "./surveyor.js";
 import { verifyRun } from "./verify.js";
 import {
   DEFAULT_SONAR_PROJECT,
@@ -35,8 +35,9 @@ const USAGE = `crosscheck <command>
   survey --spec <openapi.json> --roles <constants.ts> --out <dir> [--db <file>]
   run    --db <file> --policy <file> --policy-sha <sha> [--stub-tirion] [--max-units N]
          [--stop-at <iso time>] [--repo <fork checkout>] [--lock <path>]... [--umami-url <url>] [--sonar-project <key>]
+         [--spec <openapi.json>] (live probes build valid requests from the spec)
          (default sonar project: Sahvendra7_umami)
-  probe  --policy <file> --policy-sha <sha> --umami-url <url> [--admin-user admin] [--limit N] [--rule <id>]...
+  probe  --policy <file> --policy-sha <sha> --spec <openapi.json> --umami-url <url> [--admin-user admin] [--limit N] [--rule <id>]...
          (local only: localhost, 127.0.0.1 or [::1]; admin password from CROSSCHECK_ADMIN_PASSWORD)
   drill  --db <file> --policy <file> --policy-sha <sha> [--max-units N]
   verify --db <file>
@@ -80,6 +81,10 @@ function parseMaxUnits(values: Values): number | undefined {
   const n = Number(raw);
   if (!Number.isInteger(n) || n < 1) throw new Error("--max-units must be a positive integer");
   return n;
+}
+
+function readSpec(path: string): OpenApiSpec {
+  return JSON.parse(readFileSync(resolve(path), "utf8")) as OpenApiSpec;
 }
 
 function survey(values: Values): number {
@@ -152,6 +157,7 @@ async function run(values: Values): Promise<number> {
           client,
           ledger,
           seed: () => seedIdentities(client, { adminUser, adminPassword }),
+          ...(values.spec !== undefined ? { spec: readSpec(values.spec) } : {}),
           ...(resetCmd
             ? {
                 resetDb: async () => {
@@ -207,6 +213,7 @@ async function run(values: Values): Promise<number> {
 async function probe(values: Values): Promise<number> {
   const umamiUrl = need(values, "umami-url");
   assertLocalUrl(umamiUrl);
+  const spec = readSpec(need(values, "spec"));
   const limitRaw = values["limit"];
   const limit = limitRaw === undefined ? undefined : Number(limitRaw);
   if (limit !== undefined && (!Number.isInteger(limit) || limit < 1)) {
@@ -217,6 +224,7 @@ async function probe(values: Values): Promise<number> {
     await runProbeCommand({
       policyPath: resolve(need(values, "policy")),
       policySha: need(values, "policy-sha"),
+      spec,
       umamiUrl,
       adminUser: values["admin-user"] ?? "admin",
       adminPassword: process.env["CROSSCHECK_ADMIN_PASSWORD"] ?? "umami",

@@ -4,6 +4,7 @@ import type { Ledger } from "./ledger.js";
 import { runPatchUnit, type Exec } from "./patcher.js";
 import { probeRule, type HttpClient, type SeedResult } from "./prober.js";
 import type { CrewGate, CrewIntegrator, CrewPatcher, CrewProber } from "./run.js";
+import type { OpenApiSpec } from "./surveyor.js";
 
 /** PRs go to the fork, so the quality gate reads the fork's SonarQube project. */
 export const DEFAULT_SONAR_PROJECT = "Sahvendra7_umami";
@@ -88,6 +89,7 @@ export function createCrewProber(opts: {
   seed: () => Promise<SeedResult>;
   resetDb?: () => Promise<void>;
   now?: () => Date;
+  spec?: OpenApiSpec;
 }): CrewProber {
   let seeded: Promise<SeedResult> | undefined;
   return {
@@ -101,6 +103,7 @@ export function createCrewProber(opts: {
         resources,
         ...(opts.resetDb ? { resetDb: opts.resetDb } : {}),
         ...(opts.now ? { now: opts.now } : {}),
+        ...(opts.spec ? { spec: opts.spec } : {}),
       });
     },
   };

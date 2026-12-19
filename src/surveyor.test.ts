@@ -7,6 +7,7 @@ import {
   actionFor,
   buildPolicy,
   fixGroupFor,
+  isPublicOperation,
   loadPolicy,
   openUnitQueue,
   parseRoleTable,
@@ -166,11 +167,51 @@ describe("buildPolicy", () => {
   it("never lets hostile be anything but deny on the fixture, one rule per op", () => {
     const policy = surveyTarget(specText, constantsText);
     expect(policy.rules).toHaveLength(147);
-    expect(policy.rules.every((r) => r.expect.hostile === "deny")).toBe(true);
+    expect(policy.rules.filter((r) => r.expect.hostile !== "deny").map((r) => r.id)).toEqual([
+      "GET /api/websites/{websiteId}/recorder",
+    ]);
     expect(policy.rules.every((r) => r.expect.owner !== "escalate")).toBe(true);
     expect(new Set(policy.rules.map((r) => r.id)).size).toBe(147);
     expect(policy.generatedFrom.spec).toBe(sha256(specText));
     expect(policy.version).toBe(1);
+  });
+
+  it("classes the recorder operation public and exactly one fixture rule public", () => {
+    const policy = surveyTarget(specText, constantsText);
+    const publics = policy.rules.filter((r) => r.class === "public");
+    expect(publics).toHaveLength(1);
+    expect(publics[0]).toMatchObject({
+      id: "GET /api/websites/{websiteId}/recorder",
+      expect: { owner: "public", collaborator: "public", hostile: "public" },
+      operationRef: { path: "/api/websites/{websiteId}/recorder", method: "GET" },
+    });
+    expect(policy.rules.every((r) => r.operationRef !== undefined)).toBe(true);
+    expect(policy.rules.every((r) => r.class !== undefined)).toBe(true);
+    expect(new Set(policy.rules.map((r) => r.class))).toEqual(new Set(["public", "owner", "admin"]));
+  });
+
+  it("detects public operations by empty security or the collect audience", () => {
+    expect(isPublicOperation(undefined)).toBe(false);
+    expect(isPublicOperation({})).toBe(false);
+    expect(isPublicOperation({ security: [{ bearerAuth: [] }] })).toBe(false);
+    expect(isPublicOperation({ security: [] })).toBe(true);
+    expect(isPublicOperation({ "x-umami-audience": "collect" })).toBe(true);
+    expect(isPublicOperation({ "x-umami-audience": "public" })).toBe(false);
+    const ops = surveyOperations({
+      paths: { "/a/{websiteId}": {
+          get: { security: [], "x-umami-source": "src/a/contract.ts" },
+          post: { security: [{ bearerAuth: [] }], "x-umami-source": "src/a/contract.ts" },
+        } },
+    });
+    expect(ops.map((o) => o.public)).toEqual([true, undefined]);
+    expect(buildPolicy(ops, roles).rules.map((r) => r.class)).toEqual(["public", "owner"]);
+  });
+
+  it("classes admin and escalated rules", () => {
+    const admin = rule(op({ path: "/api/admin/users/{userId}", resource: "user" }));
+    expect(admin.class).toBe("admin");
+    expect(rule(op({ resource: "unknown:issueId" })).class).toBe("escalate");
+    expect(rule(op({})).class).toBe("owner");
   });
 
   it("defaults generatedFrom when not given", () => {

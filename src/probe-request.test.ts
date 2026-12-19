@@ -1,0 +1,231 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { buildProbeRequest } from "./probe-request.js";
+import type { OpenApiComponents, OpenApiOperation, OpenApiSpec } from "./surveyor.js";
+
+const NOW = new Date("2026-01-01T00:00:00Z");
+const q = (name: string, schema: object = { type: "string" }, required = true) => ({
+  name,
+  in: "query",
+  required,
+  schema,
+});
+
+const build = (op: OpenApiOperation, components?: OpenApiComponents, ids: Record<string, string> = {}) =>
+  buildProbeRequest(op, components, ids, NOW);
+
+describe("buildProbeRequest query", () => {
+  it("fills required query parameters by name", () => {
+    const out = build({
+      parameters: [
+        q("startAt", { type: "integer" }),
+        q("endAt", { type: "integer" }),
+        q("unit"),
+        q("timezone"),
+        q("page", { type: "integer" }),
+        q("pageSize", { type: "integer" }),
+        q("limit", { type: "integer" }),
+        q("type"),
+      ],
+    });
+    expect(out.query).toEqual({
+      startAt: "0",
+      endAt: String(NOW.getTime()),
+      unit: "day",
+      timezone: "UTC",
+      page: "1",
+      pageSize: "10",
+      limit: "10",
+      type: "path",
+    });
+    expect(out.body).toBeUndefined();
+  });
+
+  it("prefers schema default, then first enum, over the name rules", () => {
+    const out = build({
+      parameters: [
+        q("unit", { type: "string", default: "hour" }),
+        q("type", { type: "string", enum: ["event", "path"] }),
+        q("startAt", { type: "integer", enum: [5] }),
+      ],
+    });
+    expect(out.query).toEqual({ unit: "hour", type: "event", startAt: "5" });
+  });
+
+  it("falls back to the schema type and respects bounds", () => {
+    const out = build({
+      parameters: [
+        q("count", { type: "integer" }),
+        q("ratio", { type: "number" }),
+        q("flag", { type: "boolean" }),
+        q("label"),
+        q("steps", { type: "number", minimum: 2, maximum: 7 }),
+        q("cap", { type: "integer", maximum: 0 }),
+        q("window", { type: "number", exclusiveMinimum: 0 }),
+        q("floor", { type: "number", exclusiveMinimum: 4.5 }),
+        q("untyped", {}),
+      ],
+    });
+    expect(out.query).toEqual({
+      count: "1",
+      ratio: "1",
+      flag: "true",
+      label: "cc-probe",
+      steps: "2",
+      cap: "0",
+      window: "1",
+      floor: "5",
+      untyped: "cc-probe",
+    });
+  });
+
+  it("skips optional, path and header parameters; uses ids for id-named query params", () => {
+    const out = build(
+      {
+        parameters: [
+          q("optional", { type: "string" }, false),
+          { name: "websiteId", in: "path", required: true, schema: { type: "string" } },
+          { name: "X-H", in: "header", required: true },
+          { in: "query", required: true },
+          q("teamId"),
+          { name: "nameless-schema", in: "query", required: true },
+        ],
+      },
+      undefined,
+      { teamId: "t-1" },
+    );
+    expect(out.query).toEqual({ teamId: "t-1", "nameless-schema": "cc-probe" });
+  });
+
+  it("resolves $ref schemas for query parameters", () => {
+    const out = build(
+      { parameters: [q("field", { $ref: "#/components/schemas/Field" })] },
+      { schemas: { Field: { type: "string", enum: ["device", "os"] } } },
+    );
+    expect(out.query).toEqual({ field: "device" });
+  });
+});
+
+describe("buildProbeRequest body", () => {
+  const components: OpenApiComponents = {
+    schemas: {
+      Update: {
+        type: "object",
+        required: ["name", "kind", "tags", "nested", "count", "on", "id", "opt", "ref"],
+        properties: {
+          name: { type: "string" },
+          kind: { enum: ["a", "b"], type: "string" },
+          tags: { type: "array", items: { type: "string" } },
+          nested: { $ref: "#/components/schemas/Nested" },
+          count: { type: "integer" },
+          on: { type: "boolean" },
+          id: { type: "string", format: "uuid" },
+          opt: { anyOf: [{ type: "null" }, { const: "fixed" }] },
+          ref: { $ref: "#/components/schemas/Missing" },
+          ignored: { type: "string" },
+        },
+      },
+      Nested: {
+        type: "object",
+        required: ["inner", "websiteId"],
+        properties: { inner: { type: "string" }, websiteId: { type: "string" }, extra: { type: "string" } },
+      },
+      Loop: { $ref: "#/components/schemas/Loop" },
+      Deep: { type: "object", required: ["d"], properties: { d: { $ref: "#/components/schemas/Deep" } } },
+      Merged: {
+        allOf: [
+          { type: "object", required: ["a"], properties: { a: { type: "string" } } },
+          { type: "object", required: ["b"], properties: { b: { type: "boolean" } } },
+        ],
+      },
+      Nullable: { type: ["null", "string"] },
+      OnlyNull: { type: "null" },
+      Defaulted: { type: "object", default: { name: "d" }, properties: { name: { type: "string" } } },
+    },
+  };
+  const withBody = (schema: object): OpenApiOperation => ({
+    requestBody: { content: { "application/json": { schema } } },
+  });
+
+  it("fills every required property from a $ref schema", () => {
+    const out = build(withBody({ $ref: "#/components/schemas/Update" }), components, { websiteId: "w-1" });
+    expect(out.body).toEqual({
+      name: "cc-probe",
+      kind: "a",
+      tags: [],
+      nested: { inner: "cc-probe", websiteId: "w-1" },
+      count: 1,
+      on: true,
+      id: "00000000-0000-0000-0000-000000000000",
+      opt: "fixed",
+      ref: "cc-probe",
+    });
+  });
+
+  it("sets the mutation name when the schema has a string name property", () => {
+    const op = withBody({ $ref: "#/components/schemas/Update" });
+    const out = buildProbeRequest(op, components, {}, NOW, { mutationName: "mutated" });
+    expect((out.body as { name: string }).name).toBe("mutated");
+    const optionalName = buildProbeRequest(
+      withBody({ type: "object", properties: { name: { type: "string" } } }),
+      components,
+      {},
+      NOW,
+      { mutationName: "mutated" },
+    );
+    expect(optionalName.body).toEqual({ name: "mutated" });
+    const noName = buildProbeRequest(withBody({ type: "object", properties: { x: { type: "string" } } }), components, {}, NOW, {
+      mutationName: "mutated",
+    });
+    expect(noName.body).toEqual({});
+    const nonObject = buildProbeRequest(withBody({ type: "array" }), components, {}, NOW, { mutationName: "m" });
+    expect(nonObject.body).toEqual([]);
+  });
+
+  it("handles allOf, nullable types, defaults, loops and depth limits", () => {
+    expect(build(withBody({ $ref: "#/components/schemas/Merged" }), components).body).toEqual({ a: "cc-probe", b: true });
+    expect(build(withBody({ $ref: "#/components/schemas/Nullable" }), components).body).toBe("cc-probe");
+    expect(build(withBody({ $ref: "#/components/schemas/OnlyNull" }), components).body).toBeNull();
+    expect(build(withBody({ $ref: "#/components/schemas/Loop" }), components).body).toBe("cc-probe");
+    expect(build(withBody({ $ref: "#/components/schemas/Deep" }), components).body).toBeTypeOf("object");
+    expect(build(withBody({ allOf: [{ type: "string" }, { type: "integer" }] }), components).body).toBe("cc-probe");
+    expect(build(withBody({ oneOf: [{ type: "integer" }] }), components).body).toBe(1);
+    expect(build(withBody({ anyOf: [{ type: "null" }] }), components).body).toBeNull();
+
+    const defaulted = build(withBody({ $ref: "#/components/schemas/Defaulted" }), components, {});
+    expect(defaulted.body).toEqual({ name: "d" });
+    const again = buildProbeRequest(withBody({ $ref: "#/components/schemas/Defaulted" }), components, {}, NOW, {
+      mutationName: "m",
+    });
+    expect(again.body).toEqual({ name: "m" });
+    expect(components.schemas?.["Defaulted"]?.default).toEqual({ name: "d" });
+  });
+
+  it("sends no body without a JSON request body", () => {
+    expect(build({}).body).toBeUndefined();
+    expect(build({ requestBody: { content: { "text/plain": {} } } }).body).toBeUndefined();
+    expect("body" in build({})).toBe(false);
+  });
+});
+
+describe("buildProbeRequest on the fixture", () => {
+  const spec = JSON.parse(readFileSync("fixtures/umami/openapi.json", "utf8")) as OpenApiSpec;
+
+  it("builds a request for every operation without throwing", () => {
+    let ops = 0;
+    for (const item of Object.values(spec.paths ?? {})) {
+      for (const op of Object.values(item ?? {})) {
+        const out = buildProbeRequest(op as OpenApiOperation, spec.components, {}, NOW);
+        expect(out.query).toBeTypeOf("object");
+        ops++;
+      }
+    }
+    expect(ops).toBeGreaterThan(147);
+  });
+
+  it("fills the stats operation's required query parameters when it has any", () => {
+    const op = spec.paths?.["/api/websites/{websiteId}/stats"]?.["get"] as OpenApiOperation;
+    const required = (op.parameters ?? []).filter((p) => p.in === "query" && p.required).map((p) => p.name);
+    expect(Object.keys(build(op, spec.components).query).sort()).toEqual([...required].sort());
+  });
+});

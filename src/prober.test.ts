@@ -14,7 +14,7 @@ import {
   type HttpRequest,
   type ProbeContext,
 } from "./prober.js";
-import type { Decision, PolicyRule } from "./surveyor.js";
+import type { Decision, OpenApiSpec, PolicyRule } from "./surveyor.js";
 
 type Mode = "correct" | "leak" | "crash" | "mutate401";
 
@@ -613,6 +613,162 @@ describe("createFetchClient", () => {
     expect(await createFetchClient("http://x", fake)({ method: "GET", path: "/" })).toEqual({
       status: 201,
       body: {},
+    });
+  });
+});
+
+describe("probeRule with an OpenAPI operation", () => {
+  const spec: OpenApiSpec = {
+    paths: {
+      "/api/websites/{websiteId}/stats": {
+        get: {
+          parameters: [
+            { name: "websiteId", in: "path", required: true, schema: { type: "string" } },
+            { name: "startAt", in: "query", required: true, schema: { type: "integer" } },
+            { name: "endAt", in: "query", required: true, schema: { type: "integer" } },
+            { name: "unit", in: "query", schema: { type: "string" } },
+          ],
+        },
+      },
+      "/api/websites/{websiteId}": {
+        post: {
+          requestBody: { content: { "application/json": { schema: { $ref: "#/components/schemas/Update" } } } },
+        },
+      },
+      "/api/websites/{websiteId}/recorder": { get: { security: [], "x-umami-audience": "collect" } },
+    },
+    components: {
+      schemas: {
+        Update: {
+          type: "object",
+          required: ["name", "domain"],
+          properties: { name: { type: "string" }, domain: { type: "string" }, extra: { type: "string" } },
+        },
+      },
+    },
+  };
+  const NOW = new Date("2026-01-01T00:00:00Z");
+
+  const statsRule: PolicyRule = {
+    ...rule("GET", "/api/websites/{websiteId}/stats", "view", { owner: "allow", collaborator: "allow", hostile: "deny" }),
+    operationRef: { path: "/api/websites/{websiteId}/stats", method: "GET" },
+  };
+
+  /** 400 unless startAt and endAt are present; hostile gets 403. */
+  function strictClient(ctx: ProbeContext, seen: HttpRequest[]): HttpClient {
+    return async (req) => {
+      seen.push(req);
+      const url = new URL(req.path, "http://x");
+      if (req.token === ctx.identities.hostile.token) return { status: 403, body: null };
+      if (!url.searchParams.has("startAt") || !url.searchParams.has("endAt")) return { status: 400, body: null };
+      return { status: 200, body: {} };
+    };
+  }
+
+  it("is broken without a spec (no required query) but passes once the spec is supplied", async () => {
+    const { ctx } = await setup();
+    const seen: HttpRequest[] = [];
+    const client = strictClient(ctx, seen);
+    const without = await probeRule(statsRule, { ...ctx, client });
+    expect(without.verdict).toBe("broken");
+
+    seen.length = 0;
+    const withSpec = await probeRule(statsRule, { ...ctx, client, spec, now: () => NOW });
+    expect(withSpec.verdict).toBe("pass");
+    const owner = seen.find((r) => r.token === ctx.identities.owner.token);
+    expect(owner?.path).toBe(
+      `/api/websites/${ctx.resources.privateSite.id}/stats?startAt=0&endAt=${NOW.getTime()}`,
+    );
+    expect(withSpec.results.find((r) => r.identity === "owner")?.path).toBe(
+      `/api/websites/${ctx.resources.privateSite.id}/stats`,
+    );
+  });
+
+  it("fills the JSON body from a $ref schema and keeps the mutation name", async () => {
+    const { ctx } = await setup();
+    const seen: HttpRequest[] = [];
+    const client: HttpClient = async (req) => {
+      seen.push(req);
+      return { status: 403, body: null };
+    };
+    const updateRule: PolicyRule = {
+      ...UPDATE,
+      operationRef: { path: "/api/websites/{websiteId}", method: "POST" },
+    };
+    await probeRule(updateRule, { ...ctx, client, spec });
+    expect(seen.length).toBeGreaterThan(0);
+    const post = seen.find((r) => r.method === "POST");
+    expect(post?.body).toEqual({ name: "cc-probe-mutated", domain: "cc-probe" });
+  });
+
+  it("falls back to the legacy request when the spec lacks the operation", async () => {
+    const { ctx } = await setup();
+    const ref: PolicyRule = { ...VIEW, operationRef: { path: "/nope", method: "GET" } };
+    expect((await probeRule(ref, { ...ctx, spec })).verdict).toBe("pass");
+    const noSpecPaths: PolicyRule = { ...VIEW, operationRef: { path: "/nope", method: "GET" } };
+    expect((await probeRule(noSpecPaths, { ...ctx, spec: {} })).verdict).toBe("pass");
+  });
+
+  it("flags an owner rejected on a valid request as owner_rejected_valid_request", async () => {
+    const { ctx } = await setup();
+    const client: HttpClient = async (req) =>
+      req.token === ctx.identities.owner.token ? { status: 404, body: null } : { status: 403, body: null };
+    const out = await probeRule(statsRule, { ...ctx, client, spec });
+    expect(out.verdict).toBe("broken");
+    expect(out.results.find((r) => r.identity === "owner")).toMatchObject({
+      verdict: "broken",
+      status: 404,
+      reason: "owner_rejected_valid_request",
+    });
+    // collaborator rejection keeps the generic reason; owner 5xx stays server_error
+    expect(out.results.find((r) => r.identity === "collaborator")?.reason).toBe("allow_rejected");
+    const crash: HttpClient = async (req) =>
+      req.token === ctx.identities.owner.token ? { status: 500, body: null } : { status: 403, body: null };
+    const out2 = await probeRule(statsRule, { ...ctx, client: crash, spec });
+    expect(out2.results.find((r) => r.identity === "owner")?.reason).toBe("server_error");
+  });
+
+  describe("public rules", () => {
+    const publicRule: PolicyRule = {
+      ...rule("GET", "/api/websites/{websiteId}/recorder", "view", {
+        owner: "public",
+        collaborator: "public",
+        hostile: "public",
+      }),
+      class: "public",
+      operationRef: { path: "/api/websites/{websiteId}/recorder", method: "GET" },
+    };
+
+    it("probes only the hostile identity and passes on 2xx", async () => {
+      const { ctx } = await setup();
+      const out = await probeRule(publicRule, { ...ctx, client: async () => ({ status: 200, body: {} }), spec });
+      expect(out.verdict).toBe("pass");
+      expect(out.results.map((r) => r.identity)).toEqual(["hostile"]);
+      expect(out.results[0]).toMatchObject({ expect: "public", status: 200 });
+    });
+
+    it("never reports a breach: non-2xx is broken", async () => {
+      const { ctx } = await setup();
+      for (const status of [0, 301, 400, 401, 403, 404, 500]) {
+        const client: HttpClient =
+          status === 0
+            ? async () => {
+                throw new Error("down");
+              }
+            : async () => ({ status, body: null });
+        const out = await probeRule(publicRule, { ...ctx, client, spec });
+        expect(out.verdict).toBe("broken");
+        expect(out.results.every((r) => r.verdict !== "breach")).toBe(true);
+      }
+      const rejected = await probeRule(publicRule, { ...ctx, client: async () => ({ status: 403, body: null }) });
+      expect(rejected.results[0]?.reason).toBe("public_rejected");
+    });
+
+    it("judgeStatus treats public as pass-or-broken", () => {
+      expect(judgeStatus("public", 200)).toEqual({ verdict: "pass" });
+      expect(judgeStatus("public", 403)).toEqual({ verdict: "broken", reason: "public_rejected" });
+      expect(judgeStatus("public", 500).reason).toBe("server_error");
+      expect(judgeStatus("public", 0).reason).toBe("request_failed");
     });
   });
 });

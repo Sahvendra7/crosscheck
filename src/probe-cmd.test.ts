@@ -104,6 +104,7 @@ describe("runProbeCommand", () => {
     return {
       policyPath,
       policySha,
+      spec: {},
       umamiUrl: "http://localhost:3100",
       adminUser: "admin",
       adminPassword: "umami",
