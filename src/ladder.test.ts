@@ -1,7 +1,7 @@
 import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { openLedger, type Ledger } from "./ledger.js";
 import {
   classifyTirionExit,
@@ -460,6 +460,28 @@ describe("spawnTirionProcess", () => {
     expect(out.code).toBe(75);
     expect(out.stderr).toContain("profile=google");
     expect(out.resultFile).toBe("/tmp/r.json");
+  });
+
+  it("passes only the allowlisted env to the child, never host tokens", async () => {
+    vi.stubEnv("GITHUB_TOKEN", "gh-host-token");
+    vi.stubEnv("GH_TOKEN", "gh-cli-token");
+    vi.stubEnv("SONAR_TOKEN", "sonar-host-token");
+    vi.stubEnv("GEMINI_API_KEY", "gemini-fake");
+    try {
+      const out = await spawnTirionProcess(
+        [],
+        { TIRION_BUILD_BASE_MODEL: "m", GITHUB_TOKEN: "gh-call-token" },
+        script("env >&2"),
+      );
+      expect(out.code).toBe(0);
+      expect(out.stderr).not.toMatch(/GITHUB_TOKEN|GH_TOKEN|SONAR_TOKEN/);
+      expect(out.stderr).toContain("TIRION_BUILD_BASE_MODEL=m\n");
+      expect(out.stderr).toContain("GEMINI_API_KEY=gemini-fake\n");
+      expect(out.stderr).toContain(`PATH=${process.env["PATH"]}\n`);
+      expect(out.stderr).toContain(`HOME=${process.env["HOME"]}\n`);
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it("maps a signal death to 143 and a missing flag to an empty result file", async () => {

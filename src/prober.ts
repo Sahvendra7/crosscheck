@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { compareCodePoints } from "./compare.js";
 import type { Ledger } from "./ledger.js";
 import { buildProbeRequest } from "./probe-request.js";
 import type { Decision, OpenApiOperation, OpenApiSpec, PolicyRule } from "./surveyor.js";
@@ -369,7 +370,7 @@ export async function probeRule(rule: PolicyRule, ctx: ProbeContext): Promise<Ru
     for (const m of substitute(rule.path, idsFor(id, ctx)).matchAll(/\{(\w+)\}/g)) missing.add(m[1] as string);
   }
   if (missing.size > 0) {
-    return skipped(`path needs ids the seed does not provide: ${[...missing].sort().join(", ")}`);
+    return skipped(`path needs ids the seed does not provide: ${[...missing].sort(compareCodePoints).join(", ")}`);
   }
 
   const now = ctx.now ?? (() => new Date());

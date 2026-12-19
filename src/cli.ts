@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join } from "node:path";
 import { parseArgs } from "node:util";
 import { setTimeout as sleep } from "node:timers/promises";
+import { buildDrillArgs, safePath } from "./cli-args.js";
 import { createSonarClient } from "./gatekeeper.js";
 import { createGhClient, FORK_REPO } from "./integrator.js";
 import { createLadder, type SpawnTirion } from "./ladder.js";
@@ -84,15 +85,17 @@ function parseMaxUnits(values: Values): number | undefined {
 }
 
 function readSpec(path: string): OpenApiSpec {
-  return JSON.parse(readFileSync(resolve(path), "utf8")) as OpenApiSpec;
+  return JSON.parse(readFileSync(safePath(path), "utf8")) as OpenApiSpec;
 }
 
 function survey(values: Values): number {
-  const out = resolve(need(values, "out"));
+  const out = safePath(need(values, "out"));
+  const spec = safePath(need(values, "spec"));
+  const roles = safePath(need(values, "roles"));
+  const db = safePath(values.db ?? join(out, "crosscheck.db"));
   mkdirSync(out, { recursive: true });
-  const policy = surveyFiles(need(values, "spec"), need(values, "roles"));
+  const policy = surveyFiles(spec, roles);
   const sha = writePolicy(policy, join(out, "policy.json"));
-  const db = resolve(values.db ?? join(out, "crosscheck.db"));
   const ledger = openLedger(db);
   const queue = openUnitQueue(db);
   try {
@@ -116,8 +119,8 @@ const spawnSandboxed: SpawnTirion = (args, env) => {
 };
 
 async function run(values: Values): Promise<number> {
-  const db = resolve(need(values, "db"));
-  const policyPath = resolve(need(values, "policy"));
+  const db = safePath(need(values, "db"));
+  const policyPath = safePath(need(values, "policy"));
   const stub = values["stub-tirion"] === true;
   const maxUnits = parseMaxUnits(values);
   const stopAt = values["stop-at"] !== undefined ? Date.parse(values["stop-at"]) : undefined;
@@ -146,7 +149,7 @@ async function run(values: Values): Promise<number> {
         integrator: createCrewIntegrator({ gh, ledger }),
       };
     } else {
-      const repo = resolve(values.repo ?? ".");
+      const repo = safePath(values.repo ?? ".");
       const adminUser = process.env["UMAMI_ADMIN_USER"];
       const adminPassword = process.env["UMAMI_ADMIN_PASSWORD"];
       if (!adminUser || !adminPassword) throw new Error("set UMAMI_ADMIN_USER and UMAMI_ADMIN_PASSWORD");
@@ -222,7 +225,7 @@ async function probe(values: Values): Promise<number> {
   const ledger = openLedger(":memory:");
   try {
     await runProbeCommand({
-      policyPath: resolve(need(values, "policy")),
+      policyPath: safePath(need(values, "policy")),
       policySha: need(values, "policy-sha"),
       spec,
       umamiUrl,
@@ -258,24 +261,18 @@ function exited(child: ChildProcess): Promise<{ code: number | null; signal: Nod
 }
 
 async function drill(values: Values): Promise<number> {
-  const db = resolve(need(values, "db"));
-  const policy = resolve(need(values, "policy"));
-  const sha = need(values, "policy-sha");
-  const max = parseMaxUnits(values);
+  const db = safePath(need(values, "db"));
   const entry = process.argv[1];
   if (!entry) throw new Error("cannot find the cli entry point");
   const childArgs = [
     ...process.execArgv,
-    entry,
-    "run",
-    "--stub-tirion",
-    "--db",
-    db,
-    "--policy",
-    policy,
-    "--policy-sha",
-    sha,
-    ...(max !== undefined ? ["--max-units", String(max)] : []),
+    ...buildDrillArgs({
+      cliPath: entry,
+      db,
+      policy: need(values, "policy"),
+      sha: need(values, "policy-sha"),
+      maxUnits: parseMaxUnits(values),
+    }),
   ];
   const start = (): ChildProcess => spawn(process.execPath, childArgs, { stdio: "inherit" });
 
@@ -325,14 +322,14 @@ async function main(argv: string[]): Promise<number> {
     case "probe":
       return probe(values);
     case "verify": {
-      const db = resolve(need(values, "db"));
+      const db = safePath(need(values, "db"));
       if (!existsSync(db)) throw new Error(`no such db: ${db}`);
       const result = verifyRun(db);
       console.log(JSON.stringify(result, null, 2));
       return result.ok ? 0 : 1;
     }
     case "report": {
-      const db = resolve(need(values, "db"));
+      const db = safePath(need(values, "db"));
       if (!existsSync(db)) throw new Error(`no such db: ${db}`);
       process.stdout.write(renderMorningReport(db));
       return 0;

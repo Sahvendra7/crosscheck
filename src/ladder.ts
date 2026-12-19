@@ -1,6 +1,7 @@
 import { spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { buildSandboxEnv } from "./child-env.js";
 import type { Ledger } from "./ledger.js";
 import type { State } from "./state.js";
 
@@ -107,7 +108,8 @@ export function spawnTirionProcess(
   const resultFile = idx >= 0 ? (args[idx + 1] ?? "") : "";
   return new Promise((resolve, reject) => {
     const child = spawn(command, args, {
-      env: { ...process.env, ...env },
+      // Allowlisted env only; PATH stays inherited because it is needed to find `tirion`.
+      env: buildSandboxEnv(env, process.env),
       stdio: ["ignore", "ignore", "pipe"],
     });
     let stderr = "";

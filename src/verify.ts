@@ -1,3 +1,4 @@
+import { compareCodePoints } from "./compare.js";
 import { openLedger, type ChainVerification } from "./ledger.js";
 
 export interface VerifyResult {
@@ -19,7 +20,7 @@ function duplicates(keys: string[]): string[] {
     if (seen.has(key)) dup.add(key);
     seen.add(key);
   }
-  return [...dup].sort();
+  return [...dup].sort(compareCodePoints);
 }
 
 /** Check the ledger's hash chain and the exactly-once rules for PRs and merges. */

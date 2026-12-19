@@ -17,6 +17,17 @@ describe("canonicalJson", () => {
   it("drops undefined properties", () => {
     expect(canonicalJson({ a: undefined, b: 1 })).toBe('{"b":1}');
   });
+  it("orders keys by code point, so existing ledger hashes stay valid", () => {
+    const event = { type: "UNIT_QUEUED", at: AT, unitId: "u", detail: { é: 1, a: 2, B: 3 } };
+    const canonical = canonicalJson({ seq: 0, prev: "genesis", event });
+    expect(canonical).toBe(
+      '{"event":{"at":"2026-01-01T00:00:00.000Z","detail":{"B":3,"a":2,"é":1},"type":"UNIT_QUEUED","unitId":"u"},"prev":"genesis","seq":0}',
+    );
+    // Pinned from the ledger format that used the default sort.
+    const l = openLedger(":memory:");
+    expect(l.append(event as LedgerEvent).hash).toBe("48929b02e9946fe30d20d835d8c9b02377d3d2182d38c9c5ca86856cc29ba8ec");
+    l.close();
+  });
 });
 
 describe("ledger", () => {
