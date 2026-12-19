@@ -61,6 +61,7 @@ function writeEvidence(path: string, summary: ProbeSummary): void {
     o.results.map((r) => ({
       rule: o.ruleId,
       identity: r.identity,
+      expect: r.expect,
       method: r.method,
       path: r.path,
       status: r.status,

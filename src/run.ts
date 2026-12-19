@@ -98,13 +98,22 @@ interface UnitProgress {
 
 export const WORKER_PREFIX = "crosscheck";
 
-/** What the before-probe saw for one identity. */
-export type ProbeEvidence = Pick<RuleOutcome["results"][number], "identity" | "expect" | "status" | "verdict">;
+/** What the before-probe saw for one identity. Older records may lack `expect`; the rule fills it in. */
+export type ProbeEvidence = Pick<RuleOutcome["results"][number], "identity" | "status" | "verdict" | "reason"> & {
+  expect?: RuleOutcome["results"][number]["expect"];
+};
 
-function describeEvidence(evidence: readonly ProbeEvidence[] | string): string {
+function describeEvidence(rule: PolicyRule, evidence: readonly ProbeEvidence[] | string): string {
   if (typeof evidence === "string") return evidence || "no per-identity statuses were recorded";
   if (evidence.length === 0) return "no per-identity statuses were recorded";
-  return evidence.map((r) => `${r.identity}: HTTP ${r.status} (expected ${r.expect}, ${r.verdict})`).join("; ");
+  return evidence
+    .map(({ identity, expect, status, verdict, reason }) => {
+      // The policy has no `hostile-swap` entry: a swapped child must always be denied.
+      const expected = identity === "hostile-swap" ? "deny" : (expect ?? rule.expect[identity]);
+      const why = identity === "hostile-swap" && reason ? `: ${reason}` : "";
+      return `${identity}: HTTP ${status} (expected ${expected}, ${verdict}${why})`;
+    })
+    .join("; ");
 }
 
 function testTask(rule: PolicyRule): string[] {
@@ -143,7 +152,7 @@ export function buildPrompt(rule: PolicyRule, kind: UnitKind, evidence: readonly
     "",
     `Policy for ${rule.id} (resource ${rule.resource}, action ${rule.action}): owner ${e.owner}, collaborator ${e.collaborator}, hostile ${e.hostile}.`,
     "Policy roles: owner owns the resource, collaborator is a team member, hostile is an unrelated signed-in user (`viewer` in the tests).",
-    `Before-probe evidence: ${describeEvidence(evidence)}.`,
+    `Before-probe evidence: ${describeEvidence(rule, evidence)}.`,
     ...(swapped ? [SWAP_HINT] : []),
     "",
     ...(kind === "fix" ? fixTask(rule) : testTask(rule)),
@@ -278,11 +287,12 @@ export async function runCrew(opts: RunCrewOptions): Promise<CrewResult> {
         const outcome = await prober.probe(rule, "before", {});
         progress.before = outcome.verdict;
         progress.note = describeProbe(outcome);
-        progress.evidence = outcome.results.map(({ identity, expect, status, verdict }) => ({
+        progress.evidence = outcome.results.map(({ identity, expect, status, verdict, reason }) => ({
           identity,
           expect,
           status,
           verdict,
+          ...(reason ? { reason } : {}),
         }));
         await save();
       }

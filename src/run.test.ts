@@ -517,6 +517,21 @@ describe("buildPrompt", () => {
     }
   });
 
+  it("fills a missing expectation from the rule and denies a swapped child", () => {
+    const records = [
+      { identity: "owner", status: 200, verdict: "pass" },
+      { identity: "collaborator", status: 200, verdict: "pass", reason: "not_printed" },
+      { identity: "hostile", status: 401, verdict: "pass" },
+      { identity: "hostile-swap", status: 200, verdict: "breach", reason: "victim_data_returned" },
+    ] as const;
+    const text = buildPrompt(RULE_A, "fix", records);
+    expect(text.split("\n").find((l) => l.startsWith("Before-probe evidence"))).toBe(
+      "Before-probe evidence: owner: HTTP 200 (expected allow, pass); collaborator: HTTP 200 (expected allow, pass); " +
+        "hostile: HTTP 401 (expected deny, pass); hostile-swap: HTTP 200 (expected deny, breach: victim_data_returned).",
+    );
+    expect(text).not.toContain("undefined");
+  });
+
   it("limits a fix to the route and permission files", () => {
     const text = buildPrompt(RULE_A, "fix", evidence);
     expect(text).toContain(

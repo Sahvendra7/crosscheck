@@ -54,7 +54,7 @@ export function createStubProber(ledger: Ledger, now: () => Date = () => new Dat
         at: now().toISOString(),
         unitId: `test:${rule.id}`,
         verdict: result.verdict,
-        detail: { ruleId: rule.id, identity: result.identity, status: result.status, phase },
+        detail: { ruleId: rule.id, identity: result.identity, expect: result.expect, status: result.status, phase },
       });
       const outcome: RuleOutcome = { ruleId: rule.id, results: [result], verdict: result.verdict };
       return outcome;

@@ -246,6 +246,7 @@ describe("wiring and stubs", () => {
     const after = await prober.probe(rules[0] as PolicyRule, "after", {});
     expect(after.verdict).toBe("pass");
     expect(ledger.list({ type: "PROBE_RESULT" })).toHaveLength(61);
+    expect(ledger.list({ type: "PROBE_RESULT" })[0]?.event).toMatchObject({ detail: { expect: "deny" } });
     expect((await createStubProber(ledger, () => new Date(0)).probe(RULE, "after", {})).results[0]?.status).toBe(403);
   });
 

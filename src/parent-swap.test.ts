@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { openLedger, type Ledger } from "./ledger.js";
 import { runProbeCommand, type ProbeCommandOptions } from "./probe-cmd.js";
 import { probeRule, seedIdentities, type HttpClient, type HttpRequest, type ProbeContext } from "./prober.js";
-import { buildPrompt } from "./run.js";
+import { buildPrompt, type ProbeEvidence } from "./run.js";
 import { seedChildren } from "./seed-children.js";
 import {
   isSwapProbeable,
@@ -431,6 +431,30 @@ describe("probe command with swap rules", () => {
     };
   }
 
+  it("never puts undefined in a prompt built from crew outcomes or --json records", async () => {
+    const rule = segmentRule("GET");
+    const line =
+      "Before-probe evidence: hostile: HTTP 401 (expected deny, pass); " +
+      "hostile-swap: HTTP 200 (expected deny, breach: victim_data_returned); " +
+      "collaborator: HTTP 200 (expected allow, pass); owner: HTTP 200 (expected allow, pass).";
+
+    const jsonPath = join(dir, "probes.json");
+    const summary = await runProbeCommand({ ...options("prefix", [rule], []), jsonPath });
+    const { probes } = JSON.parse(readFileSync(jsonPath, "utf8")) as { probes: ProbeEvidence[] };
+    const stripped = probes.map(({ expect: _expect, ...record }) => record);
+
+    for (const evidence of [summary.outcomes[0]!.results, probes, stripped]) {
+      const prompt = buildPrompt(rule, "fix", evidence);
+      expect(prompt).toContain(line);
+      expect(prompt).not.toContain("undefined");
+    }
+    const logged = ledger.list({ type: "PROBE_RESULT" });
+    expect(logged).toHaveLength(4);
+    for (const entry of logged) {
+      expect(entry.event).toMatchObject({ detail: { expect: expect.stringMatching(/^(allow|deny)$/) } });
+    }
+  });
+
   it("prints why a swap refused with 400 passed", async () => {
     const lines: string[] = [];
     const fake = segmentUmami("fixed");
@@ -470,6 +494,7 @@ describe("probe command with swap rules", () => {
     expect(evidence.probes[1]).toEqual({
       rule: `GET ${SEGMENT_PATH}`,
       identity: "hostile-swap",
+      expect: "deny",
       method: "GET",
       path: summary.outcomes[0]?.results[1]?.path,
       status: 200,
