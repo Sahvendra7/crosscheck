@@ -1,0 +1,113 @@
+{
+  "total": 3,
+  "counts": {
+    "pass": 3,
+    "breach": 0,
+    "broken": 0,
+    "skipped": 0
+  },
+  "probes": [
+    {
+      "rule": "GET /api/websites/{websiteId}/segments/{segmentId}",
+      "identity": "hostile",
+      "method": "GET",
+      "path": "/api/websites/6eff4dbb-5378-4949-b468-3aaf3be96cf0/segments/da04853c-60af-49b0-8bff-985fd85dd341",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/segments/{segmentId}",
+      "identity": "hostile-swap",
+      "method": "GET",
+      "path": "/api/websites/8dbe4f9e-df86-457a-a549-ba4a80e6da10/segments/da04853c-60af-49b0-8bff-985fd85dd341",
+      "status": 404,
+      "verdict": "pass",
+      "body": "{\"error\":{\"message\":\"Not found\",\"code\":\"not-found\",\"status\":404}}"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/segments/{segmentId}",
+      "identity": "collaborator",
+      "method": "GET",
+      "path": "/api/websites/e2a5b4ed-d670-44f3-9e99-6b6ac19b310b/segments/fb5447c8-5c92-4b62-971b-025f11b19419",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/segments/{segmentId}",
+      "identity": "owner",
+      "method": "GET",
+      "path": "/api/websites/6eff4dbb-5378-4949-b468-3aaf3be96cf0/segments/da04853c-60af-49b0-8bff-985fd85dd341",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "POST /api/websites/{websiteId}/segments/{segmentId}",
+      "identity": "hostile",
+      "method": "POST",
+      "path": "/api/websites/65b4c683-53b2-44e4-995d-7ae2b3f5577e/segments/71d13e9f-5d5f-4da2-bca6-18d1b35d5861",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "POST /api/websites/{websiteId}/segments/{segmentId}",
+      "identity": "hostile-swap",
+      "method": "POST",
+      "path": "/api/websites/151312dd-5835-4e32-8026-aee5b764b18a/segments/71d13e9f-5d5f-4da2-bca6-18d1b35d5861",
+      "status": 404,
+      "verdict": "pass",
+      "body": "{\"error\":{\"message\":\"Not found\",\"code\":\"not-found\",\"status\":404}}",
+      "ownerBody": "{\"id\":\"71d13e9f-5d5f-4da2-bca6-18d1b35d5861\",\"websiteId\":\"65b4c683-53b2-44e4-995d-7ae2b3f5577e\",\"type\":\"segment\",\"name\":\"cc-probe\",\"parameters\":{},\"createdAt\":\"2026-12-19T12:35:25.422Z\",\"updatedAt\":\"2026-12-19T12:35:25.422Z\"}"
+    },
+    {
+      "rule": "POST /api/websites/{websiteId}/segments/{segmentId}",
+      "identity": "collaborator",
+      "method": "POST",
+      "path": "/api/websites/74cc3f2a-b9e6-4727-bdac-f7bd1b7a6386/segments/c6de9a1b-3f7e-4380-b3c8-3b81147a99fb",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "POST /api/websites/{websiteId}/segments/{segmentId}",
+      "identity": "owner",
+      "method": "POST",
+      "path": "/api/websites/65b4c683-53b2-44e4-995d-7ae2b3f5577e/segments/71d13e9f-5d5f-4da2-bca6-18d1b35d5861",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "DELETE /api/websites/{websiteId}/segments/{segmentId}",
+      "identity": "hostile",
+      "method": "DELETE",
+      "path": "/api/websites/9bb72712-1670-4d8e-a147-8993b539d065/segments/984d065d-75c0-4311-9171-635dfdc228d7",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "DELETE /api/websites/{websiteId}/segments/{segmentId}",
+      "identity": "hostile-swap",
+      "method": "DELETE",
+      "path": "/api/websites/c9316954-179f-4bf3-aee2-d5fc42e89ca0/segments/984d065d-75c0-4311-9171-635dfdc228d7",
+      "status": 404,
+      "verdict": "pass",
+      "body": "{\"error\":{\"message\":\"Not found\",\"code\":\"not-found\",\"status\":404}}",
+      "ownerBody": "{\"id\":\"984d065d-75c0-4311-9171-635dfdc228d7\",\"websiteId\":\"9bb72712-1670-4d8e-a147-8993b539d065\",\"type\":\"segment\",\"name\":\"cc-probe\",\"parameters\":{},\"createdAt\":\"2026-12-19T12:35:26.176Z\",\"updatedAt\":\"2026-12-19T12:35:26.176Z\"}"
+    },
+    {
+      "rule": "DELETE /api/websites/{websiteId}/segments/{segmentId}",
+      "identity": "collaborator",
+      "method": "DELETE",
+      "path": "/api/websites/87d494a3-d690-460f-bca1-fad286a3ac89/segments/3a82ec8b-e986-49dd-9691-0ebce64b11db",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "DELETE /api/websites/{websiteId}/segments/{segmentId}",
+      "identity": "owner",
+      "method": "DELETE",
+      "path": "/api/websites/9bb72712-1670-4d8e-a147-8993b539d065/segments/984d065d-75c0-4311-9171-635dfdc228d7",
+      "status": 200,
+      "verdict": "pass"
+    }
+  ],
+  "unprobed": []
+}

@@ -1,0 +1,172 @@
+seed private segmentId ok 944a7bb0-d3a1-4119-9d68-fda7de4eb41a
+seed private goalId ok c3d1c34e-c68f-4955-89b3-aa6b34468b04
+seed private funnelId ok 8e0ccaf7-48f4-48dd-81ed-22ba1872af50
+seed private annotationId ok 0abe289e-6b80-4182-9fac-70de38f74305
+seed private shareId ok e855e53e-825b-493c-88f6-4899e37d3fde
+seed private linkId ok 1fc057cc-b6ea-4109-bf80-2705d611a54a
+seed private pixelId ok c6b3ed64-a250-4642-aa66-14212c269f7b
+seed private boardId ok 0b8bcef9-19bf-4ba0-8904-8cb3badc078d
+seed private sessionId ok 7d686ceb-888d-503a-85f9-0543df2746d6
+seed private eventId ok 6775a4c8-fc75-4f00-914a-5343a220f8c7
+seed private issueId error 200 nothing listed
+seed private replayId error 200 nothing listed
+seed team segmentId ok 407983d6-e1e7-4f2a-8859-b8d20d653738
+seed team goalId ok ecbcee08-ed62-4b61-a840-e8eeb0b3867b
+seed team funnelId ok a07803e9-e96f-47b8-a3a0-a2ea269fcfd7
+seed team annotationId ok c5ddcfd7-878d-4169-9d40-29e4654735f0
+seed team shareId ok 344c38fd-ac30-480c-925c-f304c078c42f
+seed team linkId ok 69a091b2-e44c-44bc-8507-d8710d2ca17f
+seed team pixelId ok 096203ab-1e25-4905-9c81-e3b0c6ff4da2
+seed team boardId ok b112fcf5-0f72-41ca-a463-369ec3463465
+seed team sessionId ok f4cc7c54-9d77-5abe-afcb-e81e75e76dc2
+seed team eventId ok ffbe5a3e-af59-40fa-9499-c43316ef7010
+seed team issueId error 200 nothing listed
+seed team replayId error 200 nothing listed
+pass GET /api/admin/users/{userId}/2fa hostile=401 collaborator=401
+pass GET /api/boards/{boardId} hostile=401 collaborator=200 owner=200
+pass GET /api/boards/{boardId}/shares hostile=401 collaborator=200 owner=200
+pass GET /api/links/{linkId} hostile=401 collaborator=200 owner=200
+pass GET /api/links/{linkId}/shares hostile=401 collaborator=200 owner=200
+pass GET /api/pixels/{pixelId} hostile=401 collaborator=200 owner=200
+pass GET /api/pixels/{pixelId}/shares hostile=401 collaborator=200 owner=200
+pass GET /api/realtime/{websiteId} hostile=401 collaborator=200 owner=200
+pass GET /api/share/id/{shareId} hostile=401 collaborator=200 owner=200
+pass GET /api/teams/{teamId} hostile=401 collaborator=200 owner=200
+pass GET /api/teams/{teamId}/boards hostile=401 collaborator=200 owner=200
+pass GET /api/teams/{teamId}/links hostile=401 collaborator=200 owner=200
+pass GET /api/teams/{teamId}/pixels hostile=401 collaborator=200 owner=200
+pass GET /api/teams/{teamId}/users hostile=401 collaborator=200 owner=200
+pass GET /api/teams/{teamId}/users/{userId} hostile=401 hostile-swap=200(scoped_empty) collaborator=401 owner=200
+pass GET /api/teams/{teamId}/websites hostile=401 collaborator=200 owner=200
+pass GET /api/users/{userId} hostile=401 collaborator=401 owner=200
+pass GET /api/users/{userId}/teams hostile=401 collaborator=401 owner=200
+pass GET /api/users/{userId}/websites hostile=401 collaborator=401 owner=200
+pass GET /api/websites/{websiteId} hostile=401 collaborator=200 owner=200
+pass GET /api/websites/{websiteId}/active hostile=401 collaborator=200 owner=200
+pass GET /api/websites/{websiteId}/annotations hostile=401 collaborator=200 owner=200
+pass GET /api/websites/{websiteId}/annotations/{annotationId} hostile=401 hostile-swap=404 collaborator=200 owner=200
+pass GET /api/websites/{websiteId}/attribution hostile=401 collaborator=200 owner=200
+pass GET /api/websites/{websiteId}/breakdown hostile=401 collaborator=200 owner=200
+pass GET /api/websites/{websiteId}/daterange hostile=401 collaborator=200 owner=200
+pass GET /api/websites/{websiteId}/errors hostile=401 collaborator=200 owner=200
+skipped GET /api/websites/{websiteId}/errors/{issueId} path needs ids the seed does not provide: issueId
+skipped GET /api/websites/{websiteId}/errors/{issueId}/events path needs ids the seed does not provide: issueId
+skipped GET /api/websites/{websiteId}/errors/{issueId}/events/{eventId} path needs ids the seed does not provide: issueId
+skipped GET /api/websites/{websiteId}/errors/{issueId}/values path needs ids the seed does not provide: issueId
+pass GET /api/websites/{websiteId}/errors/stats hostile=401 collaborator=200 owner=200
+pass GET /api/websites/{websiteId}/errors/values hostile=401 collaborator=200 owner=200
+pass GET /api/websites/{websiteId}/event-data hostile=401 collaborator=200 owner=200
+pass GET /api/websites/{websiteId}/event-data-pivot hostile=401 collaborator=200 owner=200
+pass GET /api/websites/{websiteId}/event-data-pivot/array-series hostile=401 collaborator=200 owner=200
+pass GET /api/websites/{websiteId}/event-data-pivot/date-series hostile=401 collaborator=200 owner=200
+pass GET /api/websites/{websiteId}/event-data-pivot/numeric-series hostile=401 collaborator=200 owner=200
+pass GET /api/websites/{websiteId}/event-data-pivot/numeric-stats hostile=401 collaborator=200 owner=200
+pass GET /api/websites/{websiteId}/event-data-pivot/property-series hostile=401 collaborator=200 owner=200
+pass GET /api/websites/{websiteId}/event-data/{eventId} hostile=401 hostile-swap=200(scoped_empty) collaborator=200 owner=200
+pass GET /api/websites/{websiteId}/event-data/events hostile=401 collaborator=200 owner=200
+pass GET /api/websites/{websiteId}/event-data/fields hostile=401 collaborator=200 owner=200
+pass GET /api/websites/{websiteId}/event-data/properties hostile=401 collaborator=200 owner=200
+pass GET /api/websites/{websiteId}/event-data/stats hostile=401 collaborator=200 owner=200
+pass GET /api/websites/{websiteId}/event-data/values hostile=401 collaborator=200 owner=200
+pass GET /api/websites/{websiteId}/events hostile=401 collaborator=200 owner=200
+pass GET /api/websites/{websiteId}/events/series hostile=401 collaborator=200 owner=200
+pass GET /api/websites/{websiteId}/events/stats hostile=401 collaborator=200 owner=200
+pass GET /api/websites/{websiteId}/export hostile=401 collaborator=200 owner=200
+pass GET /api/websites/{websiteId}/funnels hostile=401 collaborator=200 owner=200
+pass GET /api/websites/{websiteId}/funnels/{funnelId} hostile=401 hostile-swap=404 collaborator=200 owner=200
+pass GET /api/websites/{websiteId}/funnels/{funnelId}/breakdown hostile=401 hostile-swap=404 collaborator=200 owner=200
+pass GET /api/websites/{websiteId}/funnels/{funnelId}/chart hostile=401 hostile-swap=404 collaborator=200 owner=200
+pass GET /api/websites/{websiteId}/funnels/{funnelId}/stats hostile=401 hostile-swap=404 collaborator=200 owner=200
+pass GET /api/websites/{websiteId}/funnels/{funnelId}/times hostile=401 hostile-swap=404 collaborator=200 owner=200
+pass GET /api/websites/{websiteId}/funnels/stats hostile=401 collaborator=200 owner=200
+pass GET /api/websites/{websiteId}/goals hostile=401 collaborator=200 owner=200
+pass GET /api/websites/{websiteId}/goals/{goalId} hostile=401 hostile-swap=404 collaborator=200 owner=200
+pass GET /api/websites/{websiteId}/goals/{goalId}/breakdown hostile=401 hostile-swap=404 collaborator=200 owner=200
+pass GET /api/websites/{websiteId}/goals/{goalId}/chart hostile=401 hostile-swap=404 collaborator=200 owner=200
+pass GET /api/websites/{websiteId}/goals/{goalId}/stats hostile=401 hostile-swap=404 collaborator=200 owner=200
+pass GET /api/websites/{websiteId}/goals/{goalId}/summary hostile=401 hostile-swap=404 collaborator=200 owner=200
+pass GET /api/websites/{websiteId}/goals/stats hostile=401 collaborator=200 owner=200
+pass GET /api/websites/{websiteId}/heatmaps hostile=401 collaborator=200 owner=200
+pass GET /api/websites/{websiteId}/journeys hostile=401 collaborator=200 owner=200
+pass GET /api/websites/{websiteId}/metrics hostile=401 collaborator=200 owner=200
+pass GET /api/websites/{websiteId}/metrics/expanded hostile=401 collaborator=200 owner=200
+pass GET /api/websites/{websiteId}/pageviews hostile=401 collaborator=200 owner=200
+pass GET /api/websites/{websiteId}/performance/chart hostile=401 collaborator=200 owner=200
+pass GET /api/websites/{websiteId}/performance/metrics hostile=401 collaborator=200 owner=200
+pass GET /api/websites/{websiteId}/performance/stats hostile=401 collaborator=200 owner=200
+pass GET /api/websites/{websiteId}/recorder hostile=200
+pass GET /api/websites/{websiteId}/replays hostile=401 collaborator=200 owner=200
+skipped GET /api/websites/{websiteId}/replays/{replayId} path needs ids the seed does not provide: replayId
+pass GET /api/websites/{websiteId}/replays/saved hostile=401 collaborator=200 owner=200
+skipped GET /api/websites/{websiteId}/replays/saved/{replayId} path needs ids the seed does not provide: replayId
+pass GET /api/websites/{websiteId}/retention hostile=401 collaborator=200 owner=200
+pass GET /api/websites/{websiteId}/revenue/chart hostile=401 collaborator=200 owner=200
+pass GET /api/websites/{websiteId}/revenue/metrics hostile=401 collaborator=200 owner=200
+pass GET /api/websites/{websiteId}/revenue/sessions hostile=401 collaborator=200 owner=200
+pass GET /api/websites/{websiteId}/revenue/stats hostile=401 collaborator=200 owner=200
+pass GET /api/websites/{websiteId}/segments hostile=401 collaborator=200 owner=200
+breach GET /api/websites/{websiteId}/segments/{segmentId} hostile=401 hostile-swap=200(victim_data_returned) collaborator=200 owner=200
+pass GET /api/websites/{websiteId}/session-data-pivot hostile=401 collaborator=200 owner=200
+pass GET /api/websites/{websiteId}/session-data/array-series hostile=401 collaborator=200 owner=200
+pass GET /api/websites/{websiteId}/session-data/date-series hostile=401 collaborator=200 owner=200
+pass GET /api/websites/{websiteId}/session-data/numeric-series hostile=401 collaborator=200 owner=200
+pass GET /api/websites/{websiteId}/session-data/numeric-stats hostile=401 collaborator=200 owner=200
+pass GET /api/websites/{websiteId}/session-data/properties hostile=401 collaborator=200 owner=200
+pass GET /api/websites/{websiteId}/session-data/property-series hostile=401 collaborator=200 owner=200
+pass GET /api/websites/{websiteId}/session-data/stats hostile=401 collaborator=200 owner=200
+pass GET /api/websites/{websiteId}/session-data/values hostile=401 collaborator=200 owner=200
+pass GET /api/websites/{websiteId}/sessions hostile=401 collaborator=200 owner=200
+pass GET /api/websites/{websiteId}/sessions/{sessionId} hostile=401 hostile-swap=404 collaborator=200 owner=200
+pass GET /api/websites/{websiteId}/sessions/{sessionId}/activity hostile=401 hostile-swap=200(scoped_empty) collaborator=200 owner=200
+pass GET /api/websites/{websiteId}/sessions/{sessionId}/properties hostile=401 hostile-swap=200(scoped_empty) collaborator=200 owner=200
+pass GET /api/websites/{websiteId}/sessions/{sessionId}/replays hostile=401 hostile-swap=200(scoped_empty) collaborator=200 owner=200
+pass GET /api/websites/{websiteId}/sessions/stats hostile=401 collaborator=200 owner=200
+pass GET /api/websites/{websiteId}/sessions/weekly hostile=401 collaborator=200 owner=200
+pass GET /api/websites/{websiteId}/shares hostile=401 collaborator=200 owner=200
+pass GET /api/websites/{websiteId}/stats hostile=401 collaborator=200 owner=200
+pass GET /api/websites/{websiteId}/utm/metrics hostile=401 collaborator=200 owner=200
+pass GET /api/websites/{websiteId}/values hostile=401 collaborator=200 owner=200
+pass POST /api/admin/teams/{teamId}/2fa hostile=401 collaborator=401
+pass POST /api/admin/users/{userId}/2fa hostile=401 collaborator=401
+skipped POST /api/boards/{boardId} rule is escalated, not probeable
+skipped POST /api/boards/{boardId}/clone rule is escalated, not probeable
+skipped POST /api/boards/{boardId}/shares rule is escalated, not probeable
+skipped POST /api/links/{linkId} rule is escalated, not probeable
+skipped POST /api/links/{linkId}/shares rule is escalated, not probeable
+skipped POST /api/pixels/{pixelId} rule is escalated, not probeable
+skipped POST /api/pixels/{pixelId}/shares rule is escalated, not probeable
+pass POST /api/share/id/{shareId} hostile=401 collaborator=200 owner=200
+pass POST /api/teams/{teamId} hostile=401 collaborator=401 owner=200
+pass POST /api/teams/{teamId}/users hostile=401 collaborator=401 owner=200
+pass POST /api/teams/{teamId}/users/{userId} hostile=401 hostile-swap=400(scoped_rejected) collaborator=401 owner=200
+skipped POST /api/users/{userId} rule is escalated, not probeable
+pass POST /api/websites/{websiteId} hostile=401 collaborator=200 owner=200
+pass POST /api/websites/{websiteId}/annotations hostile=401 collaborator=200 owner=200
+pass POST /api/websites/{websiteId}/annotations/{annotationId} hostile=401 hostile-swap=404 collaborator=200 owner=200
+skipped PATCH /api/websites/{websiteId}/errors/{issueId} path needs ids the seed does not provide: issueId
+pass POST /api/websites/{websiteId}/funnels hostile=401 collaborator=200 owner=200
+pass POST /api/websites/{websiteId}/funnels/{funnelId} hostile=401 hostile-swap=404 collaborator=200 owner=200
+pass POST /api/websites/{websiteId}/goals hostile=401 collaborator=200 owner=200
+pass POST /api/websites/{websiteId}/goals/{goalId} hostile=401 hostile-swap=404 collaborator=200 owner=200
+skipped POST /api/websites/{websiteId}/replays/saved/{replayId} path needs ids the seed does not provide: replayId
+pass POST /api/websites/{websiteId}/reset hostile=401 collaborator=200 owner=200
+pass POST /api/websites/{websiteId}/segments hostile=401 collaborator=200 owner=200
+breach POST /api/websites/{websiteId}/segments/{segmentId} hostile=401 hostile-swap=200(victim_mutated) collaborator=200 owner=200
+pass POST /api/websites/{websiteId}/shares hostile=401 collaborator=200 owner=200
+pass POST /api/websites/{websiteId}/transfer hostile=401 collaborator=401 owner=200
+pass DELETE /api/admin/users/{userId}/2fa hostile=401 collaborator=401
+skipped DELETE /api/boards/{boardId} rule is escalated, not probeable
+skipped DELETE /api/links/{linkId} rule is escalated, not probeable
+skipped DELETE /api/me/api-keys/{keyId} rule is escalated, not probeable
+skipped DELETE /api/pixels/{pixelId} rule is escalated, not probeable
+pass DELETE /api/share/id/{shareId} hostile=401 collaborator=200 owner=200
+pass DELETE /api/teams/{teamId} hostile=401 collaborator=401 owner=200
+pass DELETE /api/teams/{teamId}/users/{userId} hostile=401 hostile-swap=400(scoped_rejected) owner=200
+skipped DELETE /api/users/{userId} rule is escalated, not probeable
+pass DELETE /api/websites/{websiteId} hostile=401 collaborator=200 owner=200
+pass DELETE /api/websites/{websiteId}/annotations/{annotationId} hostile=401 hostile-swap=404 collaborator=200 owner=200
+pass DELETE /api/websites/{websiteId}/funnels/{funnelId} hostile=401 hostile-swap=404 collaborator=200 owner=200
+pass DELETE /api/websites/{websiteId}/goals/{goalId} hostile=401 hostile-swap=404 collaborator=200 owner=200
+breach DELETE /api/websites/{websiteId}/segments/{segmentId} hostile=401 hostile-swap=200(victim_mutated) collaborator=200 owner=200
+pass DELETE /api/websites/{websiteId}/sessions/{sessionId} hostile=401 hostile-swap=404 collaborator=200 owner=200
+summary: 147 rules, 123 pass, 3 breach, 0 broken, 21 skipped

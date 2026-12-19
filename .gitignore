@@ -6,5 +6,6 @@ coverage
 !.env.example
 runs/*
 !runs/build-sessions/
+!runs/benchmarks/
 *.db
 .crosscheck/

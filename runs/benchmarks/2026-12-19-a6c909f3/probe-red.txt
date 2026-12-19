@@ -1,0 +1,28 @@
+seed private segmentId ok 98b0b30d-d29d-47b7-9a09-f02291937d84
+seed private goalId ok 218549ce-2b40-419e-89a2-62bb4645ac1c
+seed private funnelId ok 84b6737c-190b-4531-828c-093b6f910015
+seed private annotationId ok 21ec1949-861d-4d45-bc8a-c062194c5302
+seed private shareId ok 6a9b91db-1d1e-4682-9b41-aa25fd7e0e48
+seed private linkId ok 9e53cabc-6b06-4a62-b4a8-8afc02892d86
+seed private pixelId ok e5cd9d77-dcff-40f7-837c-39f7128d2f88
+seed private boardId ok dcf8de29-224e-4f7e-bc60-e9b312e790b9
+seed private sessionId ok 9a52105d-0eef-523c-9140-288af5951ee0
+seed private eventId ok 680a9711-b053-4408-a5c9-23dbcca4a992
+seed private issueId error 200 nothing listed
+seed private replayId error 200 nothing listed
+seed team segmentId ok d0ed7b87-61ba-42e1-9c2a-eff52e1e385a
+seed team goalId ok 8e7c356e-3684-41cf-b45a-90fe3aafe4a4
+seed team funnelId ok 0cd51ef1-e38d-4763-ba74-c2e0eba47d7b
+seed team annotationId ok 7b735aba-56c3-4a33-b23c-fef2b65d7d75
+seed team shareId ok 09aca6a8-6bba-4fd9-a8d7-efacf4987fa8
+seed team linkId ok 63acd29d-2975-4f76-83a9-141a76b6e140
+seed team pixelId ok 98cd7727-b596-4e06-8cd4-c4aa52ee065f
+seed team boardId ok b5697b7d-e9f0-41c0-8877-fe9b951c8239
+seed team sessionId ok 4737344c-44df-5ef1-823a-5b2c98d955c3
+seed team eventId ok fa7815df-8df8-4ac9-82af-27006c2c913e
+seed team issueId error 200 nothing listed
+seed team replayId error 200 nothing listed
+breach GET /api/websites/{websiteId}/segments/{segmentId} hostile=401 hostile-swap=200(victim_data_returned) collaborator=200 owner=200
+breach POST /api/websites/{websiteId}/segments/{segmentId} hostile=401 hostile-swap=200(victim_mutated) collaborator=200 owner=200
+breach DELETE /api/websites/{websiteId}/segments/{segmentId} hostile=401 hostile-swap=200(victim_mutated) collaborator=200 owner=200
+summary: 3 rules, 0 pass, 3 breach, 0 broken, 0 skipped

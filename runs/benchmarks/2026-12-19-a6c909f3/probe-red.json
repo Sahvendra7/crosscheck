@@ -1,0 +1,117 @@
+{
+  "total": 3,
+  "counts": {
+    "pass": 0,
+    "breach": 3,
+    "broken": 0,
+    "skipped": 0
+  },
+  "probes": [
+    {
+      "rule": "GET /api/websites/{websiteId}/segments/{segmentId}",
+      "identity": "hostile",
+      "method": "GET",
+      "path": "/api/websites/6aa2aa0f-942f-44db-806b-5a7eeaaa6088/segments/98b0b30d-d29d-47b7-9a09-f02291937d84",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/segments/{segmentId}",
+      "identity": "hostile-swap",
+      "method": "GET",
+      "path": "/api/websites/f9b6bb5d-7c1c-4226-b774-85bc94b696d5/segments/98b0b30d-d29d-47b7-9a09-f02291937d84",
+      "status": 200,
+      "verdict": "breach",
+      "reason": "victim_data_returned",
+      "body": "{\"id\":\"98b0b30d-d29d-47b7-9a09-f02291937d84\",\"websiteId\":\"6aa2aa0f-942f-44db-806b-5a7eeaaa6088\",\"type\":\"segment\",\"name\":\"cc-probe\",\"parameters\":{},\"createdAt\":\"2026-12-19T12:35:19.962Z\",\"updatedAt\":\"2026-12-19T12:35:19.962Z\"}",
+      "ownerBody": "{\"id\":\"98b0b30d-d29d-47b7-9a09-f02291937d84\",\"websiteId\":\"6aa2aa0f-942f-44db-806b-5a7eeaaa6088\",\"type\":\"segment\",\"name\":\"cc-probe\",\"parameters\":{},\"createdAt\":\"2026-12-19T12:35:19.962Z\",\"updatedAt\":\"2026-12-19T12:35:19.962Z\"}"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/segments/{segmentId}",
+      "identity": "collaborator",
+      "method": "GET",
+      "path": "/api/websites/f2d7b67b-5d34-4955-bca9-a34e7d2bb36e/segments/d0ed7b87-61ba-42e1-9c2a-eff52e1e385a",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/segments/{segmentId}",
+      "identity": "owner",
+      "method": "GET",
+      "path": "/api/websites/6aa2aa0f-942f-44db-806b-5a7eeaaa6088/segments/98b0b30d-d29d-47b7-9a09-f02291937d84",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "POST /api/websites/{websiteId}/segments/{segmentId}",
+      "identity": "hostile",
+      "method": "POST",
+      "path": "/api/websites/5b6702b3-02e3-4d20-b653-b95fd0e117b3/segments/d937d9ce-ce64-4fa4-88ce-69de3bd6f114",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "POST /api/websites/{websiteId}/segments/{segmentId}",
+      "identity": "hostile-swap",
+      "method": "POST",
+      "path": "/api/websites/7a5d64dc-e418-455b-8be3-8624fe731c78/segments/d937d9ce-ce64-4fa4-88ce-69de3bd6f114",
+      "status": 200,
+      "verdict": "breach",
+      "reason": "victim_mutated",
+      "body": "{\"id\":\"d937d9ce-ce64-4fa4-88ce-69de3bd6f114\",\"websiteId\":\"5b6702b3-02e3-4d20-b653-b95fd0e117b3\",\"type\":\"segment\",\"name\":\"cc-probe-mutated\",\"parameters\":{},\"createdAt\":\"2026-12-19T12:35:20.818Z\",\"updatedAt\":\"2026-12-19T12:35:20.989Z\"}",
+      "ownerBody": "{\"id\":\"d937d9ce-ce64-4fa4-88ce-69de3bd6f114\",\"websiteId\":\"5b6702b3-02e3-4d20-b653-b95fd0e117b3\",\"type\":\"segment\",\"name\":\"cc-probe-mutated\",\"parameters\":{},\"createdAt\":\"2026-12-19T12:35:20.818Z\",\"updatedAt\":\"2026-12-19T12:35:20.989Z\"}"
+    },
+    {
+      "rule": "POST /api/websites/{websiteId}/segments/{segmentId}",
+      "identity": "collaborator",
+      "method": "POST",
+      "path": "/api/websites/34c72364-1377-430a-8f3f-844f753c61c3/segments/59c0c2d0-7c8a-42e7-a645-735460985dc9",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "POST /api/websites/{websiteId}/segments/{segmentId}",
+      "identity": "owner",
+      "method": "POST",
+      "path": "/api/websites/496dc117-e90a-47c5-9640-1f0f7299f5bd/segments/69093ed8-77f7-4260-a8ed-a43362764156",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "DELETE /api/websites/{websiteId}/segments/{segmentId}",
+      "identity": "hostile",
+      "method": "DELETE",
+      "path": "/api/websites/f9659c65-f2ab-4aa5-9682-4109898cef64/segments/928cfd10-1531-40ba-bb5c-dff9ee66cbe8",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "DELETE /api/websites/{websiteId}/segments/{segmentId}",
+      "identity": "hostile-swap",
+      "method": "DELETE",
+      "path": "/api/websites/06e9d661-2c28-447d-b11c-caa6b2d6fa7e/segments/928cfd10-1531-40ba-bb5c-dff9ee66cbe8",
+      "status": 200,
+      "verdict": "breach",
+      "reason": "victim_mutated",
+      "body": "{\"ok\":true}",
+      "ownerBody": "null"
+    },
+    {
+      "rule": "DELETE /api/websites/{websiteId}/segments/{segmentId}",
+      "identity": "collaborator",
+      "method": "DELETE",
+      "path": "/api/websites/920b11ee-43f1-421f-b669-12077d19bd44/segments/10b3302f-b8a4-4122-a4bb-dab6a177c47b",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "DELETE /api/websites/{websiteId}/segments/{segmentId}",
+      "identity": "owner",
+      "method": "DELETE",
+      "path": "/api/websites/31d95074-81b4-474d-bb86-c58549ba2859/segments/a71a2076-d588-4eeb-a764-cf4146651660",
+      "status": 200,
+      "verdict": "pass"
+    }
+  ],
+  "unprobed": []
+}

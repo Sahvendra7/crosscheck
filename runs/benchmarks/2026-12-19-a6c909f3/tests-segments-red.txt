@@ -1,0 +1,107 @@
+Waiting for http://localhost:3101/api/heartbeat ...
+Seeded postgres environment in 1.3s (114 pageviews on example.test)
+
+Running 11 tests using 1 worker
+
+[1/11] [api] › tests/api/segments.spec.ts:36:3 › Segments › POST /api/websites/{websiteId}/segments creates a segment
+[2/11] [api] › tests/api/segments.spec.ts:53:3 › Segments › POST /api/websites/{websiteId}/segments creates a cohort
+[3/11] [api] › tests/api/segments.spec.ts:67:3 › Segments › POST /api/websites/{websiteId}/segments validates and requires permission
+[4/11] [api] › tests/api/segments.spec.ts:94:3 › Segments › GET /api/websites/{websiteId}/segments lists segments by type
+[5/11] [api] › tests/api/segments.spec.ts:128:3 › Segments › GET /api/websites/{websiteId}/segments/{segmentId} returns a segment
+  1) [api] › tests/api/segments.spec.ts:128:3 › Segments › GET /api/websites/{websiteId}/segments/{segmentId} returns a segment 
+
+    Error: expect(received).toBe(expected) // Object.is equality
+
+    Expected: 404
+    Received: 200
+
+      137 |     expect(response.body).toMatchObject({ id: segmentId, websiteId, type: 'segment', parameters });
+      138 |     expect(denied.status).toBe(401);
+    > 139 |     expect(unknown.status).toBe(404);
+          |                            ^
+      140 |   });
+      141 |
+      142 |   test('POST /api/websites/{websiteId}/segments/{segmentId} updates a segment', async ({
+        at /private/tmp/claude-501/s/033563758021/scratchpad/bench/tirion-fix/tests/api/segments.spec.ts:139:28
+
+    Error Context: test-results/api/segments-Segments-GET-api--8e312-segmentId-returns-a-segment-api/error-context.md
+
+    Error Context: test-results/api/segments-Segments-GET-api--8e312-segmentId-returns-a-segment-api/error-context.md
+
+
+[6/11] [api] › tests/api/segments.spec.ts:142:3 › Segments › POST /api/websites/{websiteId}/segments/{segmentId} updates a segment
+[7/11] [api] › tests/api/segments.spec.ts:172:3 › Segments › GET /api/websites/{websiteId}/stats accepts a segment filter
+[8/11] [api] › tests/api/segments.spec.ts:190:3 › Segments › DELETE /api/websites/{websiteId}/segments/{segmentId} deletes a segment
+[9/11] [api] › tests/api/segments.spec.ts:246:3 › Segment authorization › GET /api/websites/{websiteId}/segments/{segmentId} enforces website access
+  2) [api] › tests/api/segments.spec.ts:246:3 › Segment authorization › GET /api/websites/{websiteId}/segments/{segmentId} enforces website access 
+
+    Error: expect(received).toBe(expected) // Object.is equality
+
+    Expected: 404
+    Received: 200
+
+      261 |     expect(hostile.status).toBe(401);
+      262 |     expect(outsider.status).toBe(401);
+    > 263 |     expect(swapped.status).toBe(404);
+          |                            ^
+      264 |     expect(owner.status).toBe(200);
+      265 |     expect(collaborator.status).toBe(200);
+      266 |   });
+        at /private/tmp/claude-501/s/033563758021/scratchpad/bench/tirion-fix/tests/api/segments.spec.ts:263:28
+
+    Error Context: test-results/api/segments-Segment-authoriza-66aba-tId-enforces-website-access-api/error-context.md
+
+    Error Context: test-results/api/segments-Segment-authoriza-66aba-tId-enforces-website-access-api/error-context.md
+
+
+[10/11] [api] › tests/api/segments.spec.ts:268:3 › Segment authorization › POST /api/websites/{websiteId}/segments/{segmentId} enforces website access
+  3) [api] › tests/api/segments.spec.ts:268:3 › Segment authorization › POST /api/websites/{websiteId}/segments/{segmentId} enforces website access 
+
+    Error: expect(received).toBe(expected) // Object.is equality
+
+    Expected: 404
+    Received: 200
+
+      285 |     expect(hostile.status).toBe(401);
+      286 |     expect(outsider.status).toBe(401);
+    > 287 |     expect(swapped.status).toBe(404);
+          |                            ^
+      288 |     expect(untouched.body).toMatchObject({ id: foreign.id, name: foreign.name });
+      289 |     expect(owner.status).toBe(200);
+      290 |     expect(collaborator.status).toBe(200);
+        at /private/tmp/claude-501/s/033563758021/scratchpad/bench/tirion-fix/tests/api/segments.spec.ts:287:28
+
+    Error Context: test-results/api/segments-Segment-authoriza-c3762-tId-enforces-website-access-api/error-context.md
+
+    Error Context: test-results/api/segments-Segment-authoriza-c3762-tId-enforces-website-access-api/error-context.md
+
+
+[11/11] [api] › tests/api/segments.spec.ts:293:3 › Segment authorization › DELETE /api/websites/{websiteId}/segments/{segmentId} enforces website access
+  4) [api] › tests/api/segments.spec.ts:293:3 › Segment authorization › DELETE /api/websites/{websiteId}/segments/{segmentId} enforces website access 
+
+    Error: expect(received).toBe(expected) // Object.is equality
+
+    Expected: 404
+    Received: 200
+
+      309 |     expect(hostile.status).toBe(401);
+      310 |     expect(outsider.status).toBe(401);
+    > 311 |     expect(swapped.status).toBe(404);
+          |                            ^
+      312 |     expect(survivor.status).toBe(200);
+      313 |     expect(owner.status).toBe(200);
+      314 |     expect(collaborator.status).toBe(200);
+        at /private/tmp/claude-501/s/033563758021/scratchpad/bench/tirion-fix/tests/api/segments.spec.ts:311:28
+
+    Error Context: test-results/api/segments-Segment-authoriza-74f86-tId-enforces-website-access-api/error-context.md
+
+    Error Context: test-results/api/segments-Segment-authoriza-74f86-tId-enforces-website-access-api/error-context.md
+
+
+  4 failed
+    [api] › tests/api/segments.spec.ts:128:3 › Segments › GET /api/websites/{websiteId}/segments/{segmentId} returns a segment 
+    [api] › tests/api/segments.spec.ts:246:3 › Segment authorization › GET /api/websites/{websiteId}/segments/{segmentId} enforces website access 
+    [api] › tests/api/segments.spec.ts:268:3 › Segment authorization › POST /api/websites/{websiteId}/segments/{segmentId} enforces website access 
+    [api] › tests/api/segments.spec.ts:293:3 › Segment authorization › DELETE /api/websites/{websiteId}/segments/{segmentId} enforces website access 
+  3 did not run
+  4 passed (4.1s)

@@ -1,0 +1,17 @@
+Waiting for http://localhost:3103/api/heartbeat ...
+Seeded postgres environment in 1.1s (114 pageviews on example.test)
+
+Running 11 tests using 1 worker
+
+[1/11] [api] › tests/api/segments.spec.ts:36:3 › Segments › POST /api/websites/{websiteId}/segments creates a segment
+[2/11] [api] › tests/api/segments.spec.ts:53:3 › Segments › POST /api/websites/{websiteId}/segments creates a cohort
+[3/11] [api] › tests/api/segments.spec.ts:67:3 › Segments › POST /api/websites/{websiteId}/segments validates and requires permission
+[4/11] [api] › tests/api/segments.spec.ts:94:3 › Segments › GET /api/websites/{websiteId}/segments lists segments by type
+[5/11] [api] › tests/api/segments.spec.ts:128:3 › Segments › GET /api/websites/{websiteId}/segments/{segmentId} returns a segment
+[6/11] [api] › tests/api/segments.spec.ts:142:3 › Segments › POST /api/websites/{websiteId}/segments/{segmentId} updates a segment
+[7/11] [api] › tests/api/segments.spec.ts:172:3 › Segments › GET /api/websites/{websiteId}/stats accepts a segment filter
+[8/11] [api] › tests/api/segments.spec.ts:190:3 › Segments › DELETE /api/websites/{websiteId}/segments/{segmentId} deletes a segment
+[9/11] [api] › tests/api/segments.spec.ts:246:3 › Segment authorization › GET /api/websites/{websiteId}/segments/{segmentId} enforces website access
+[10/11] [api] › tests/api/segments.spec.ts:268:3 › Segment authorization › POST /api/websites/{websiteId}/segments/{segmentId} enforces website access
+[11/11] [api] › tests/api/segments.spec.ts:293:3 › Segment authorization › DELETE /api/websites/{websiteId}/segments/{segmentId} enforces website access
+  11 passed (2.2s)

@@ -1,0 +1,3375 @@
+{
+  "total": 147,
+  "counts": {
+    "pass": 126,
+    "breach": 0,
+    "broken": 0,
+    "skipped": 21
+  },
+  "probes": [
+    {
+      "rule": "GET /api/admin/users/{userId}/2fa",
+      "identity": "hostile",
+      "method": "GET",
+      "path": "/api/admin/users/6e8f9e2b-828b-4501-94f9-5c3d0c2de16f/2fa",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/admin/users/{userId}/2fa",
+      "identity": "collaborator",
+      "method": "GET",
+      "path": "/api/admin/users/6e8f9e2b-828b-4501-94f9-5c3d0c2de16f/2fa",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/boards/{boardId}",
+      "identity": "hostile",
+      "method": "GET",
+      "path": "/api/boards/13327922-fdc2-4e68-b0a3-7b6887b35bd5",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/boards/{boardId}",
+      "identity": "collaborator",
+      "method": "GET",
+      "path": "/api/boards/2d67a702-2702-4c9c-8411-5c31454a3a68",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/boards/{boardId}",
+      "identity": "owner",
+      "method": "GET",
+      "path": "/api/boards/13327922-fdc2-4e68-b0a3-7b6887b35bd5",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/boards/{boardId}/shares",
+      "identity": "hostile",
+      "method": "GET",
+      "path": "/api/boards/13327922-fdc2-4e68-b0a3-7b6887b35bd5/shares",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/boards/{boardId}/shares",
+      "identity": "collaborator",
+      "method": "GET",
+      "path": "/api/boards/2d67a702-2702-4c9c-8411-5c31454a3a68/shares",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/boards/{boardId}/shares",
+      "identity": "owner",
+      "method": "GET",
+      "path": "/api/boards/13327922-fdc2-4e68-b0a3-7b6887b35bd5/shares",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/links/{linkId}",
+      "identity": "hostile",
+      "method": "GET",
+      "path": "/api/links/029467f3-05de-4787-af48-d1129cc28be8",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/links/{linkId}",
+      "identity": "collaborator",
+      "method": "GET",
+      "path": "/api/links/661797e0-b940-4352-ad16-d970d6db0ef6",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/links/{linkId}",
+      "identity": "owner",
+      "method": "GET",
+      "path": "/api/links/029467f3-05de-4787-af48-d1129cc28be8",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/links/{linkId}/shares",
+      "identity": "hostile",
+      "method": "GET",
+      "path": "/api/links/029467f3-05de-4787-af48-d1129cc28be8/shares",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/links/{linkId}/shares",
+      "identity": "collaborator",
+      "method": "GET",
+      "path": "/api/links/661797e0-b940-4352-ad16-d970d6db0ef6/shares",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/links/{linkId}/shares",
+      "identity": "owner",
+      "method": "GET",
+      "path": "/api/links/029467f3-05de-4787-af48-d1129cc28be8/shares",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/pixels/{pixelId}",
+      "identity": "hostile",
+      "method": "GET",
+      "path": "/api/pixels/e0c9f654-b914-4fff-97bd-3972f9dba045",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/pixels/{pixelId}",
+      "identity": "collaborator",
+      "method": "GET",
+      "path": "/api/pixels/6e588ecb-c68b-49df-9d9b-6ea86fed6151",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/pixels/{pixelId}",
+      "identity": "owner",
+      "method": "GET",
+      "path": "/api/pixels/e0c9f654-b914-4fff-97bd-3972f9dba045",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/pixels/{pixelId}/shares",
+      "identity": "hostile",
+      "method": "GET",
+      "path": "/api/pixels/e0c9f654-b914-4fff-97bd-3972f9dba045/shares",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/pixels/{pixelId}/shares",
+      "identity": "collaborator",
+      "method": "GET",
+      "path": "/api/pixels/6e588ecb-c68b-49df-9d9b-6ea86fed6151/shares",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/pixels/{pixelId}/shares",
+      "identity": "owner",
+      "method": "GET",
+      "path": "/api/pixels/e0c9f654-b914-4fff-97bd-3972f9dba045/shares",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/realtime/{websiteId}",
+      "identity": "hostile",
+      "method": "GET",
+      "path": "/api/realtime/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/realtime/{websiteId}",
+      "identity": "collaborator",
+      "method": "GET",
+      "path": "/api/realtime/9b4499bf-f086-4d1c-a374-dd8d5bf2822f",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/realtime/{websiteId}",
+      "identity": "owner",
+      "method": "GET",
+      "path": "/api/realtime/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/share/id/{shareId}",
+      "identity": "hostile",
+      "method": "GET",
+      "path": "/api/share/id/70b1775e-d4bd-4db9-a0fe-f7c3d3605687",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/share/id/{shareId}",
+      "identity": "collaborator",
+      "method": "GET",
+      "path": "/api/share/id/366bc0d6-940e-462b-b9f7-3a8f178a9bcc",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/share/id/{shareId}",
+      "identity": "owner",
+      "method": "GET",
+      "path": "/api/share/id/70b1775e-d4bd-4db9-a0fe-f7c3d3605687",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/teams/{teamId}",
+      "identity": "hostile",
+      "method": "GET",
+      "path": "/api/teams/a07d6654-1daa-4e7b-9cf9-8116ab3f6f1d",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/teams/{teamId}",
+      "identity": "collaborator",
+      "method": "GET",
+      "path": "/api/teams/a07d6654-1daa-4e7b-9cf9-8116ab3f6f1d",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/teams/{teamId}",
+      "identity": "owner",
+      "method": "GET",
+      "path": "/api/teams/a07d6654-1daa-4e7b-9cf9-8116ab3f6f1d",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/teams/{teamId}/boards",
+      "identity": "hostile",
+      "method": "GET",
+      "path": "/api/teams/a07d6654-1daa-4e7b-9cf9-8116ab3f6f1d/boards",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/teams/{teamId}/boards",
+      "identity": "collaborator",
+      "method": "GET",
+      "path": "/api/teams/a07d6654-1daa-4e7b-9cf9-8116ab3f6f1d/boards",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/teams/{teamId}/boards",
+      "identity": "owner",
+      "method": "GET",
+      "path": "/api/teams/a07d6654-1daa-4e7b-9cf9-8116ab3f6f1d/boards",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/teams/{teamId}/links",
+      "identity": "hostile",
+      "method": "GET",
+      "path": "/api/teams/a07d6654-1daa-4e7b-9cf9-8116ab3f6f1d/links",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/teams/{teamId}/links",
+      "identity": "collaborator",
+      "method": "GET",
+      "path": "/api/teams/a07d6654-1daa-4e7b-9cf9-8116ab3f6f1d/links",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/teams/{teamId}/links",
+      "identity": "owner",
+      "method": "GET",
+      "path": "/api/teams/a07d6654-1daa-4e7b-9cf9-8116ab3f6f1d/links",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/teams/{teamId}/pixels",
+      "identity": "hostile",
+      "method": "GET",
+      "path": "/api/teams/a07d6654-1daa-4e7b-9cf9-8116ab3f6f1d/pixels",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/teams/{teamId}/pixels",
+      "identity": "collaborator",
+      "method": "GET",
+      "path": "/api/teams/a07d6654-1daa-4e7b-9cf9-8116ab3f6f1d/pixels",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/teams/{teamId}/pixels",
+      "identity": "owner",
+      "method": "GET",
+      "path": "/api/teams/a07d6654-1daa-4e7b-9cf9-8116ab3f6f1d/pixels",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/teams/{teamId}/users",
+      "identity": "hostile",
+      "method": "GET",
+      "path": "/api/teams/a07d6654-1daa-4e7b-9cf9-8116ab3f6f1d/users",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/teams/{teamId}/users",
+      "identity": "collaborator",
+      "method": "GET",
+      "path": "/api/teams/a07d6654-1daa-4e7b-9cf9-8116ab3f6f1d/users",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/teams/{teamId}/users",
+      "identity": "owner",
+      "method": "GET",
+      "path": "/api/teams/a07d6654-1daa-4e7b-9cf9-8116ab3f6f1d/users",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/teams/{teamId}/users/{userId}",
+      "identity": "hostile",
+      "method": "GET",
+      "path": "/api/teams/a07d6654-1daa-4e7b-9cf9-8116ab3f6f1d/users/078e538b-4f23-4114-93b7-b77c929033ac",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/teams/{teamId}/users/{userId}",
+      "identity": "hostile-swap",
+      "method": "GET",
+      "path": "/api/teams/a2e52f27-b754-4897-acd2-79d4be1bff29/users/078e538b-4f23-4114-93b7-b77c929033ac",
+      "status": 200,
+      "verdict": "pass",
+      "reason": "scoped_empty",
+      "shape": "null",
+      "body": "null",
+      "ownerBody": "{\"id\":\"63a3ced2-e60b-4a71-8bfc-91db38a29698\",\"teamId\":\"a07d6654-1daa-4e7b-9cf9-8116ab3f6f1d\",\"userId\":\"078e538b-4f23-4114-93b7-b77c929033ac\",\"role\":\"team-member\",\"createdAt\":\"2026-12-19T12:36:02.602Z\",\"updatedAt\":\"2026-12-19T12:36:02.602Z\"}"
+    },
+    {
+      "rule": "GET /api/teams/{teamId}/users/{userId}",
+      "identity": "collaborator",
+      "method": "GET",
+      "path": "/api/teams/a07d6654-1daa-4e7b-9cf9-8116ab3f6f1d/users/078e538b-4f23-4114-93b7-b77c929033ac",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/teams/{teamId}/users/{userId}",
+      "identity": "owner",
+      "method": "GET",
+      "path": "/api/teams/a07d6654-1daa-4e7b-9cf9-8116ab3f6f1d/users/078e538b-4f23-4114-93b7-b77c929033ac",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/teams/{teamId}/websites",
+      "identity": "hostile",
+      "method": "GET",
+      "path": "/api/teams/a07d6654-1daa-4e7b-9cf9-8116ab3f6f1d/websites",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/teams/{teamId}/websites",
+      "identity": "collaborator",
+      "method": "GET",
+      "path": "/api/teams/a07d6654-1daa-4e7b-9cf9-8116ab3f6f1d/websites",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/teams/{teamId}/websites",
+      "identity": "owner",
+      "method": "GET",
+      "path": "/api/teams/a07d6654-1daa-4e7b-9cf9-8116ab3f6f1d/websites",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/users/{userId}",
+      "identity": "hostile",
+      "method": "GET",
+      "path": "/api/users/6e8f9e2b-828b-4501-94f9-5c3d0c2de16f",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/users/{userId}",
+      "identity": "collaborator",
+      "method": "GET",
+      "path": "/api/users/6e8f9e2b-828b-4501-94f9-5c3d0c2de16f",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/users/{userId}",
+      "identity": "owner",
+      "method": "GET",
+      "path": "/api/users/6e8f9e2b-828b-4501-94f9-5c3d0c2de16f",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/users/{userId}/teams",
+      "identity": "hostile",
+      "method": "GET",
+      "path": "/api/users/6e8f9e2b-828b-4501-94f9-5c3d0c2de16f/teams",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/users/{userId}/teams",
+      "identity": "collaborator",
+      "method": "GET",
+      "path": "/api/users/6e8f9e2b-828b-4501-94f9-5c3d0c2de16f/teams",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/users/{userId}/teams",
+      "identity": "owner",
+      "method": "GET",
+      "path": "/api/users/6e8f9e2b-828b-4501-94f9-5c3d0c2de16f/teams",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/users/{userId}/websites",
+      "identity": "hostile",
+      "method": "GET",
+      "path": "/api/users/6e8f9e2b-828b-4501-94f9-5c3d0c2de16f/websites",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/users/{userId}/websites",
+      "identity": "collaborator",
+      "method": "GET",
+      "path": "/api/users/6e8f9e2b-828b-4501-94f9-5c3d0c2de16f/websites",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/users/{userId}/websites",
+      "identity": "owner",
+      "method": "GET",
+      "path": "/api/users/6e8f9e2b-828b-4501-94f9-5c3d0c2de16f/websites",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}",
+      "identity": "hostile",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}",
+      "identity": "collaborator",
+      "method": "GET",
+      "path": "/api/websites/9b4499bf-f086-4d1c-a374-dd8d5bf2822f",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}",
+      "identity": "owner",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/active",
+      "identity": "hostile",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/active",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/active",
+      "identity": "collaborator",
+      "method": "GET",
+      "path": "/api/websites/9b4499bf-f086-4d1c-a374-dd8d5bf2822f/active",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/active",
+      "identity": "owner",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/active",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/annotations",
+      "identity": "hostile",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/annotations",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/annotations",
+      "identity": "collaborator",
+      "method": "GET",
+      "path": "/api/websites/9b4499bf-f086-4d1c-a374-dd8d5bf2822f/annotations",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/annotations",
+      "identity": "owner",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/annotations",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/annotations/{annotationId}",
+      "identity": "hostile",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/annotations/43a179fa-0f2c-426b-8507-ac4f2bce38d2",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/annotations/{annotationId}",
+      "identity": "hostile-swap",
+      "method": "GET",
+      "path": "/api/websites/380e8218-6bc0-4f67-b0b8-756f31159a64/annotations/43a179fa-0f2c-426b-8507-ac4f2bce38d2",
+      "status": 404,
+      "verdict": "pass",
+      "body": "{\"error\":{\"message\":\"Not found\",\"code\":\"not-found\",\"status\":404}}"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/annotations/{annotationId}",
+      "identity": "collaborator",
+      "method": "GET",
+      "path": "/api/websites/9b4499bf-f086-4d1c-a374-dd8d5bf2822f/annotations/00ef045c-0b4f-45e1-b594-15cc24636bee",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/annotations/{annotationId}",
+      "identity": "owner",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/annotations/43a179fa-0f2c-426b-8507-ac4f2bce38d2",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/attribution",
+      "identity": "hostile",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/attribution",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/attribution",
+      "identity": "collaborator",
+      "method": "GET",
+      "path": "/api/websites/9b4499bf-f086-4d1c-a374-dd8d5bf2822f/attribution",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/attribution",
+      "identity": "owner",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/attribution",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/breakdown",
+      "identity": "hostile",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/breakdown",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/breakdown",
+      "identity": "collaborator",
+      "method": "GET",
+      "path": "/api/websites/9b4499bf-f086-4d1c-a374-dd8d5bf2822f/breakdown",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/breakdown",
+      "identity": "owner",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/breakdown",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/daterange",
+      "identity": "hostile",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/daterange",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/daterange",
+      "identity": "collaborator",
+      "method": "GET",
+      "path": "/api/websites/9b4499bf-f086-4d1c-a374-dd8d5bf2822f/daterange",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/daterange",
+      "identity": "owner",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/daterange",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/errors",
+      "identity": "hostile",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/errors",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/errors",
+      "identity": "collaborator",
+      "method": "GET",
+      "path": "/api/websites/9b4499bf-f086-4d1c-a374-dd8d5bf2822f/errors",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/errors",
+      "identity": "owner",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/errors",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/errors/stats",
+      "identity": "hostile",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/errors/stats",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/errors/stats",
+      "identity": "collaborator",
+      "method": "GET",
+      "path": "/api/websites/9b4499bf-f086-4d1c-a374-dd8d5bf2822f/errors/stats",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/errors/stats",
+      "identity": "owner",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/errors/stats",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/errors/values",
+      "identity": "hostile",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/errors/values",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/errors/values",
+      "identity": "collaborator",
+      "method": "GET",
+      "path": "/api/websites/9b4499bf-f086-4d1c-a374-dd8d5bf2822f/errors/values",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/errors/values",
+      "identity": "owner",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/errors/values",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/event-data",
+      "identity": "hostile",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/event-data",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/event-data",
+      "identity": "collaborator",
+      "method": "GET",
+      "path": "/api/websites/9b4499bf-f086-4d1c-a374-dd8d5bf2822f/event-data",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/event-data",
+      "identity": "owner",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/event-data",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/event-data-pivot",
+      "identity": "hostile",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/event-data-pivot",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/event-data-pivot",
+      "identity": "collaborator",
+      "method": "GET",
+      "path": "/api/websites/9b4499bf-f086-4d1c-a374-dd8d5bf2822f/event-data-pivot",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/event-data-pivot",
+      "identity": "owner",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/event-data-pivot",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/event-data-pivot/array-series",
+      "identity": "hostile",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/event-data-pivot/array-series",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/event-data-pivot/array-series",
+      "identity": "collaborator",
+      "method": "GET",
+      "path": "/api/websites/9b4499bf-f086-4d1c-a374-dd8d5bf2822f/event-data-pivot/array-series",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/event-data-pivot/array-series",
+      "identity": "owner",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/event-data-pivot/array-series",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/event-data-pivot/date-series",
+      "identity": "hostile",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/event-data-pivot/date-series",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/event-data-pivot/date-series",
+      "identity": "collaborator",
+      "method": "GET",
+      "path": "/api/websites/9b4499bf-f086-4d1c-a374-dd8d5bf2822f/event-data-pivot/date-series",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/event-data-pivot/date-series",
+      "identity": "owner",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/event-data-pivot/date-series",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/event-data-pivot/numeric-series",
+      "identity": "hostile",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/event-data-pivot/numeric-series",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/event-data-pivot/numeric-series",
+      "identity": "collaborator",
+      "method": "GET",
+      "path": "/api/websites/9b4499bf-f086-4d1c-a374-dd8d5bf2822f/event-data-pivot/numeric-series",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/event-data-pivot/numeric-series",
+      "identity": "owner",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/event-data-pivot/numeric-series",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/event-data-pivot/numeric-stats",
+      "identity": "hostile",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/event-data-pivot/numeric-stats",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/event-data-pivot/numeric-stats",
+      "identity": "collaborator",
+      "method": "GET",
+      "path": "/api/websites/9b4499bf-f086-4d1c-a374-dd8d5bf2822f/event-data-pivot/numeric-stats",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/event-data-pivot/numeric-stats",
+      "identity": "owner",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/event-data-pivot/numeric-stats",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/event-data-pivot/property-series",
+      "identity": "hostile",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/event-data-pivot/property-series",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/event-data-pivot/property-series",
+      "identity": "collaborator",
+      "method": "GET",
+      "path": "/api/websites/9b4499bf-f086-4d1c-a374-dd8d5bf2822f/event-data-pivot/property-series",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/event-data-pivot/property-series",
+      "identity": "owner",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/event-data-pivot/property-series",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/event-data/{eventId}",
+      "identity": "hostile",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/event-data/db99f498-3c48-4929-b576-691302c99bc2",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/event-data/{eventId}",
+      "identity": "hostile-swap",
+      "method": "GET",
+      "path": "/api/websites/380e8218-6bc0-4f67-b0b8-756f31159a64/event-data/db99f498-3c48-4929-b576-691302c99bc2",
+      "status": 200,
+      "verdict": "pass",
+      "reason": "scoped_empty",
+      "shape": "[]",
+      "body": "[]",
+      "ownerBody": "[]"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/event-data/{eventId}",
+      "identity": "collaborator",
+      "method": "GET",
+      "path": "/api/websites/9b4499bf-f086-4d1c-a374-dd8d5bf2822f/event-data/70ac3687-c566-4256-9efb-637ba87d0613",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/event-data/{eventId}",
+      "identity": "owner",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/event-data/db99f498-3c48-4929-b576-691302c99bc2",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/event-data/events",
+      "identity": "hostile",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/event-data/events",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/event-data/events",
+      "identity": "collaborator",
+      "method": "GET",
+      "path": "/api/websites/9b4499bf-f086-4d1c-a374-dd8d5bf2822f/event-data/events",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/event-data/events",
+      "identity": "owner",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/event-data/events",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/event-data/fields",
+      "identity": "hostile",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/event-data/fields",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/event-data/fields",
+      "identity": "collaborator",
+      "method": "GET",
+      "path": "/api/websites/9b4499bf-f086-4d1c-a374-dd8d5bf2822f/event-data/fields",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/event-data/fields",
+      "identity": "owner",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/event-data/fields",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/event-data/properties",
+      "identity": "hostile",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/event-data/properties",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/event-data/properties",
+      "identity": "collaborator",
+      "method": "GET",
+      "path": "/api/websites/9b4499bf-f086-4d1c-a374-dd8d5bf2822f/event-data/properties",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/event-data/properties",
+      "identity": "owner",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/event-data/properties",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/event-data/stats",
+      "identity": "hostile",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/event-data/stats",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/event-data/stats",
+      "identity": "collaborator",
+      "method": "GET",
+      "path": "/api/websites/9b4499bf-f086-4d1c-a374-dd8d5bf2822f/event-data/stats",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/event-data/stats",
+      "identity": "owner",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/event-data/stats",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/event-data/values",
+      "identity": "hostile",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/event-data/values",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/event-data/values",
+      "identity": "collaborator",
+      "method": "GET",
+      "path": "/api/websites/9b4499bf-f086-4d1c-a374-dd8d5bf2822f/event-data/values",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/event-data/values",
+      "identity": "owner",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/event-data/values",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/events",
+      "identity": "hostile",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/events",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/events",
+      "identity": "collaborator",
+      "method": "GET",
+      "path": "/api/websites/9b4499bf-f086-4d1c-a374-dd8d5bf2822f/events",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/events",
+      "identity": "owner",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/events",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/events/series",
+      "identity": "hostile",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/events/series",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/events/series",
+      "identity": "collaborator",
+      "method": "GET",
+      "path": "/api/websites/9b4499bf-f086-4d1c-a374-dd8d5bf2822f/events/series",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/events/series",
+      "identity": "owner",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/events/series",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/events/stats",
+      "identity": "hostile",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/events/stats",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/events/stats",
+      "identity": "collaborator",
+      "method": "GET",
+      "path": "/api/websites/9b4499bf-f086-4d1c-a374-dd8d5bf2822f/events/stats",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/events/stats",
+      "identity": "owner",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/events/stats",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/export",
+      "identity": "hostile",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/export",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/export",
+      "identity": "collaborator",
+      "method": "GET",
+      "path": "/api/websites/9b4499bf-f086-4d1c-a374-dd8d5bf2822f/export",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/export",
+      "identity": "owner",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/export",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/funnels",
+      "identity": "hostile",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/funnels",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/funnels",
+      "identity": "collaborator",
+      "method": "GET",
+      "path": "/api/websites/9b4499bf-f086-4d1c-a374-dd8d5bf2822f/funnels",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/funnels",
+      "identity": "owner",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/funnels",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/funnels/{funnelId}",
+      "identity": "hostile",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/funnels/e0ca8c0a-fc74-47b2-b4e6-64daed55ad87",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/funnels/{funnelId}",
+      "identity": "hostile-swap",
+      "method": "GET",
+      "path": "/api/websites/380e8218-6bc0-4f67-b0b8-756f31159a64/funnels/e0ca8c0a-fc74-47b2-b4e6-64daed55ad87",
+      "status": 404,
+      "verdict": "pass",
+      "body": "{\"error\":{\"message\":\"Not found\",\"code\":\"not-found\",\"status\":404}}"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/funnels/{funnelId}",
+      "identity": "collaborator",
+      "method": "GET",
+      "path": "/api/websites/9b4499bf-f086-4d1c-a374-dd8d5bf2822f/funnels/da0f44ae-3a89-4466-809e-dcdef5694587",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/funnels/{funnelId}",
+      "identity": "owner",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/funnels/e0ca8c0a-fc74-47b2-b4e6-64daed55ad87",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/funnels/{funnelId}/breakdown",
+      "identity": "hostile",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/funnels/e0ca8c0a-fc74-47b2-b4e6-64daed55ad87/breakdown",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/funnels/{funnelId}/breakdown",
+      "identity": "hostile-swap",
+      "method": "GET",
+      "path": "/api/websites/380e8218-6bc0-4f67-b0b8-756f31159a64/funnels/e0ca8c0a-fc74-47b2-b4e6-64daed55ad87/breakdown",
+      "status": 404,
+      "verdict": "pass",
+      "body": "{\"error\":{\"message\":\"Not found\",\"code\":\"not-found\",\"status\":404}}"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/funnels/{funnelId}/breakdown",
+      "identity": "collaborator",
+      "method": "GET",
+      "path": "/api/websites/9b4499bf-f086-4d1c-a374-dd8d5bf2822f/funnels/da0f44ae-3a89-4466-809e-dcdef5694587/breakdown",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/funnels/{funnelId}/breakdown",
+      "identity": "owner",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/funnels/e0ca8c0a-fc74-47b2-b4e6-64daed55ad87/breakdown",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/funnels/{funnelId}/chart",
+      "identity": "hostile",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/funnels/e0ca8c0a-fc74-47b2-b4e6-64daed55ad87/chart",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/funnels/{funnelId}/chart",
+      "identity": "hostile-swap",
+      "method": "GET",
+      "path": "/api/websites/380e8218-6bc0-4f67-b0b8-756f31159a64/funnels/e0ca8c0a-fc74-47b2-b4e6-64daed55ad87/chart",
+      "status": 404,
+      "verdict": "pass",
+      "body": "{\"error\":{\"message\":\"Not found\",\"code\":\"not-found\",\"status\":404}}"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/funnels/{funnelId}/chart",
+      "identity": "collaborator",
+      "method": "GET",
+      "path": "/api/websites/9b4499bf-f086-4d1c-a374-dd8d5bf2822f/funnels/da0f44ae-3a89-4466-809e-dcdef5694587/chart",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/funnels/{funnelId}/chart",
+      "identity": "owner",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/funnels/e0ca8c0a-fc74-47b2-b4e6-64daed55ad87/chart",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/funnels/{funnelId}/stats",
+      "identity": "hostile",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/funnels/e0ca8c0a-fc74-47b2-b4e6-64daed55ad87/stats",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/funnels/{funnelId}/stats",
+      "identity": "hostile-swap",
+      "method": "GET",
+      "path": "/api/websites/380e8218-6bc0-4f67-b0b8-756f31159a64/funnels/e0ca8c0a-fc74-47b2-b4e6-64daed55ad87/stats",
+      "status": 404,
+      "verdict": "pass",
+      "body": "{\"error\":{\"message\":\"Not found\",\"code\":\"not-found\",\"status\":404}}"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/funnels/{funnelId}/stats",
+      "identity": "collaborator",
+      "method": "GET",
+      "path": "/api/websites/9b4499bf-f086-4d1c-a374-dd8d5bf2822f/funnels/da0f44ae-3a89-4466-809e-dcdef5694587/stats",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/funnels/{funnelId}/stats",
+      "identity": "owner",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/funnels/e0ca8c0a-fc74-47b2-b4e6-64daed55ad87/stats",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/funnels/{funnelId}/times",
+      "identity": "hostile",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/funnels/e0ca8c0a-fc74-47b2-b4e6-64daed55ad87/times",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/funnels/{funnelId}/times",
+      "identity": "hostile-swap",
+      "method": "GET",
+      "path": "/api/websites/380e8218-6bc0-4f67-b0b8-756f31159a64/funnels/e0ca8c0a-fc74-47b2-b4e6-64daed55ad87/times",
+      "status": 404,
+      "verdict": "pass",
+      "body": "{\"error\":{\"message\":\"Not found\",\"code\":\"not-found\",\"status\":404}}"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/funnels/{funnelId}/times",
+      "identity": "collaborator",
+      "method": "GET",
+      "path": "/api/websites/9b4499bf-f086-4d1c-a374-dd8d5bf2822f/funnels/da0f44ae-3a89-4466-809e-dcdef5694587/times",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/funnels/{funnelId}/times",
+      "identity": "owner",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/funnels/e0ca8c0a-fc74-47b2-b4e6-64daed55ad87/times",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/funnels/stats",
+      "identity": "hostile",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/funnels/stats",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/funnels/stats",
+      "identity": "collaborator",
+      "method": "GET",
+      "path": "/api/websites/9b4499bf-f086-4d1c-a374-dd8d5bf2822f/funnels/stats",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/funnels/stats",
+      "identity": "owner",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/funnels/stats",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/goals",
+      "identity": "hostile",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/goals",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/goals",
+      "identity": "collaborator",
+      "method": "GET",
+      "path": "/api/websites/9b4499bf-f086-4d1c-a374-dd8d5bf2822f/goals",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/goals",
+      "identity": "owner",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/goals",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/goals/{goalId}",
+      "identity": "hostile",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/goals/4f3acbd3-3d9c-44d4-9b0e-41124a515e47",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/goals/{goalId}",
+      "identity": "hostile-swap",
+      "method": "GET",
+      "path": "/api/websites/380e8218-6bc0-4f67-b0b8-756f31159a64/goals/4f3acbd3-3d9c-44d4-9b0e-41124a515e47",
+      "status": 404,
+      "verdict": "pass",
+      "body": "{\"error\":{\"message\":\"Not found\",\"code\":\"not-found\",\"status\":404}}"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/goals/{goalId}",
+      "identity": "collaborator",
+      "method": "GET",
+      "path": "/api/websites/9b4499bf-f086-4d1c-a374-dd8d5bf2822f/goals/fe0df33e-42f7-482e-b409-2b892fc3376c",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/goals/{goalId}",
+      "identity": "owner",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/goals/4f3acbd3-3d9c-44d4-9b0e-41124a515e47",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/goals/{goalId}/breakdown",
+      "identity": "hostile",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/goals/4f3acbd3-3d9c-44d4-9b0e-41124a515e47/breakdown",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/goals/{goalId}/breakdown",
+      "identity": "hostile-swap",
+      "method": "GET",
+      "path": "/api/websites/380e8218-6bc0-4f67-b0b8-756f31159a64/goals/4f3acbd3-3d9c-44d4-9b0e-41124a515e47/breakdown",
+      "status": 404,
+      "verdict": "pass",
+      "body": "{\"error\":{\"message\":\"Not found\",\"code\":\"not-found\",\"status\":404}}"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/goals/{goalId}/breakdown",
+      "identity": "collaborator",
+      "method": "GET",
+      "path": "/api/websites/9b4499bf-f086-4d1c-a374-dd8d5bf2822f/goals/fe0df33e-42f7-482e-b409-2b892fc3376c/breakdown",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/goals/{goalId}/breakdown",
+      "identity": "owner",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/goals/4f3acbd3-3d9c-44d4-9b0e-41124a515e47/breakdown",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/goals/{goalId}/chart",
+      "identity": "hostile",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/goals/4f3acbd3-3d9c-44d4-9b0e-41124a515e47/chart",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/goals/{goalId}/chart",
+      "identity": "hostile-swap",
+      "method": "GET",
+      "path": "/api/websites/380e8218-6bc0-4f67-b0b8-756f31159a64/goals/4f3acbd3-3d9c-44d4-9b0e-41124a515e47/chart",
+      "status": 404,
+      "verdict": "pass",
+      "body": "{\"error\":{\"message\":\"Not found\",\"code\":\"not-found\",\"status\":404}}"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/goals/{goalId}/chart",
+      "identity": "collaborator",
+      "method": "GET",
+      "path": "/api/websites/9b4499bf-f086-4d1c-a374-dd8d5bf2822f/goals/fe0df33e-42f7-482e-b409-2b892fc3376c/chart",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/goals/{goalId}/chart",
+      "identity": "owner",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/goals/4f3acbd3-3d9c-44d4-9b0e-41124a515e47/chart",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/goals/{goalId}/stats",
+      "identity": "hostile",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/goals/4f3acbd3-3d9c-44d4-9b0e-41124a515e47/stats",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/goals/{goalId}/stats",
+      "identity": "hostile-swap",
+      "method": "GET",
+      "path": "/api/websites/380e8218-6bc0-4f67-b0b8-756f31159a64/goals/4f3acbd3-3d9c-44d4-9b0e-41124a515e47/stats",
+      "status": 404,
+      "verdict": "pass",
+      "body": "{\"error\":{\"message\":\"Not found\",\"code\":\"not-found\",\"status\":404}}"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/goals/{goalId}/stats",
+      "identity": "collaborator",
+      "method": "GET",
+      "path": "/api/websites/9b4499bf-f086-4d1c-a374-dd8d5bf2822f/goals/fe0df33e-42f7-482e-b409-2b892fc3376c/stats",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/goals/{goalId}/stats",
+      "identity": "owner",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/goals/4f3acbd3-3d9c-44d4-9b0e-41124a515e47/stats",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/goals/{goalId}/summary",
+      "identity": "hostile",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/goals/4f3acbd3-3d9c-44d4-9b0e-41124a515e47/summary",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/goals/{goalId}/summary",
+      "identity": "hostile-swap",
+      "method": "GET",
+      "path": "/api/websites/380e8218-6bc0-4f67-b0b8-756f31159a64/goals/4f3acbd3-3d9c-44d4-9b0e-41124a515e47/summary",
+      "status": 404,
+      "verdict": "pass",
+      "body": "{\"error\":{\"message\":\"Not found\",\"code\":\"not-found\",\"status\":404}}"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/goals/{goalId}/summary",
+      "identity": "collaborator",
+      "method": "GET",
+      "path": "/api/websites/9b4499bf-f086-4d1c-a374-dd8d5bf2822f/goals/fe0df33e-42f7-482e-b409-2b892fc3376c/summary",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/goals/{goalId}/summary",
+      "identity": "owner",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/goals/4f3acbd3-3d9c-44d4-9b0e-41124a515e47/summary",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/goals/stats",
+      "identity": "hostile",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/goals/stats",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/goals/stats",
+      "identity": "collaborator",
+      "method": "GET",
+      "path": "/api/websites/9b4499bf-f086-4d1c-a374-dd8d5bf2822f/goals/stats",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/goals/stats",
+      "identity": "owner",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/goals/stats",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/heatmaps",
+      "identity": "hostile",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/heatmaps",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/heatmaps",
+      "identity": "collaborator",
+      "method": "GET",
+      "path": "/api/websites/9b4499bf-f086-4d1c-a374-dd8d5bf2822f/heatmaps",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/heatmaps",
+      "identity": "owner",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/heatmaps",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/journeys",
+      "identity": "hostile",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/journeys",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/journeys",
+      "identity": "collaborator",
+      "method": "GET",
+      "path": "/api/websites/9b4499bf-f086-4d1c-a374-dd8d5bf2822f/journeys",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/journeys",
+      "identity": "owner",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/journeys",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/metrics",
+      "identity": "hostile",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/metrics",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/metrics",
+      "identity": "collaborator",
+      "method": "GET",
+      "path": "/api/websites/9b4499bf-f086-4d1c-a374-dd8d5bf2822f/metrics",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/metrics",
+      "identity": "owner",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/metrics",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/metrics/expanded",
+      "identity": "hostile",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/metrics/expanded",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/metrics/expanded",
+      "identity": "collaborator",
+      "method": "GET",
+      "path": "/api/websites/9b4499bf-f086-4d1c-a374-dd8d5bf2822f/metrics/expanded",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/metrics/expanded",
+      "identity": "owner",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/metrics/expanded",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/pageviews",
+      "identity": "hostile",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/pageviews",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/pageviews",
+      "identity": "collaborator",
+      "method": "GET",
+      "path": "/api/websites/9b4499bf-f086-4d1c-a374-dd8d5bf2822f/pageviews",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/pageviews",
+      "identity": "owner",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/pageviews",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/performance/chart",
+      "identity": "hostile",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/performance/chart",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/performance/chart",
+      "identity": "collaborator",
+      "method": "GET",
+      "path": "/api/websites/9b4499bf-f086-4d1c-a374-dd8d5bf2822f/performance/chart",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/performance/chart",
+      "identity": "owner",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/performance/chart",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/performance/metrics",
+      "identity": "hostile",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/performance/metrics",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/performance/metrics",
+      "identity": "collaborator",
+      "method": "GET",
+      "path": "/api/websites/9b4499bf-f086-4d1c-a374-dd8d5bf2822f/performance/metrics",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/performance/metrics",
+      "identity": "owner",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/performance/metrics",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/performance/stats",
+      "identity": "hostile",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/performance/stats",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/performance/stats",
+      "identity": "collaborator",
+      "method": "GET",
+      "path": "/api/websites/9b4499bf-f086-4d1c-a374-dd8d5bf2822f/performance/stats",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/performance/stats",
+      "identity": "owner",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/performance/stats",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/recorder",
+      "identity": "hostile",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/recorder",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/replays",
+      "identity": "hostile",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/replays",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/replays",
+      "identity": "collaborator",
+      "method": "GET",
+      "path": "/api/websites/9b4499bf-f086-4d1c-a374-dd8d5bf2822f/replays",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/replays",
+      "identity": "owner",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/replays",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/replays/saved",
+      "identity": "hostile",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/replays/saved",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/replays/saved",
+      "identity": "collaborator",
+      "method": "GET",
+      "path": "/api/websites/9b4499bf-f086-4d1c-a374-dd8d5bf2822f/replays/saved",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/replays/saved",
+      "identity": "owner",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/replays/saved",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/retention",
+      "identity": "hostile",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/retention",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/retention",
+      "identity": "collaborator",
+      "method": "GET",
+      "path": "/api/websites/9b4499bf-f086-4d1c-a374-dd8d5bf2822f/retention",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/retention",
+      "identity": "owner",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/retention",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/revenue/chart",
+      "identity": "hostile",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/revenue/chart",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/revenue/chart",
+      "identity": "collaborator",
+      "method": "GET",
+      "path": "/api/websites/9b4499bf-f086-4d1c-a374-dd8d5bf2822f/revenue/chart",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/revenue/chart",
+      "identity": "owner",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/revenue/chart",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/revenue/metrics",
+      "identity": "hostile",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/revenue/metrics",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/revenue/metrics",
+      "identity": "collaborator",
+      "method": "GET",
+      "path": "/api/websites/9b4499bf-f086-4d1c-a374-dd8d5bf2822f/revenue/metrics",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/revenue/metrics",
+      "identity": "owner",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/revenue/metrics",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/revenue/sessions",
+      "identity": "hostile",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/revenue/sessions",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/revenue/sessions",
+      "identity": "collaborator",
+      "method": "GET",
+      "path": "/api/websites/9b4499bf-f086-4d1c-a374-dd8d5bf2822f/revenue/sessions",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/revenue/sessions",
+      "identity": "owner",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/revenue/sessions",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/revenue/stats",
+      "identity": "hostile",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/revenue/stats",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/revenue/stats",
+      "identity": "collaborator",
+      "method": "GET",
+      "path": "/api/websites/9b4499bf-f086-4d1c-a374-dd8d5bf2822f/revenue/stats",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/revenue/stats",
+      "identity": "owner",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/revenue/stats",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/segments",
+      "identity": "hostile",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/segments",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/segments",
+      "identity": "collaborator",
+      "method": "GET",
+      "path": "/api/websites/9b4499bf-f086-4d1c-a374-dd8d5bf2822f/segments",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/segments",
+      "identity": "owner",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/segments",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/segments/{segmentId}",
+      "identity": "hostile",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/segments/3087f8ee-9777-4a00-838c-1863f987ecfc",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/segments/{segmentId}",
+      "identity": "hostile-swap",
+      "method": "GET",
+      "path": "/api/websites/380e8218-6bc0-4f67-b0b8-756f31159a64/segments/3087f8ee-9777-4a00-838c-1863f987ecfc",
+      "status": 404,
+      "verdict": "pass",
+      "body": "{\"error\":{\"message\":\"Not found\",\"code\":\"not-found\",\"status\":404}}"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/segments/{segmentId}",
+      "identity": "collaborator",
+      "method": "GET",
+      "path": "/api/websites/9b4499bf-f086-4d1c-a374-dd8d5bf2822f/segments/c52bfb7f-72a7-460a-9d97-867a9065a17a",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/segments/{segmentId}",
+      "identity": "owner",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/segments/3087f8ee-9777-4a00-838c-1863f987ecfc",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/session-data-pivot",
+      "identity": "hostile",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/session-data-pivot",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/session-data-pivot",
+      "identity": "collaborator",
+      "method": "GET",
+      "path": "/api/websites/9b4499bf-f086-4d1c-a374-dd8d5bf2822f/session-data-pivot",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/session-data-pivot",
+      "identity": "owner",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/session-data-pivot",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/session-data/array-series",
+      "identity": "hostile",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/session-data/array-series",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/session-data/array-series",
+      "identity": "collaborator",
+      "method": "GET",
+      "path": "/api/websites/9b4499bf-f086-4d1c-a374-dd8d5bf2822f/session-data/array-series",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/session-data/array-series",
+      "identity": "owner",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/session-data/array-series",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/session-data/date-series",
+      "identity": "hostile",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/session-data/date-series",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/session-data/date-series",
+      "identity": "collaborator",
+      "method": "GET",
+      "path": "/api/websites/9b4499bf-f086-4d1c-a374-dd8d5bf2822f/session-data/date-series",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/session-data/date-series",
+      "identity": "owner",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/session-data/date-series",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/session-data/numeric-series",
+      "identity": "hostile",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/session-data/numeric-series",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/session-data/numeric-series",
+      "identity": "collaborator",
+      "method": "GET",
+      "path": "/api/websites/9b4499bf-f086-4d1c-a374-dd8d5bf2822f/session-data/numeric-series",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/session-data/numeric-series",
+      "identity": "owner",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/session-data/numeric-series",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/session-data/numeric-stats",
+      "identity": "hostile",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/session-data/numeric-stats",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/session-data/numeric-stats",
+      "identity": "collaborator",
+      "method": "GET",
+      "path": "/api/websites/9b4499bf-f086-4d1c-a374-dd8d5bf2822f/session-data/numeric-stats",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/session-data/numeric-stats",
+      "identity": "owner",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/session-data/numeric-stats",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/session-data/properties",
+      "identity": "hostile",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/session-data/properties",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/session-data/properties",
+      "identity": "collaborator",
+      "method": "GET",
+      "path": "/api/websites/9b4499bf-f086-4d1c-a374-dd8d5bf2822f/session-data/properties",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/session-data/properties",
+      "identity": "owner",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/session-data/properties",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/session-data/property-series",
+      "identity": "hostile",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/session-data/property-series",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/session-data/property-series",
+      "identity": "collaborator",
+      "method": "GET",
+      "path": "/api/websites/9b4499bf-f086-4d1c-a374-dd8d5bf2822f/session-data/property-series",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/session-data/property-series",
+      "identity": "owner",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/session-data/property-series",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/session-data/stats",
+      "identity": "hostile",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/session-data/stats",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/session-data/stats",
+      "identity": "collaborator",
+      "method": "GET",
+      "path": "/api/websites/9b4499bf-f086-4d1c-a374-dd8d5bf2822f/session-data/stats",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/session-data/stats",
+      "identity": "owner",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/session-data/stats",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/session-data/values",
+      "identity": "hostile",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/session-data/values",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/session-data/values",
+      "identity": "collaborator",
+      "method": "GET",
+      "path": "/api/websites/9b4499bf-f086-4d1c-a374-dd8d5bf2822f/session-data/values",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/session-data/values",
+      "identity": "owner",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/session-data/values",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/sessions",
+      "identity": "hostile",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/sessions",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/sessions",
+      "identity": "collaborator",
+      "method": "GET",
+      "path": "/api/websites/9b4499bf-f086-4d1c-a374-dd8d5bf2822f/sessions",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/sessions",
+      "identity": "owner",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/sessions",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/sessions/{sessionId}",
+      "identity": "hostile",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/sessions/73720aa7-24de-57cd-837d-d1008aa456a5",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/sessions/{sessionId}",
+      "identity": "hostile-swap",
+      "method": "GET",
+      "path": "/api/websites/380e8218-6bc0-4f67-b0b8-756f31159a64/sessions/73720aa7-24de-57cd-837d-d1008aa456a5",
+      "status": 404,
+      "verdict": "pass",
+      "body": "{\"error\":{\"message\":\"Not found\",\"code\":\"not-found\",\"status\":404}}"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/sessions/{sessionId}",
+      "identity": "collaborator",
+      "method": "GET",
+      "path": "/api/websites/9b4499bf-f086-4d1c-a374-dd8d5bf2822f/sessions/b826410e-2614-5bd3-afe5-c4e06ce89118",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/sessions/{sessionId}",
+      "identity": "owner",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/sessions/73720aa7-24de-57cd-837d-d1008aa456a5",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/sessions/{sessionId}/activity",
+      "identity": "hostile",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/sessions/73720aa7-24de-57cd-837d-d1008aa456a5/activity",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/sessions/{sessionId}/activity",
+      "identity": "hostile-swap",
+      "method": "GET",
+      "path": "/api/websites/380e8218-6bc0-4f67-b0b8-756f31159a64/sessions/73720aa7-24de-57cd-837d-d1008aa456a5/activity",
+      "status": 200,
+      "verdict": "pass",
+      "reason": "scoped_empty",
+      "shape": "[]",
+      "body": "[]",
+      "ownerBody": "[{\"createdAt\":\"2026-12-19T12:36:02.671Z\",\"urlPath\":\"/\",\"urlQuery\":\"\",\"referrerDomain\":null,\"eventId\":\"db99f498-3c48-4929-b576-691302c99bc2\",\"eventType\":1,\"eventName\":null,\"visitId\":\"fe917e47-fe35-5082-b4b4-fb43cc06b331\",\"hostname\":\"cc-probe.test\",\"hasData\":false}]"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/sessions/{sessionId}/activity",
+      "identity": "collaborator",
+      "method": "GET",
+      "path": "/api/websites/9b4499bf-f086-4d1c-a374-dd8d5bf2822f/sessions/b826410e-2614-5bd3-afe5-c4e06ce89118/activity",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/sessions/{sessionId}/activity",
+      "identity": "owner",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/sessions/73720aa7-24de-57cd-837d-d1008aa456a5/activity",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/sessions/{sessionId}/properties",
+      "identity": "hostile",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/sessions/73720aa7-24de-57cd-837d-d1008aa456a5/properties",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/sessions/{sessionId}/properties",
+      "identity": "hostile-swap",
+      "method": "GET",
+      "path": "/api/websites/380e8218-6bc0-4f67-b0b8-756f31159a64/sessions/73720aa7-24de-57cd-837d-d1008aa456a5/properties",
+      "status": 200,
+      "verdict": "pass",
+      "reason": "scoped_empty",
+      "shape": "[]",
+      "body": "[]",
+      "ownerBody": "[]"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/sessions/{sessionId}/properties",
+      "identity": "collaborator",
+      "method": "GET",
+      "path": "/api/websites/9b4499bf-f086-4d1c-a374-dd8d5bf2822f/sessions/b826410e-2614-5bd3-afe5-c4e06ce89118/properties",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/sessions/{sessionId}/properties",
+      "identity": "owner",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/sessions/73720aa7-24de-57cd-837d-d1008aa456a5/properties",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/sessions/{sessionId}/replays",
+      "identity": "hostile",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/sessions/73720aa7-24de-57cd-837d-d1008aa456a5/replays",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/sessions/{sessionId}/replays",
+      "identity": "hostile-swap",
+      "method": "GET",
+      "path": "/api/websites/380e8218-6bc0-4f67-b0b8-756f31159a64/sessions/73720aa7-24de-57cd-837d-d1008aa456a5/replays",
+      "status": 200,
+      "verdict": "pass",
+      "reason": "scoped_empty",
+      "shape": "{data, count, page, pageSize, isCapped}",
+      "body": "{\"data\":[],\"count\":0,\"page\":1,\"pageSize\":20,\"isCapped\":false}",
+      "ownerBody": "{\"data\":[],\"count\":0,\"page\":1,\"pageSize\":20,\"isCapped\":false}"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/sessions/{sessionId}/replays",
+      "identity": "collaborator",
+      "method": "GET",
+      "path": "/api/websites/9b4499bf-f086-4d1c-a374-dd8d5bf2822f/sessions/b826410e-2614-5bd3-afe5-c4e06ce89118/replays",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/sessions/{sessionId}/replays",
+      "identity": "owner",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/sessions/73720aa7-24de-57cd-837d-d1008aa456a5/replays",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/sessions/stats",
+      "identity": "hostile",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/sessions/stats",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/sessions/stats",
+      "identity": "collaborator",
+      "method": "GET",
+      "path": "/api/websites/9b4499bf-f086-4d1c-a374-dd8d5bf2822f/sessions/stats",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/sessions/stats",
+      "identity": "owner",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/sessions/stats",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/sessions/weekly",
+      "identity": "hostile",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/sessions/weekly",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/sessions/weekly",
+      "identity": "collaborator",
+      "method": "GET",
+      "path": "/api/websites/9b4499bf-f086-4d1c-a374-dd8d5bf2822f/sessions/weekly",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/sessions/weekly",
+      "identity": "owner",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/sessions/weekly",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/shares",
+      "identity": "hostile",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/shares",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/shares",
+      "identity": "collaborator",
+      "method": "GET",
+      "path": "/api/websites/9b4499bf-f086-4d1c-a374-dd8d5bf2822f/shares",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/shares",
+      "identity": "owner",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/shares",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/stats",
+      "identity": "hostile",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/stats",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/stats",
+      "identity": "collaborator",
+      "method": "GET",
+      "path": "/api/websites/9b4499bf-f086-4d1c-a374-dd8d5bf2822f/stats",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/stats",
+      "identity": "owner",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/stats",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/utm/metrics",
+      "identity": "hostile",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/utm/metrics",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/utm/metrics",
+      "identity": "collaborator",
+      "method": "GET",
+      "path": "/api/websites/9b4499bf-f086-4d1c-a374-dd8d5bf2822f/utm/metrics",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/utm/metrics",
+      "identity": "owner",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/utm/metrics",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/values",
+      "identity": "hostile",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/values",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/values",
+      "identity": "collaborator",
+      "method": "GET",
+      "path": "/api/websites/9b4499bf-f086-4d1c-a374-dd8d5bf2822f/values",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/values",
+      "identity": "owner",
+      "method": "GET",
+      "path": "/api/websites/ad05e7cd-7582-4eef-b43c-5c4aa74eb5e3/values",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "POST /api/admin/teams/{teamId}/2fa",
+      "identity": "hostile",
+      "method": "POST",
+      "path": "/api/admin/teams/b5f172d3-2bcc-4928-9e5d-5aa45cf49397/2fa",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "POST /api/admin/teams/{teamId}/2fa",
+      "identity": "collaborator",
+      "method": "POST",
+      "path": "/api/admin/teams/b5f172d3-2bcc-4928-9e5d-5aa45cf49397/2fa",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "POST /api/admin/users/{userId}/2fa",
+      "identity": "hostile",
+      "method": "POST",
+      "path": "/api/admin/users/0e3e7433-f7f1-4fe2-9902-907a79f3d71c/2fa",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "POST /api/admin/users/{userId}/2fa",
+      "identity": "collaborator",
+      "method": "POST",
+      "path": "/api/admin/users/0e3e7433-f7f1-4fe2-9902-907a79f3d71c/2fa",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "POST /api/share/id/{shareId}",
+      "identity": "hostile",
+      "method": "POST",
+      "path": "/api/share/id/db5f9de5-16a2-4d7a-a5d5-1338be4de15d",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "POST /api/share/id/{shareId}",
+      "identity": "collaborator",
+      "method": "POST",
+      "path": "/api/share/id/4179d871-f04f-484c-813a-8773e510b8cf",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "POST /api/share/id/{shareId}",
+      "identity": "owner",
+      "method": "POST",
+      "path": "/api/share/id/db5f9de5-16a2-4d7a-a5d5-1338be4de15d",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "POST /api/teams/{teamId}",
+      "identity": "hostile",
+      "method": "POST",
+      "path": "/api/teams/e84efa19-e2d9-4eae-88e7-b348b64435c8",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "POST /api/teams/{teamId}",
+      "identity": "collaborator",
+      "method": "POST",
+      "path": "/api/teams/e84efa19-e2d9-4eae-88e7-b348b64435c8",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "POST /api/teams/{teamId}",
+      "identity": "owner",
+      "method": "POST",
+      "path": "/api/teams/e84efa19-e2d9-4eae-88e7-b348b64435c8",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "POST /api/teams/{teamId}/users",
+      "identity": "hostile",
+      "method": "POST",
+      "path": "/api/teams/a9a75ead-e8fc-4c73-b3d2-9b1211acb561/users",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "POST /api/teams/{teamId}/users",
+      "identity": "collaborator",
+      "method": "POST",
+      "path": "/api/teams/a9a75ead-e8fc-4c73-b3d2-9b1211acb561/users",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "POST /api/teams/{teamId}/users",
+      "identity": "owner",
+      "method": "POST",
+      "path": "/api/teams/a9a75ead-e8fc-4c73-b3d2-9b1211acb561/users",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "POST /api/teams/{teamId}/users/{userId}",
+      "identity": "hostile",
+      "method": "POST",
+      "path": "/api/teams/117a2e5a-8e7e-441d-ae54-f277f44e7ae2/users/8154d4b5-b2f6-4b4d-aa10-f8aef96a57ca",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "POST /api/teams/{teamId}/users/{userId}",
+      "identity": "hostile-swap",
+      "method": "POST",
+      "path": "/api/teams/ba20acec-b1a9-470b-89b9-af67703cf371/users/8154d4b5-b2f6-4b4d-aa10-f8aef96a57ca",
+      "status": 400,
+      "verdict": "pass",
+      "reason": "scoped_rejected",
+      "body": "{\"error\":{\"message\":\"The User does not exists on this team.\",\"code\":\"bad-request\",\"status\":400}}",
+      "ownerBody": "{\"id\":\"5e850b51-796e-482f-9aa9-1b3841de89be\",\"teamId\":\"117a2e5a-8e7e-441d-ae54-f277f44e7ae2\",\"userId\":\"8154d4b5-b2f6-4b4d-aa10-f8aef96a57ca\",\"role\":\"team-member\",\"createdAt\":\"2026-12-19T12:36:13.935Z\",\"updatedAt\":\"2026-12-19T12:36:13.935Z\"}"
+    },
+    {
+      "rule": "POST /api/teams/{teamId}/users/{userId}",
+      "identity": "collaborator",
+      "method": "POST",
+      "path": "/api/teams/117a2e5a-8e7e-441d-ae54-f277f44e7ae2/users/8154d4b5-b2f6-4b4d-aa10-f8aef96a57ca",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "POST /api/teams/{teamId}/users/{userId}",
+      "identity": "owner",
+      "method": "POST",
+      "path": "/api/teams/117a2e5a-8e7e-441d-ae54-f277f44e7ae2/users/8154d4b5-b2f6-4b4d-aa10-f8aef96a57ca",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "POST /api/websites/{websiteId}",
+      "identity": "hostile",
+      "method": "POST",
+      "path": "/api/websites/7a884f73-49ef-488e-b35f-705f984761a7",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "POST /api/websites/{websiteId}",
+      "identity": "collaborator",
+      "method": "POST",
+      "path": "/api/websites/5335d297-9a83-4639-b1e6-983c6d5c949e",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "POST /api/websites/{websiteId}",
+      "identity": "owner",
+      "method": "POST",
+      "path": "/api/websites/7a884f73-49ef-488e-b35f-705f984761a7",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "POST /api/websites/{websiteId}/annotations",
+      "identity": "hostile",
+      "method": "POST",
+      "path": "/api/websites/25917d07-700e-44c2-a121-acb24f5db685/annotations",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "POST /api/websites/{websiteId}/annotations",
+      "identity": "collaborator",
+      "method": "POST",
+      "path": "/api/websites/9566601f-73d9-4d2e-b3e9-e62f8d1f567c/annotations",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "POST /api/websites/{websiteId}/annotations",
+      "identity": "owner",
+      "method": "POST",
+      "path": "/api/websites/25917d07-700e-44c2-a121-acb24f5db685/annotations",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "POST /api/websites/{websiteId}/annotations/{annotationId}",
+      "identity": "hostile",
+      "method": "POST",
+      "path": "/api/websites/d65adc45-ff5f-4913-8ca6-680294b3a052/annotations/803c2183-ff62-4e83-be17-71d1c646b6b7",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "POST /api/websites/{websiteId}/annotations/{annotationId}",
+      "identity": "hostile-swap",
+      "method": "POST",
+      "path": "/api/websites/cc3a35b5-d461-45b8-a363-ad60fb32e11c/annotations/803c2183-ff62-4e83-be17-71d1c646b6b7",
+      "status": 404,
+      "verdict": "pass",
+      "body": "{\"error\":{\"message\":\"Not found\",\"code\":\"not-found\",\"status\":404}}",
+      "ownerBody": "{\"id\":\"803c2183-ff62-4e83-be17-71d1c646b6b7\",\"websiteId\":\"d65adc45-ff5f-4913-8ca6-680294b3a052\",\"userId\":\"35527687-9937-4319-82ea-c8a3c192345e\",\"date\":\"2026-12-19T12:36:16.765Z\",\"allDay\":true,\"note\":\"cc-probe\",\"createdAt\":\"2026-12-19T12:36:16.785Z\",\"updatedAt\":\"2026-12-19T12:36:16.785Z\"}"
+    },
+    {
+      "rule": "POST /api/websites/{websiteId}/annotations/{annotationId}",
+      "identity": "collaborator",
+      "method": "POST",
+      "path": "/api/websites/fee3e283-62d6-499b-bdcd-98f4aebc1f6b/annotations/07886a72-c33e-4938-bc6d-4d7ed00e506b",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "POST /api/websites/{websiteId}/annotations/{annotationId}",
+      "identity": "owner",
+      "method": "POST",
+      "path": "/api/websites/d65adc45-ff5f-4913-8ca6-680294b3a052/annotations/803c2183-ff62-4e83-be17-71d1c646b6b7",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "POST /api/websites/{websiteId}/funnels",
+      "identity": "hostile",
+      "method": "POST",
+      "path": "/api/websites/d65cb26e-2df1-4dfe-b24d-3ad76d19f949/funnels",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "POST /api/websites/{websiteId}/funnels",
+      "identity": "collaborator",
+      "method": "POST",
+      "path": "/api/websites/96a48a7f-f1b1-45a2-a19b-4a3d4bf9156b/funnels",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "POST /api/websites/{websiteId}/funnels",
+      "identity": "owner",
+      "method": "POST",
+      "path": "/api/websites/d65cb26e-2df1-4dfe-b24d-3ad76d19f949/funnels",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "POST /api/websites/{websiteId}/funnels/{funnelId}",
+      "identity": "hostile",
+      "method": "POST",
+      "path": "/api/websites/85b742da-c9f9-4643-a9ea-fc09d1793a28/funnels/0d31de0f-ca7c-4950-9a49-0ea09b0a6cf0",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "POST /api/websites/{websiteId}/funnels/{funnelId}",
+      "identity": "hostile-swap",
+      "method": "POST",
+      "path": "/api/websites/e0b14384-b611-464d-91df-dbbeef994869/funnels/0d31de0f-ca7c-4950-9a49-0ea09b0a6cf0",
+      "status": 404,
+      "verdict": "pass",
+      "body": "{\"error\":{\"message\":\"Not found\",\"code\":\"not-found\",\"status\":404}}",
+      "ownerBody": "{\"id\":\"0d31de0f-ca7c-4950-9a49-0ea09b0a6cf0\",\"userId\":\"d2f47f65-3fcf-4bdc-97d5-540bad610a76\",\"websiteId\":\"85b742da-c9f9-4643-a9ea-fc09d1793a28\",\"type\":\"funnel\",\"name\":\"cc-probe\",\"description\":\"\",\"parameters\":{\"steps\":[{\"type\":\"path\",\"value\":\"/\"},{\"type\":\"path\",\"value\":\"/\"}],\"window\":60},\"createdAt\":\"2026-12-19T12:36:18.891Z\",\"updatedAt\":\"2026-12-19T12:36:18.891Z\"}"
+    },
+    {
+      "rule": "POST /api/websites/{websiteId}/funnels/{funnelId}",
+      "identity": "collaborator",
+      "method": "POST",
+      "path": "/api/websites/fb8cba5b-e54b-4cf0-9d8f-07e1d2c60f4f/funnels/0ca24292-bab2-4f93-a5a4-72d4da2e47ef",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "POST /api/websites/{websiteId}/funnels/{funnelId}",
+      "identity": "owner",
+      "method": "POST",
+      "path": "/api/websites/85b742da-c9f9-4643-a9ea-fc09d1793a28/funnels/0d31de0f-ca7c-4950-9a49-0ea09b0a6cf0",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "POST /api/websites/{websiteId}/goals",
+      "identity": "hostile",
+      "method": "POST",
+      "path": "/api/websites/99562597-0912-4fd9-9888-a7644faf8695/goals",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "POST /api/websites/{websiteId}/goals",
+      "identity": "collaborator",
+      "method": "POST",
+      "path": "/api/websites/ea9b4a25-af76-4d90-a913-a603712dadea/goals",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "POST /api/websites/{websiteId}/goals",
+      "identity": "owner",
+      "method": "POST",
+      "path": "/api/websites/99562597-0912-4fd9-9888-a7644faf8695/goals",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "POST /api/websites/{websiteId}/goals/{goalId}",
+      "identity": "hostile",
+      "method": "POST",
+      "path": "/api/websites/1f7a0a2f-bd96-4460-ad83-eb58f9300c74/goals/4d5a6fbc-ba81-4f1c-a03f-df04e642f6ee",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "POST /api/websites/{websiteId}/goals/{goalId}",
+      "identity": "hostile-swap",
+      "method": "POST",
+      "path": "/api/websites/acf8e2b2-b842-4a8b-947a-52b6e916eb5b/goals/4d5a6fbc-ba81-4f1c-a03f-df04e642f6ee",
+      "status": 404,
+      "verdict": "pass",
+      "body": "{\"error\":{\"message\":\"Not found\",\"code\":\"not-found\",\"status\":404}}",
+      "ownerBody": "{\"id\":\"4d5a6fbc-ba81-4f1c-a03f-df04e642f6ee\",\"userId\":\"db53c2b9-eaff-46db-87d8-12b7cbd4a99b\",\"websiteId\":\"1f7a0a2f-bd96-4460-ad83-eb58f9300c74\",\"type\":\"goal\",\"name\":\"cc-probe\",\"description\":\"\",\"parameters\":{\"type\":\"path\",\"value\":\"cc-probe\"},\"createdAt\":\"2026-12-19T12:36:20.292Z\",\"updatedAt\":\"2026-12-19T12:36:20.292Z\"}"
+    },
+    {
+      "rule": "POST /api/websites/{websiteId}/goals/{goalId}",
+      "identity": "collaborator",
+      "method": "POST",
+      "path": "/api/websites/f728b65c-6c6e-411f-8613-e7e56882929a/goals/175a9ab3-96c9-49c7-a204-b6e40b07b72a",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "POST /api/websites/{websiteId}/goals/{goalId}",
+      "identity": "owner",
+      "method": "POST",
+      "path": "/api/websites/1f7a0a2f-bd96-4460-ad83-eb58f9300c74/goals/4d5a6fbc-ba81-4f1c-a03f-df04e642f6ee",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "POST /api/websites/{websiteId}/reset",
+      "identity": "hostile",
+      "method": "POST",
+      "path": "/api/websites/2409025a-fa80-4cd2-9e42-7785f818ea29/reset",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "POST /api/websites/{websiteId}/reset",
+      "identity": "collaborator",
+      "method": "POST",
+      "path": "/api/websites/cda3e668-59f6-4ba7-81ac-3994b378e70c/reset",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "POST /api/websites/{websiteId}/reset",
+      "identity": "owner",
+      "method": "POST",
+      "path": "/api/websites/2409025a-fa80-4cd2-9e42-7785f818ea29/reset",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "POST /api/websites/{websiteId}/segments",
+      "identity": "hostile",
+      "method": "POST",
+      "path": "/api/websites/5d5453eb-2466-4e99-b68e-7aac3ee15ccc/segments",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "POST /api/websites/{websiteId}/segments",
+      "identity": "collaborator",
+      "method": "POST",
+      "path": "/api/websites/9ee57b70-316e-445d-b2a0-ebed8713ac76/segments",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "POST /api/websites/{websiteId}/segments",
+      "identity": "owner",
+      "method": "POST",
+      "path": "/api/websites/5d5453eb-2466-4e99-b68e-7aac3ee15ccc/segments",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "POST /api/websites/{websiteId}/segments/{segmentId}",
+      "identity": "hostile",
+      "method": "POST",
+      "path": "/api/websites/5c5dfaa9-990d-4ef2-9e1b-03fc68bc71d0/segments/326598b9-03c8-401b-b1a5-199a5bb93b09",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "POST /api/websites/{websiteId}/segments/{segmentId}",
+      "identity": "hostile-swap",
+      "method": "POST",
+      "path": "/api/websites/1ad0d655-542b-4630-b3ea-856877952f65/segments/326598b9-03c8-401b-b1a5-199a5bb93b09",
+      "status": 404,
+      "verdict": "pass",
+      "body": "{\"error\":{\"message\":\"Not found\",\"code\":\"not-found\",\"status\":404}}",
+      "ownerBody": "{\"id\":\"326598b9-03c8-401b-b1a5-199a5bb93b09\",\"websiteId\":\"5c5dfaa9-990d-4ef2-9e1b-03fc68bc71d0\",\"type\":\"segment\",\"name\":\"cc-probe\",\"parameters\":{},\"createdAt\":\"2026-12-19T12:36:23.073Z\",\"updatedAt\":\"2026-12-19T12:36:23.073Z\"}"
+    },
+    {
+      "rule": "POST /api/websites/{websiteId}/segments/{segmentId}",
+      "identity": "collaborator",
+      "method": "POST",
+      "path": "/api/websites/8b29d7e6-21bc-46f6-a0a4-18762778814e/segments/a714a71c-787c-4f58-9cf6-c25e18303eb5",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "POST /api/websites/{websiteId}/segments/{segmentId}",
+      "identity": "owner",
+      "method": "POST",
+      "path": "/api/websites/5c5dfaa9-990d-4ef2-9e1b-03fc68bc71d0/segments/326598b9-03c8-401b-b1a5-199a5bb93b09",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "POST /api/websites/{websiteId}/shares",
+      "identity": "hostile",
+      "method": "POST",
+      "path": "/api/websites/e45ee2d6-8806-4f09-9245-838ea7e1c26d/shares",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "POST /api/websites/{websiteId}/shares",
+      "identity": "collaborator",
+      "method": "POST",
+      "path": "/api/websites/f50dd513-0440-45c4-a6ed-d29e1dcced26/shares",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "POST /api/websites/{websiteId}/shares",
+      "identity": "owner",
+      "method": "POST",
+      "path": "/api/websites/e45ee2d6-8806-4f09-9245-838ea7e1c26d/shares",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "POST /api/websites/{websiteId}/transfer",
+      "identity": "hostile",
+      "method": "POST",
+      "path": "/api/websites/aa551c73-87f6-4800-b63e-e1e836f5e973/transfer",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "POST /api/websites/{websiteId}/transfer",
+      "identity": "collaborator",
+      "method": "POST",
+      "path": "/api/websites/23281c16-ee45-498f-8e89-0d199241cd8d/transfer",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "POST /api/websites/{websiteId}/transfer",
+      "identity": "owner",
+      "method": "POST",
+      "path": "/api/websites/aa551c73-87f6-4800-b63e-e1e836f5e973/transfer",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "DELETE /api/admin/users/{userId}/2fa",
+      "identity": "hostile",
+      "method": "DELETE",
+      "path": "/api/admin/users/c6674036-0df8-48b5-8916-c4dd5f462457/2fa",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "DELETE /api/admin/users/{userId}/2fa",
+      "identity": "collaborator",
+      "method": "DELETE",
+      "path": "/api/admin/users/c6674036-0df8-48b5-8916-c4dd5f462457/2fa",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "DELETE /api/share/id/{shareId}",
+      "identity": "hostile",
+      "method": "DELETE",
+      "path": "/api/share/id/cc532ace-a87f-4e60-8704-cec59aada7b8",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "DELETE /api/share/id/{shareId}",
+      "identity": "collaborator",
+      "method": "DELETE",
+      "path": "/api/share/id/d85609fe-a6ff-4b67-be56-b46106a2cce9",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "DELETE /api/share/id/{shareId}",
+      "identity": "owner",
+      "method": "DELETE",
+      "path": "/api/share/id/cc532ace-a87f-4e60-8704-cec59aada7b8",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "DELETE /api/teams/{teamId}",
+      "identity": "hostile",
+      "method": "DELETE",
+      "path": "/api/teams/ec43e1a6-e8ac-4e7f-8b5a-f792ccfe62e6",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "DELETE /api/teams/{teamId}",
+      "identity": "collaborator",
+      "method": "DELETE",
+      "path": "/api/teams/ec43e1a6-e8ac-4e7f-8b5a-f792ccfe62e6",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "DELETE /api/teams/{teamId}",
+      "identity": "owner",
+      "method": "DELETE",
+      "path": "/api/teams/ec43e1a6-e8ac-4e7f-8b5a-f792ccfe62e6",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "DELETE /api/teams/{teamId}/users/{userId}",
+      "identity": "hostile",
+      "method": "DELETE",
+      "path": "/api/teams/31825311-e199-4855-b748-823951f7b1aa/users/4ae90762-2afe-4ab2-a2bb-d6c251409efc",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "DELETE /api/teams/{teamId}/users/{userId}",
+      "identity": "hostile-swap",
+      "method": "DELETE",
+      "path": "/api/teams/4855eca0-8b65-4c12-bc8b-d9a3f6515b4d/users/4ae90762-2afe-4ab2-a2bb-d6c251409efc",
+      "status": 400,
+      "verdict": "pass",
+      "reason": "scoped_rejected",
+      "body": "{\"error\":{\"message\":\"The User does not exists on this team.\",\"code\":\"bad-request\",\"status\":400}}",
+      "ownerBody": "{\"id\":\"afa873ad-1bdd-4517-b378-ff30523e7c85\",\"teamId\":\"31825311-e199-4855-b748-823951f7b1aa\",\"userId\":\"4ae90762-2afe-4ab2-a2bb-d6c251409efc\",\"role\":\"team-member\",\"createdAt\":\"2026-12-19T12:36:30.099Z\",\"updatedAt\":\"2026-12-19T12:36:30.099Z\"}"
+    },
+    {
+      "rule": "DELETE /api/teams/{teamId}/users/{userId}",
+      "identity": "owner",
+      "method": "DELETE",
+      "path": "/api/teams/31825311-e199-4855-b748-823951f7b1aa/users/4ae90762-2afe-4ab2-a2bb-d6c251409efc",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "DELETE /api/websites/{websiteId}",
+      "identity": "hostile",
+      "method": "DELETE",
+      "path": "/api/websites/6a15e540-0d65-4ea1-a521-7a838dd600f5",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "DELETE /api/websites/{websiteId}",
+      "identity": "collaborator",
+      "method": "DELETE",
+      "path": "/api/websites/b469c250-ddca-47a3-8d6f-aa9df7b90ba1",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "DELETE /api/websites/{websiteId}",
+      "identity": "owner",
+      "method": "DELETE",
+      "path": "/api/websites/6a15e540-0d65-4ea1-a521-7a838dd600f5",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "DELETE /api/websites/{websiteId}/annotations/{annotationId}",
+      "identity": "hostile",
+      "method": "DELETE",
+      "path": "/api/websites/504521fe-1824-4fd4-94e2-8dbb2d3320e4/annotations/a1dd47bc-688a-4165-a237-6811b47973df",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "DELETE /api/websites/{websiteId}/annotations/{annotationId}",
+      "identity": "hostile-swap",
+      "method": "DELETE",
+      "path": "/api/websites/c09011cc-3d43-4573-b183-d2df766cca1e/annotations/a1dd47bc-688a-4165-a237-6811b47973df",
+      "status": 404,
+      "verdict": "pass",
+      "body": "{\"error\":{\"message\":\"Not found\",\"code\":\"not-found\",\"status\":404}}",
+      "ownerBody": "{\"id\":\"a1dd47bc-688a-4165-a237-6811b47973df\",\"websiteId\":\"504521fe-1824-4fd4-94e2-8dbb2d3320e4\",\"userId\":\"510027d8-e12e-4208-91f2-fb1070f72537\",\"date\":\"2026-12-19T12:36:32.247Z\",\"allDay\":true,\"note\":\"cc-probe\",\"createdAt\":\"2026-12-19T12:36:32.264Z\",\"updatedAt\":\"2026-12-19T12:36:32.264Z\"}"
+    },
+    {
+      "rule": "DELETE /api/websites/{websiteId}/annotations/{annotationId}",
+      "identity": "collaborator",
+      "method": "DELETE",
+      "path": "/api/websites/3bebd71b-e4e6-4242-80dc-896ff132d5be/annotations/ada02340-62e9-402e-b3b1-1db29a72b890",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "DELETE /api/websites/{websiteId}/annotations/{annotationId}",
+      "identity": "owner",
+      "method": "DELETE",
+      "path": "/api/websites/504521fe-1824-4fd4-94e2-8dbb2d3320e4/annotations/a1dd47bc-688a-4165-a237-6811b47973df",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "DELETE /api/websites/{websiteId}/funnels/{funnelId}",
+      "identity": "hostile",
+      "method": "DELETE",
+      "path": "/api/websites/7551a037-13dc-4b4a-80ab-529d6c513c62/funnels/bf6302c7-a4c1-43fe-b0d1-49d98a262655",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "DELETE /api/websites/{websiteId}/funnels/{funnelId}",
+      "identity": "hostile-swap",
+      "method": "DELETE",
+      "path": "/api/websites/6ba6c972-c847-4c31-884e-9b57db85dfea/funnels/bf6302c7-a4c1-43fe-b0d1-49d98a262655",
+      "status": 404,
+      "verdict": "pass",
+      "body": "{\"error\":{\"message\":\"Not found\",\"code\":\"not-found\",\"status\":404}}",
+      "ownerBody": "{\"id\":\"bf6302c7-a4c1-43fe-b0d1-49d98a262655\",\"userId\":\"f184b073-fe89-48d0-8976-b20b77a5ca39\",\"websiteId\":\"7551a037-13dc-4b4a-80ab-529d6c513c62\",\"type\":\"funnel\",\"name\":\"cc-probe\",\"description\":\"\",\"parameters\":{\"steps\":[{\"type\":\"path\",\"value\":\"/\"},{\"type\":\"path\",\"value\":\"/\"}],\"window\":60},\"createdAt\":\"2026-12-19T12:36:32.966Z\",\"updatedAt\":\"2026-12-19T12:36:32.966Z\"}"
+    },
+    {
+      "rule": "DELETE /api/websites/{websiteId}/funnels/{funnelId}",
+      "identity": "collaborator",
+      "method": "DELETE",
+      "path": "/api/websites/ed987507-d628-4f94-98a9-c340e754b887/funnels/397937d1-a246-4889-98fc-db0a7121edbb",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "DELETE /api/websites/{websiteId}/funnels/{funnelId}",
+      "identity": "owner",
+      "method": "DELETE",
+      "path": "/api/websites/7551a037-13dc-4b4a-80ab-529d6c513c62/funnels/bf6302c7-a4c1-43fe-b0d1-49d98a262655",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "DELETE /api/websites/{websiteId}/goals/{goalId}",
+      "identity": "hostile",
+      "method": "DELETE",
+      "path": "/api/websites/0ac21f93-bd37-4b30-870a-108162622779/goals/e8cbd7d9-5cf3-453d-9da9-f90b41c4b709",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "DELETE /api/websites/{websiteId}/goals/{goalId}",
+      "identity": "hostile-swap",
+      "method": "DELETE",
+      "path": "/api/websites/1f28905a-7648-4b4e-bf99-d3f22e6e481a/goals/e8cbd7d9-5cf3-453d-9da9-f90b41c4b709",
+      "status": 404,
+      "verdict": "pass",
+      "body": "{\"error\":{\"message\":\"Not found\",\"code\":\"not-found\",\"status\":404}}",
+      "ownerBody": "{\"id\":\"e8cbd7d9-5cf3-453d-9da9-f90b41c4b709\",\"userId\":\"7ac6ef46-aa1a-4b82-adc1-c1cef505755d\",\"websiteId\":\"0ac21f93-bd37-4b30-870a-108162622779\",\"type\":\"goal\",\"name\":\"cc-probe\",\"description\":\"\",\"parameters\":{\"type\":\"path\",\"value\":\"cc-probe\"},\"createdAt\":\"2026-12-19T12:36:33.679Z\",\"updatedAt\":\"2026-12-19T12:36:33.679Z\"}"
+    },
+    {
+      "rule": "DELETE /api/websites/{websiteId}/goals/{goalId}",
+      "identity": "collaborator",
+      "method": "DELETE",
+      "path": "/api/websites/41c3a7e7-8d8d-460a-b302-6c8a3100e679/goals/c23ffdad-3236-4195-ad6f-ea5450122410",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "DELETE /api/websites/{websiteId}/goals/{goalId}",
+      "identity": "owner",
+      "method": "DELETE",
+      "path": "/api/websites/0ac21f93-bd37-4b30-870a-108162622779/goals/e8cbd7d9-5cf3-453d-9da9-f90b41c4b709",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "DELETE /api/websites/{websiteId}/segments/{segmentId}",
+      "identity": "hostile",
+      "method": "DELETE",
+      "path": "/api/websites/483f2778-ca82-4063-825b-4ac2a5f08074/segments/c27cd77a-bad3-40dd-a310-130c12e77ac4",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "DELETE /api/websites/{websiteId}/segments/{segmentId}",
+      "identity": "hostile-swap",
+      "method": "DELETE",
+      "path": "/api/websites/7fee32fc-0af7-409a-bcfe-2d74a50240ab/segments/c27cd77a-bad3-40dd-a310-130c12e77ac4",
+      "status": 404,
+      "verdict": "pass",
+      "body": "{\"error\":{\"message\":\"Not found\",\"code\":\"not-found\",\"status\":404}}",
+      "ownerBody": "{\"id\":\"c27cd77a-bad3-40dd-a310-130c12e77ac4\",\"websiteId\":\"483f2778-ca82-4063-825b-4ac2a5f08074\",\"type\":\"segment\",\"name\":\"cc-probe\",\"parameters\":{},\"createdAt\":\"2026-12-19T12:36:34.383Z\",\"updatedAt\":\"2026-12-19T12:36:34.383Z\"}"
+    },
+    {
+      "rule": "DELETE /api/websites/{websiteId}/segments/{segmentId}",
+      "identity": "collaborator",
+      "method": "DELETE",
+      "path": "/api/websites/4ee7206a-f486-4433-ba9b-58f06b94b9f5/segments/f787d4c2-0ff0-4e63-91ac-c3013ec43749",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "DELETE /api/websites/{websiteId}/segments/{segmentId}",
+      "identity": "owner",
+      "method": "DELETE",
+      "path": "/api/websites/483f2778-ca82-4063-825b-4ac2a5f08074/segments/c27cd77a-bad3-40dd-a310-130c12e77ac4",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "DELETE /api/websites/{websiteId}/sessions/{sessionId}",
+      "identity": "hostile",
+      "method": "DELETE",
+      "path": "/api/websites/ee5849e5-d569-4816-8d98-cbfb85513ed1/sessions/6a0ff941-fdc6-5c57-87ec-0c3bf38b689a",
+      "status": 401,
+      "verdict": "pass"
+    },
+    {
+      "rule": "DELETE /api/websites/{websiteId}/sessions/{sessionId}",
+      "identity": "hostile-swap",
+      "method": "DELETE",
+      "path": "/api/websites/81ce8a9b-6d71-43f5-b06e-a965f5a1950f/sessions/6a0ff941-fdc6-5c57-87ec-0c3bf38b689a",
+      "status": 404,
+      "verdict": "pass",
+      "body": "{\"error\":{\"message\":\"Not found\",\"code\":\"not-found\",\"status\":404}}",
+      "ownerBody": "{\"id\":\"6a0ff941-fdc6-5c57-87ec-0c3bf38b689a\",\"websiteId\":\"ee5849e5-d569-4816-8d98-cbfb85513ed1\",\"browser\":\"chrome\",\"os\":\"Mac OS\",\"device\":\"laptop\",\"screen\":\"1920x1080\",\"language\":\"en-US\",\"country\":null,\"region\":null,\"city\":null,\"referrerDomain\":null,\"firstAt\":\"2026-12-19T12:36:35.122Z\",\"lastAt\":\"2026-12-19T12:36:35.122Z\",\"visits\":1,\"views\":\"1\",\"events\":\"0\",\"totaltime\":\"0\",\"canDelete\":true,\"distinctIds\":[],\"stitchedSessionCount\":1}"
+    },
+    {
+      "rule": "DELETE /api/websites/{websiteId}/sessions/{sessionId}",
+      "identity": "collaborator",
+      "method": "DELETE",
+      "path": "/api/websites/879e8521-eca1-46a5-8c79-de273d0aafa7/sessions/923e8699-4682-5b22-aef1-7e01f4da807e",
+      "status": 200,
+      "verdict": "pass"
+    },
+    {
+      "rule": "DELETE /api/websites/{websiteId}/sessions/{sessionId}",
+      "identity": "owner",
+      "method": "DELETE",
+      "path": "/api/websites/ee5849e5-d569-4816-8d98-cbfb85513ed1/sessions/6a0ff941-fdc6-5c57-87ec-0c3bf38b689a",
+      "status": 200,
+      "verdict": "pass"
+    }
+  ],
+  "unprobed": [
+    {
+      "rule": "GET /api/websites/{websiteId}/errors/{issueId}",
+      "verdict": "skipped",
+      "reason": "path needs ids the seed does not provide: issueId"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/errors/{issueId}/events",
+      "verdict": "skipped",
+      "reason": "path needs ids the seed does not provide: issueId"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/errors/{issueId}/events/{eventId}",
+      "verdict": "skipped",
+      "reason": "path needs ids the seed does not provide: issueId"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/errors/{issueId}/values",
+      "verdict": "skipped",
+      "reason": "path needs ids the seed does not provide: issueId"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/replays/{replayId}",
+      "verdict": "skipped",
+      "reason": "path needs ids the seed does not provide: replayId"
+    },
+    {
+      "rule": "GET /api/websites/{websiteId}/replays/saved/{replayId}",
+      "verdict": "skipped",
+      "reason": "path needs ids the seed does not provide: replayId"
+    },
+    {
+      "rule": "POST /api/boards/{boardId}",
+      "verdict": "skipped",
+      "reason": "rule is escalated, not probeable"
+    },
+    {
+      "rule": "POST /api/boards/{boardId}/clone",
+      "verdict": "skipped",
+      "reason": "rule is escalated, not probeable"
+    },
+    {
+      "rule": "POST /api/boards/{boardId}/shares",
+      "verdict": "skipped",
+      "reason": "rule is escalated, not probeable"
+    },
+    {
+      "rule": "POST /api/links/{linkId}",
+      "verdict": "skipped",
+      "reason": "rule is escalated, not probeable"
+    },
+    {
+      "rule": "POST /api/links/{linkId}/shares",
+      "verdict": "skipped",
+      "reason": "rule is escalated, not probeable"
+    },
+    {
+      "rule": "POST /api/pixels/{pixelId}",
+      "verdict": "skipped",
+      "reason": "rule is escalated, not probeable"
+    },
+    {
+      "rule": "POST /api/pixels/{pixelId}/shares",
+      "verdict": "skipped",
+      "reason": "rule is escalated, not probeable"
+    },
+    {
+      "rule": "POST /api/users/{userId}",
+      "verdict": "skipped",
+      "reason": "rule is escalated, not probeable"
+    },
+    {
+      "rule": "PATCH /api/websites/{websiteId}/errors/{issueId}",
+      "verdict": "skipped",
+      "reason": "path needs ids the seed does not provide: issueId"
+    },
+    {
+      "rule": "POST /api/websites/{websiteId}/replays/saved/{replayId}",
+      "verdict": "skipped",
+      "reason": "path needs ids the seed does not provide: replayId"
+    },
+    {
+      "rule": "DELETE /api/boards/{boardId}",
+      "verdict": "skipped",
+      "reason": "rule is escalated, not probeable"
+    },
+    {
+      "rule": "DELETE /api/links/{linkId}",
+      "verdict": "skipped",
+      "reason": "rule is escalated, not probeable"
+    },
+    {
+      "rule": "DELETE /api/me/api-keys/{keyId}",
+      "verdict": "skipped",
+      "reason": "rule is escalated, not probeable"
+    },
+    {
+      "rule": "DELETE /api/pixels/{pixelId}",
+      "verdict": "skipped",
+      "reason": "rule is escalated, not probeable"
+    },
+    {
+      "rule": "DELETE /api/users/{userId}",
+      "verdict": "skipped",
+      "reason": "rule is escalated, not probeable"
+    }
+  ]
+}

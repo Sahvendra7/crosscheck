@@ -1,0 +1,49 @@
+diff --git a/src/app/api/websites/[websiteId]/segments/[segmentId]/route.ts b/src/app/api/websites/[websiteId]/segments/[segmentId]/route.ts
+index b51f783..5340d4d 100644
+--- a/src/app/api/websites/[websiteId]/segments/[segmentId]/route.ts
++++ b/src/app/api/websites/[websiteId]/segments/[segmentId]/route.ts
+@@ -3,7 +3,7 @@ import { parseRequest } from '@/lib/request';
+ import { json, notFound, ok, unauthorized } from '@/lib/response';
+ import { anyObjectParam, segmentTypeParam } from '@/lib/schema';
+ import { canDeleteWebsite, canUpdateWebsite, canViewWebsite } from '@/permissions';
+-import { deleteSegment, getSegment, updateSegment } from '@/queries/prisma';
++import { deleteSegment, getWebsiteSegment, updateSegment } from '@/queries/prisma';
+ 
+ export async function GET(
+   request: Request,
+@@ -17,12 +17,16 @@ export async function GET(
+ 
+   const { websiteId, segmentId } = await params;
+ 
+-  const segment = await getSegment(segmentId);
++  const segment = await getWebsiteSegment(websiteId, segmentId);
+ 
+   if (websiteId && !(await canViewWebsite(auth, websiteId))) {
+     return unauthorized();
+   }
+ 
++  if (!segment) {
++    return notFound();
++  }
++
+   return json(segment);
+ }
+ 
+@@ -45,7 +49,7 @@ export async function POST(
+   const { websiteId, segmentId } = await params;
+   const { type, name, parameters } = body;
+ 
+-  const segment = await getSegment(segmentId);
++  const segment = await getWebsiteSegment(websiteId, segmentId);
+ 
+   if (!segment) {
+     return notFound();
+@@ -76,7 +80,7 @@ export async function DELETE(
+ 
+   const { websiteId, segmentId } = await params;
+ 
+-  const segment = await getSegment(segmentId);
++  const segment = await getWebsiteSegment(websiteId, segmentId);
+ 
+   if (!segment) {
+     return notFound();

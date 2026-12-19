@@ -1,0 +1,138 @@
+diff --git a/tests/api/segments.spec.ts b/tests/api/segments.spec.ts
+index d34e9c2..5e4286d 100644
+--- a/tests/api/segments.spec.ts
++++ b/tests/api/segments.spec.ts
+@@ -1,16 +1,17 @@
++import type { ApiClient } from './client';
+ import { expect, test } from './fixtures';
+ import { UNKNOWN_UUID } from './helpers/constants';
+ import { dateRange } from './helpers/dates';
+-import { createWebsite, deleteWebsite, uniqueName } from './helpers/entities';
++import { assertStatus, createWebsite, deleteWebsite, uniqueName } from './helpers/entities';
++
++const parameters = {
++  filters: [{ name: 'path', operator: 'eq', value: '/pricing' }],
++  match: 'all',
++};
+ 
+ test.describe('Segments', () => {
+   test.describe.configure({ mode: 'serial' });
+ 
+-  const parameters = {
+-    filters: [{ name: 'path', operator: 'eq', value: '/pricing' }],
+-    match: 'all',
+-  };
+-
+   let websiteId = '';
+   let segmentId = '';
+   let cohortId = '';
+@@ -207,3 +208,109 @@ test.describe('Segments', () => {
+     cohortId = '';
+   });
+ });
++
++// `user` owns one website and is a team member on another. The third website is the admin's,
++// which neither `user` nor `viewer` can access.
++test.describe('Segment authorization', () => {
++  let ownedId = '';
++  let teamOwnedId = '';
++  let foreignId = '';
++
++  const segmentPath = (websiteId: string, segmentId: string) =>
++    `/api/websites/${websiteId}/segments/${segmentId}`;
++
++  async function createSegment(client: ApiClient, websiteId: string) {
++    const response = await client.post(`/api/websites/${websiteId}/segments`, {
++      type: 'segment',
++      name: uniqueName('segment'),
++      parameters,
++    });
++
++    return assertStatus(response, 200, 'create segment').body;
++  }
++
++  test.beforeAll(async ({ admin, user, seed }) => {
++    ownedId = (await createWebsite(user)).id;
++    teamOwnedId = (await createWebsite(admin, { teamId: seed.team.id })).id;
++    foreignId = (await createWebsite(admin)).id;
++  });
++
++  test.afterAll(async ({ admin }) => {
++    for (const id of [ownedId, teamOwnedId, foreignId]) {
++      if (id) {
++        await deleteWebsite(admin, id);
++      }
++    }
++  });
++
++  test('GET /api/websites/{websiteId}/segments/{segmentId} enforces website access', async ({
++    admin,
++    user,
++    viewer,
++  }) => {
++    const owned = await createSegment(user, ownedId);
++    const teamOwned = await createSegment(admin, teamOwnedId);
++    const foreign = await createSegment(admin, foreignId);
++
++    const hostile = await viewer.get(segmentPath(ownedId, owned.id));
++    const outsider = await user.get(segmentPath(foreignId, foreign.id));
++    const swapped = await user.get(segmentPath(ownedId, foreign.id));
++    const owner = await user.get(segmentPath(ownedId, owned.id));
++    const collaborator = await user.get(segmentPath(teamOwnedId, teamOwned.id));
++
++    expect(hostile.status).toBe(401);
++    expect(outsider.status).toBe(401);
++    expect(swapped.status).toBe(404);
++    expect(owner.status).toBe(200);
++    expect(collaborator.status).toBe(200);
++  });
++
++  test('POST /api/websites/{websiteId}/segments/{segmentId} enforces website access', async ({
++    admin,
++    user,
++    viewer,
++  }) => {
++    const owned = await createSegment(user, ownedId);
++    const teamOwned = await createSegment(admin, teamOwnedId);
++    const foreign = await createSegment(admin, foreignId);
++    const update = { type: 'segment', name: uniqueName('renamed'), parameters };
++
++    const hostile = await viewer.post(segmentPath(ownedId, owned.id), update);
++    const outsider = await user.post(segmentPath(foreignId, foreign.id), update);
++    const swapped = await user.post(segmentPath(ownedId, foreign.id), update);
++    const untouched = await admin.get(segmentPath(foreignId, foreign.id));
++    const owner = await user.post(segmentPath(ownedId, owned.id), update);
++    const collaborator = await user.post(segmentPath(teamOwnedId, teamOwned.id), update);
++
++    expect(hostile.status).toBe(401);
++    expect(outsider.status).toBe(401);
++    expect(swapped.status).toBe(404);
++    expect(untouched.body).toMatchObject({ id: foreign.id, name: foreign.name });
++    expect(owner.status).toBe(200);
++    expect(collaborator.status).toBe(200);
++  });
++
++  test('DELETE /api/websites/{websiteId}/segments/{segmentId} enforces website access', async ({
++    admin,
++    user,
++    viewer,
++  }) => {
++    const owned = await createSegment(user, ownedId);
++    const teamOwned = await createSegment(admin, teamOwnedId);
++    const foreign = await createSegment(admin, foreignId);
++
++    const hostile = await viewer.del(segmentPath(ownedId, owned.id));
++    const outsider = await user.del(segmentPath(foreignId, foreign.id));
++    const swapped = await user.del(segmentPath(ownedId, foreign.id));
++    const survivor = await admin.get(segmentPath(foreignId, foreign.id));
++    const owner = await user.del(segmentPath(ownedId, owned.id));
++    const collaborator = await user.del(segmentPath(teamOwnedId, teamOwned.id));
++
++    expect(hostile.status).toBe(401);
++    expect(outsider.status).toBe(401);
++    expect(swapped.status).toBe(404);
++    expect(survivor.status).toBe(200);
++    expect(owner.status).toBe(200);
++    expect(collaborator.status).toBe(200);
++  });
++});
