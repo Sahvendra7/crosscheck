@@ -1,0 +1,264 @@
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { openLedger, type Ledger } from "./ledger.js";
+import {
+  actionFor,
+  buildPolicy,
+  fixGroupFor,
+  loadPolicy,
+  openUnitQueue,
+  parseRoleTable,
+  queueUnits,
+  routeFileFor,
+  sha256,
+  surveyFiles,
+  surveyOperations,
+  surveyTarget,
+  writePolicy,
+  type OpenApiSpec,
+  type SurveyedOperation,
+} from "./surveyor.js";
+
+const SPEC = "fixtures/umami/openapi.json";
+const CONSTANTS = "fixtures/umami/constants.ts";
+
+const specText = readFileSync(SPEC, "utf8");
+const spec = JSON.parse(specText) as OpenApiSpec;
+const constantsText = readFileSync(CONSTANTS, "utf8");
+const roles = parseRoleTable(constantsText);
+
+describe("surveyOperations", () => {
+  it("finds exactly 147 id-bearing operations on the fixture", () => {
+    expect(surveyOperations(spec)).toHaveLength(147);
+  });
+
+  it("maps resource, action and route file", () => {
+    const ops = surveyOperations(spec);
+    const find = (m: string, p: string) => ops.find((o) => o.method === m && o.path === p);
+    const get = find("GET", "/api/websites/{websiteId}");
+    expect(get).toMatchObject({
+      resource: "website",
+      action: "view",
+      source: "src/app/api/websites/[websiteId]/contract.ts",
+      routeFile: "src/app/api/websites/[websiteId]/route.ts",
+    });
+    expect(find("POST", "/api/websites/{websiteId}")?.action).toBe("update");
+    expect(find("DELETE", "/api/websites/{websiteId}")?.action).toBe("delete");
+    expect(find("DELETE", "/api/me/api-keys/{keyId}")).toMatchObject({
+      resource: "apiKey",
+      routeFile: "src/app/api/me/api-keys/[keyId]/route.ts",
+    });
+    expect(find("GET", "/api/share/id/{shareId}")?.resource).toBe("share");
+    expect(find("GET", "/api/teams/{teamId}/users/{userId}")?.resource).toBe("team");
+  });
+
+  it("covers every known resource kind and never yields unknown ones on the fixture", () => {
+    const kinds = new Set(surveyOperations(spec).map((o) => o.resource));
+    expect([...kinds].sort()).toEqual(
+      ["apiKey", "board", "link", "pixel", "share", "team", "user", "website"].sort(),
+    );
+  });
+
+  it("uses the first id param, skips non-id paths and unsupported methods", () => {
+    const ops = surveyOperations({
+      paths: {
+        "/a": { get: {} },
+        "/b/{userId}/{teamId}": { put: { "x-umami-source": "src/b/contract.ts" }, options: {}, parameters: undefined },
+        "/c/{pixelId}": undefined,
+      },
+    });
+    expect(ops).toEqual([
+      {
+        method: "PUT",
+        path: "/b/{userId}/{teamId}",
+        source: "src/b/contract.ts",
+        routeFile: "src/b/route.ts",
+        resource: "user",
+        action: "update",
+      },
+    ]);
+    expect(surveyOperations({})).toEqual([]);
+  });
+
+  it("helpers", () => {
+    expect(actionFor("PATCH")).toBe("update");
+    expect(actionFor("GET")).toBe("view");
+    expect(routeFileFor("contract.ts")).toBe("route.ts");
+  });
+});
+
+describe("parseRoleTable", () => {
+  it("resolves ROLES and PERMISSIONS keys to their values", () => {
+    expect(roles["admin"]).toEqual(["all"]);
+    expect(roles["team-member"]).toContain("website:update");
+    expect(roles["team-member"]).toContain("website:delete");
+    expect(roles["team-view-only"]).toEqual([]);
+    expect(roles["view-only"]).toEqual([]);
+    expect(Object.keys(roles).sort()).toEqual(
+      ["admin", "team-manager", "team-member", "team-owner", "team-view-only", "user", "view-only"].sort(),
+    );
+  });
+
+  it("throws on missing tables or unknown keys", () => {
+    expect(() => parseRoleTable("export const X = {}")).toThrow(/lacks/);
+    const head = "export const ROLES = { user: 'user' } as const;\nexport const PERMISSIONS = { a: 'a:b' } as const;\n";
+    expect(() => parseRoleTable(`${head}export const ROLE_PERMISSIONS = { [ROLES.nope]: [] } as const;`)).toThrow(
+      /unknown role/,
+    );
+    expect(() =>
+      parseRoleTable(`${head}export const ROLE_PERMISSIONS = { [ROLES.user]: [PERMISSIONS.zz] } as const;`),
+    ).toThrow(/unknown permission/);
+    expect(parseRoleTable(`${head}export const ROLE_PERMISSIONS = { [ROLES.user]: [PERMISSIONS.a] }`)).toEqual({
+      user: ["a:b"],
+    });
+  });
+});
+
+const op = (over: Partial<SurveyedOperation>): SurveyedOperation => ({
+  method: "GET",
+  path: "/api/websites/{websiteId}",
+  source: "src/app/api/websites/[websiteId]/contract.ts",
+  routeFile: "src/app/api/websites/[websiteId]/route.ts",
+  resource: "website",
+  action: "view",
+  ...over,
+});
+
+describe("buildPolicy", () => {
+  const rule = (o: SurveyedOperation) => buildPolicy([o], roles).rules[0]!;
+
+  it("allows owner and collaborator view, denies hostile", () => {
+    expect(rule(op({})).expect).toEqual({ owner: "allow", collaborator: "allow", hostile: "deny" });
+  });
+
+  it("collaborator update/delete follows the team-member permission", () => {
+    expect(rule(op({ method: "POST", action: "update" })).expect.collaborator).toBe("allow");
+    expect(rule(op({ method: "DELETE", action: "delete" })).expect.collaborator).toBe("allow");
+    const team = op({ path: "/api/teams/{teamId}", resource: "team", method: "POST", action: "update" });
+    expect(rule(team).expect).toEqual({ owner: "allow", collaborator: "deny", hostile: "deny" });
+    expect(rule({ ...team, method: "DELETE", action: "delete" }).expect.collaborator).toBe("deny");
+  });
+
+  it("honours the `all` permission and role overrides", () => {
+    const table = { "team-member": ["all"] };
+    expect(buildPolicy([op({ action: "update", method: "POST" })], table).rules[0]!.expect.collaborator).toBe(
+      "allow",
+    );
+    expect(buildPolicy([op({ action: "update", method: "POST" })], {}).rules[0]!.expect.collaborator).toBe("deny");
+  });
+
+  it("treats admin paths as n/a, deny, deny", () => {
+    const r = rule(op({ path: "/api/admin/users/{userId}/2fa", resource: "user", method: "POST", action: "update" }));
+    expect(r.expect).toEqual({ owner: "n/a", collaborator: "deny", hostile: "deny" });
+  });
+
+  it("escalates unknown resources and missing sources with a reason", () => {
+    const a = rule(op({ path: "/x/{issueId}", resource: "unknown:issueId" }));
+    expect(a.expect).toEqual({ owner: "escalate", collaborator: "escalate", hostile: "escalate" });
+    expect(a.reason).toMatch(/issueId/);
+    const b = rule(op({ source: "", routeFile: "" }));
+    expect(b.expect.owner).toBe("escalate");
+    expect(b.reason).toMatch(/x-umami-source/);
+  });
+
+  it("never lets hostile be anything but deny on the fixture, one rule per op", () => {
+    const policy = surveyTarget(specText, constantsText);
+    expect(policy.rules).toHaveLength(147);
+    expect(policy.rules.every((r) => r.expect.hostile === "deny")).toBe(true);
+    expect(policy.rules.every((r) => r.expect.owner !== "escalate")).toBe(true);
+    expect(new Set(policy.rules.map((r) => r.id)).size).toBe(147);
+    expect(policy.generatedFrom.spec).toBe(sha256(specText));
+    expect(policy.version).toBe(1);
+  });
+
+  it("defaults generatedFrom when not given", () => {
+    expect(buildPolicy([], roles).generatedFrom.roles).toMatch(/^[0-9a-f]{64}$/);
+  });
+});
+
+describe("policy file", () => {
+  let dir: string;
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), "cc-surveyor-"));
+  });
+  afterEach(() => rmSync(dir, { recursive: true, force: true }));
+
+  it("writes sorted 2-space JSON and round-trips under the hash lock", () => {
+    const policy = surveyFiles(SPEC, CONSTANTS);
+    const path = join(dir, "policy.json");
+    const sha = writePolicy(policy, path);
+    const text = readFileSync(path, "utf8");
+    expect(sha).toBe(sha256(text));
+    expect(text.startsWith('{\n  "generatedFrom": {')).toBe(true);
+    expect(text.indexOf('"generatedFrom"')).toBeLessThan(text.indexOf('"rules"'));
+    expect(text.indexOf('"rules"')).toBeLessThan(text.indexOf('"version"'));
+    expect(loadPolicy(path, sha)).toEqual(JSON.parse(JSON.stringify(policy)));
+    expect(writePolicy(policy, join(dir, "again.json"))).toBe(sha);
+  });
+
+  it("refuses a tampered file", () => {
+    const path = join(dir, "policy.json");
+    const sha = writePolicy(surveyFiles(SPEC, CONSTANTS), path);
+    writeFileSync(path, readFileSync(path, "utf8").replace('"hostile": "deny"', '"hostile": "allow"'));
+    expect(() => loadPolicy(path, sha)).toThrow(/hash mismatch/);
+  });
+});
+
+describe("fixGroupFor", () => {
+  it("maps each resource to its permission file", () => {
+    for (const r of ["website", "team", "user", "board", "link", "pixel", "share", "apiKey"]) {
+      expect(fixGroupFor({ resource: r })).toBe(`src/permissions/${r}.ts`);
+    }
+  });
+});
+
+describe("queueUnits", () => {
+  let dir: string;
+  let ledger: Ledger;
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), "cc-queue-"));
+    ledger = openLedger(join(dir, "ledger.db"));
+  });
+  afterEach(() => {
+    ledger.close();
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  const fixedNow = () => new Date("2026-01-01T00:00:00.000Z");
+
+  it("queues one unit per rule and dedups on re-run, even across queue reopen", () => {
+    const policy = surveyTarget(specText, constantsText);
+    const qPath = join(dir, "queue.db");
+    const queue = openUnitQueue(qPath, () => 1000);
+    const first = queueUnits({ policy, ledger, queue, now: fixedNow });
+    expect(first).toEqual({ queued: 147, deduped: 0, escalated: 0 });
+    expect(queue.size()).toBe(147);
+    queue.close?.();
+
+    const reopened = openUnitQueue(qPath);
+    const second = queueUnits({ policy, ledger, queue: reopened, now: fixedNow });
+    expect(second).toEqual({ queued: 0, deduped: 147, escalated: 0 });
+    reopened.close?.();
+
+    const events = ledger.list({ type: "UNIT_QUEUED" });
+    expect(events).toHaveLength(147);
+    const ruleIds = events.map((e) => (e.event as { detail?: { ruleId?: string } }).detail?.ruleId);
+    expect(new Set(ruleIds)).toEqual(new Set(policy.rules.map((r) => r.id)));
+    expect(events[0]!.event).toMatchObject({ at: "2026-01-01T00:00:00.000Z", detail: { kind: "test" } });
+    expect(ledger.verifyChain().ok).toBe(true);
+  });
+
+  it("counts escalated rules without queueing them, and defaults the clock", () => {
+    const policy = buildPolicy(
+      [op({}), op({ path: "/x/{issueId}", resource: "unknown:issueId" })],
+      roles,
+    );
+    const queue = openUnitQueue(join(dir, "queue.db"));
+    expect(queueUnits({ policy, ledger, queue })).toEqual({ queued: 1, deduped: 0, escalated: 1 });
+    expect(queue.size()).toBe(1);
+    expect(ledger.list({ type: "UNIT_QUEUED" })).toHaveLength(1);
+    queue.close?.();
+  });
+});

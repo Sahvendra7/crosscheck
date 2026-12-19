@@ -1,0 +1,272 @@
+import { createHash } from "node:crypto";
+import { readFileSync, writeFileSync } from "node:fs";
+import {
+  createWorkQueue,
+  createWorkQueueSqliteEventStore,
+  type WorkQueue,
+} from "@future-agi/omega-core";
+import { canonicalJson, type Ledger } from "./ledger.js";
+
+export type HttpMethod = "get" | "post" | "put" | "patch" | "delete";
+export type Action = "view" | "update" | "delete";
+export type Decision = "allow" | "deny" | "n/a" | "escalate";
+
+export interface SurveyedOperation {
+  method: string;
+  path: string;
+  source: string;
+  routeFile: string;
+  resource: string;
+  action: Action;
+}
+
+export type RoleTable = Record<string, string[]>;
+
+export interface PolicyRule {
+  id: string;
+  method: string;
+  path: string;
+  resource: string;
+  action: Action;
+  routeFile: string;
+  expect: { owner: Decision; collaborator: Decision; hostile: Decision };
+  reason?: string;
+}
+
+export interface Policy {
+  version: 1;
+  generatedFrom: { spec: string; roles: string };
+  rules: PolicyRule[];
+}
+
+export interface OpenApiSpec {
+  paths?: Record<string, Record<string, { "x-umami-source"?: string } | undefined> | undefined>;
+}
+
+const METHODS: readonly string[] = ["get", "post", "put", "patch", "delete"];
+
+const RESOURCE_BY_PARAM: Record<string, string> = {
+  websiteId: "website",
+  teamId: "team",
+  userId: "user",
+  boardId: "board",
+  linkId: "link",
+  pixelId: "pixel",
+  shareId: "share",
+  keyId: "apiKey",
+};
+
+const ID_PARAM = /\{(\w*Id)\}/;
+
+export function sha256(data: string): string {
+  return createHash("sha256").update(data).digest("hex");
+}
+
+export function actionFor(method: string): Action {
+  const m = method.toLowerCase();
+  if (m === "get") return "view";
+  if (m === "delete") return "delete";
+  return "update";
+}
+
+/** `src/app/api/x/contract.ts` (or `contract.generated.ts`) -> `src/app/api/x/route.ts`. */
+export function routeFileFor(source: string): string {
+  const slash = source.lastIndexOf("/");
+  const dir = slash === -1 ? "" : source.slice(0, slash + 1);
+  return `${dir}route.ts`;
+}
+
+/** Every operation whose path has a `{...Id}` parameter. */
+export function surveyOperations(spec: OpenApiSpec): SurveyedOperation[] {
+  const out: SurveyedOperation[] = [];
+  for (const [path, item] of Object.entries(spec.paths ?? {})) {
+    const first = ID_PARAM.exec(path);
+    if (!first || !item) continue;
+    const param = first[1] as string;
+    for (const [method, op] of Object.entries(item)) {
+      if (!METHODS.includes(method)) continue;
+      const source = op?.["x-umami-source"] ?? "";
+      out.push({
+        method: method.toUpperCase(),
+        path,
+        source,
+        routeFile: source === "" ? "" : routeFileFor(source),
+        resource: RESOURCE_BY_PARAM[param] ?? `unknown:${param}`,
+        action: actionFor(method),
+      });
+    }
+  }
+  return out;
+}
+
+function resolveObject(text: string, name: string): string | undefined {
+  const m = new RegExp(`export\\s+const\\s+${name}\\s*=\\s*\\{`).exec(text);
+  if (!m) return undefined;
+  const start = m.index + m[0].length;
+  const end = text.indexOf("}", start);
+  return end === -1 ? undefined : text.slice(start, end);
+}
+
+function literalMap(body: string): Record<string, string> {
+  const map: Record<string, string> = {};
+  for (const m of body.matchAll(/(\w+)\s*:\s*['"]([^'"]+)['"]/g)) map[m[1] as string] = m[2] as string;
+  return map;
+}
+
+/** Parse `ROLE_PERMISSIONS` from constants.ts as text (never imported). */
+export function parseRoleTable(constantsSource: string): RoleTable {
+  const rolesBody = resolveObject(constantsSource, "ROLES");
+  const permsBody = resolveObject(constantsSource, "PERMISSIONS");
+  const m = /export\s+const\s+ROLE_PERMISSIONS\s*=\s*\{/.exec(constantsSource);
+  if (rolesBody === undefined || permsBody === undefined || !m) {
+    throw new Error("constants source lacks ROLES, PERMISSIONS or ROLE_PERMISSIONS");
+  }
+  const roles = literalMap(rolesBody);
+  const perms = literalMap(permsBody);
+  const rest = constantsSource.slice(m.index + m[0].length);
+  const end = rest.search(/\}\s*as const/);
+  const body = end === -1 ? rest : rest.slice(0, end);
+  const table: RoleTable = {};
+  for (const entry of body.matchAll(/\[ROLES\.(\w+)\]\s*:\s*\[([^\]]*)\]/g)) {
+    const role = roles[entry[1] as string];
+    if (role === undefined) throw new Error(`unknown role key ROLES.${entry[1]}`);
+    const list: string[] = [];
+    for (const p of (entry[2] as string).matchAll(/PERMISSIONS\.(\w+)/g)) {
+      const perm = perms[p[1] as string];
+      if (perm === undefined) throw new Error(`unknown permission key PERMISSIONS.${p[1]}`);
+      list.push(perm);
+    }
+    table[role] = list;
+  }
+  return table;
+}
+
+function roleHas(roleTable: RoleTable, role: string, permission: string): boolean {
+  const list = roleTable[role] ?? [];
+  return list.includes("all") || list.includes(permission);
+}
+
+export function buildPolicy(
+  ops: SurveyedOperation[],
+  roleTable: RoleTable,
+  generatedFrom: { spec: string; roles: string } = { spec: "", roles: sha256(canonicalJson(roleTable)) },
+): Policy {
+  const rules: PolicyRule[] = ops.map((op) => {
+    const base = {
+      id: `${op.method} ${op.path}`,
+      method: op.method,
+      path: op.path,
+      resource: op.resource,
+      action: op.action,
+      routeFile: op.routeFile,
+    };
+    if (op.path.startsWith("/api/admin/")) {
+      return { ...base, expect: { owner: "n/a", collaborator: "deny", hostile: "deny" } };
+    }
+    if (op.resource.startsWith("unknown:") || op.routeFile === "") {
+      const reason = op.routeFile === "" && !op.resource.startsWith("unknown:")
+        ? `operation has no x-umami-source for ${base.id}`
+        : `unknown resource kind ${op.resource.replace("unknown:", "")}`;
+      return {
+        ...base,
+        expect: { owner: "escalate", collaborator: "escalate", hostile: "escalate" },
+        reason,
+      };
+    }
+    let collaborator: Decision;
+    if (op.action === "view") collaborator = "allow";
+    else collaborator = roleHas(roleTable, "team-member", `${op.resource}:${op.action}`) ? "allow" : "deny";
+    return { ...base, expect: { owner: "allow", collaborator, hostile: "deny" } };
+  });
+  return { version: 1, generatedFrom, rules };
+}
+
+/** Build the policy straight from the spec and constants texts, recording both hashes. */
+export function surveyTarget(specText: string, constantsText: string): Policy {
+  const spec = JSON.parse(specText) as OpenApiSpec;
+  const roleTable = parseRoleTable(constantsText);
+  return buildPolicy(surveyOperations(spec), roleTable, {
+    spec: sha256(specText),
+    roles: sha256(canonicalJson(roleTable)),
+  });
+}
+
+export function surveyFiles(specPath: string, constantsPath: string): Policy {
+  return surveyTarget(readFileSync(specPath, "utf8"), readFileSync(constantsPath, "utf8"));
+}
+
+function serializePolicy(policy: Policy): string {
+  return `${JSON.stringify(JSON.parse(canonicalJson(policy)), null, 2)}\n`;
+}
+
+/** Writes policy.json (sorted keys, 2-space indent) and returns its sha256. */
+export function writePolicy(policy: Policy, path: string): string {
+  const text = serializePolicy(policy);
+  writeFileSync(path, text);
+  return sha256(text);
+}
+
+/** Loads a policy, refusing (throwing) if its sha256 differs from the pre-registered hash. */
+export function loadPolicy(path: string, expectedSha: string): Policy {
+  const text = readFileSync(path, "utf8");
+  const actual = sha256(text);
+  if (actual !== expectedSha) {
+    throw new Error(`policy hash mismatch: expected ${expectedSha}, got ${actual}`);
+  }
+  return JSON.parse(text) as Policy;
+}
+
+/** The permission file a fix for this rule would live in. */
+export function fixGroupFor(rule: Pick<PolicyRule, "resource">): string {
+  return `src/permissions/${rule.resource}.ts`;
+}
+
+/** Open Omega's durable SQLite-backed work queue at `databasePath`. */
+export function openUnitQueue(databasePath: string, now?: () => number): WorkQueue {
+  return createWorkQueue({
+    eventStore: createWorkQueueSqliteEventStore({ databasePath }),
+    ...(now ? { now } : {}),
+  });
+}
+
+export interface QueueUnitsInput {
+  policy: Policy;
+  ledger: Ledger;
+  queue: WorkQueue;
+  now?: () => Date;
+}
+
+export interface QueueCounts {
+  queued: number;
+  deduped: number;
+  escalated: number;
+}
+
+/** Enqueue one test unit per rule. Escalated rules are counted, never queued. */
+export function queueUnits({ policy, ledger, queue, now = () => new Date() }: QueueUnitsInput): QueueCounts {
+  const counts: QueueCounts = { queued: 0, deduped: 0, escalated: 0 };
+  for (const rule of policy.rules) {
+    const e = rule.expect;
+    if (e.owner === "escalate" || e.collaborator === "escalate" || e.hostile === "escalate") {
+      counts.escalated++;
+      continue;
+    }
+    const { item, deduped } = queue.enqueue({
+      idempotencyKey: `test:${rule.id}`,
+      kind: "test",
+      payload: { ruleId: rule.id, resource: rule.resource, action: rule.action },
+    });
+    if (deduped) {
+      counts.deduped++;
+      continue;
+    }
+    counts.queued++;
+    ledger.append({
+      type: "UNIT_QUEUED",
+      at: now().toISOString(),
+      unitId: item.idempotencyKey,
+      detail: { kind: "test", ruleId: rule.id, queueItemId: item.id },
+    });
+  }
+  return counts;
+}
