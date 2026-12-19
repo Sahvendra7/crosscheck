@@ -561,12 +561,24 @@ describe("buildPrompt", () => {
     expect(text).not.toContain("undefined");
   });
 
-  it("limits a fix to the route and permission files", () => {
+  it("limits a fix to the route, its unit test and the permission file", () => {
     const text = buildPrompt(RULE_A, "fix", evidence);
     expect(text).toContain(
-      "Edit only the route file src/app/api/x/route.ts and, if needed, the permission file src/permissions/website.ts.",
+      "Edit only the route file src/app/api/x/route.ts, its sibling unit test src/app/api/x/route.test.ts and, if needed, the permission file src/permissions/website.ts.",
     );
-    expect(text).toContain("Do not edit tests, policy.json or any locked file.");
+    expect(text).toContain("Do not edit any other test, policy.json or any locked file.");
+  });
+
+  it("asks a larger fix for a Vitest route test, and a test unit for none", () => {
+    const fix = buildPrompt(RULE_A, "fix", evidence);
+    expect(fix).toContain(
+      "If your change adds 20 or more lines under src/, also add or update the Vitest unit test next to the route file (`route.test.ts` in the same folder), written like the existing `src/app/api/**/route.test.ts` files (same mocking of `@/queries/prisma`, `@/permissions` and `parseRequest`), so the new lines are covered. Do not run it.",
+    );
+    expect(fix).toContain("src/app/api/x/route.test.ts");
+
+    const test = buildPrompt(RULE_A, "test", evidence);
+    expect(test).not.toContain("route.test.ts");
+    expect(test).not.toContain("20 or more lines");
   });
 
   it("asks a test unit for one denial test under tests/", () => {

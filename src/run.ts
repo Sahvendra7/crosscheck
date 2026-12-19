@@ -133,11 +133,17 @@ function testTask(rule: PolicyRule): string[] {
 const SWAP_HINT =
   "`hostile-swap` is the hostile user sending its OWN websiteId or teamId in the path with the owner's child ID: the route must also check that the child belongs to the parent in the path.";
 
+/** Umami's Sonar gate wants coverage on new `src/` code, and only its Vitest unit tests produce it. */
+const ROUTE_TEST_RULE =
+  "If your change adds 20 or more lines under src/, also add or update the Vitest unit test next to the route file (`route.test.ts` in the same folder), written like the existing `src/app/api/**/route.test.ts` files (same mocking of `@/queries/prisma`, `@/permissions` and `parseRequest`), so the new lines are covered. Do not run it.";
+
 function fixTask(rule: PolicyRule): string[] {
+  const routeTest = rule.routeFile.replace(/route\.ts$/, "route.test.ts");
   return [
     `Task: a cross-user authorization gap was proven for ${rule.id}. Fix it with a minimal change.`,
-    `Edit only the route file ${rule.routeFile} and, if needed, the permission file ${fixGroupFor(rule)}.`,
-    "Do not edit tests, policy.json or any locked file.",
+    `Edit only the route file ${rule.routeFile}, its sibling unit test ${routeTest} and, if needed, the permission file ${fixGroupFor(rule)}.`,
+    ROUTE_TEST_RULE,
+    "Do not edit any other test, policy.json or any locked file.",
   ];
 }
 
