@@ -1,0 +1,175 @@
+import { createHash } from "node:crypto";
+import { DatabaseSync } from "node:sqlite";
+
+export type LedgerEvent =
+  | { type: "RUN_STARTED"; at: string; runId: string; target?: string }
+  | { type: "UNIT_QUEUED"; at: string; unitId: string; detail?: Record<string, unknown> }
+  | { type: "UNIT_DONE"; at: string; unitId: string; detail?: Record<string, unknown> }
+  | { type: "UNIT_FAILED"; at: string; unitId: string; reason: string }
+  | {
+      type: "PROBE_RESULT";
+      at: string;
+      unitId: string;
+      verdict: string;
+      detail?: Record<string, unknown>;
+    }
+  | {
+      type: "PROVIDER_FALLBACK";
+      at: string;
+      unitId: string;
+      from: string;
+      to: string | null;
+      reason: string;
+    }
+  | {
+      type: "ESCALATED_PROVIDER_EXHAUSTED";
+      at: string;
+      unitId: string;
+      cooldownUntil: Record<string, number>;
+    }
+  | { type: "PR_OPENED"; at: string; unitId: string; number: number; headSha: string }
+  | {
+      type: "GATE_VERDICT";
+      at: string;
+      pr: number;
+      headSha: string;
+      analyzedSha: string;
+      status: string;
+    }
+  | { type: "MERGED"; at: string; unitId: string; pr: number; mergeSha: string }
+  | { type: "NEEDS_YOU"; at: string; unitId: string; reason: string }
+  | { type: "RUN_FINISHED"; at: string; runId?: string; summary?: Record<string, unknown> };
+
+export interface LedgerEntry {
+  seq: number;
+  prev_hash: string;
+  hash: string;
+  event: LedgerEvent;
+}
+
+export type ChainFailureReason =
+  | "content_hash_mismatch"
+  | "prev_hash_mismatch"
+  | "non_contiguous_seq";
+
+export interface ChainVerification {
+  ok: boolean;
+  checked: number;
+  brokenAt?: number;
+  reason?: ChainFailureReason;
+}
+
+export interface Ledger {
+  append(event: LedgerEvent): LedgerEntry;
+  list(filter?: { type?: string }): LedgerEntry[];
+  verifyChain(): ChainVerification;
+  close(): void;
+}
+
+export const GENESIS_HASH = "genesis";
+
+/** JSON with object keys sorted recursively; arrays keep their order. */
+export function canonicalJson(value: unknown): string {
+  return JSON.stringify(sortKeys(value));
+}
+
+function sortKeys(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(sortKeys);
+  if (value !== null && typeof value === "object") {
+    const out: Record<string, unknown> = {};
+    for (const key of Object.keys(value as Record<string, unknown>).sort()) {
+      const v = (value as Record<string, unknown>)[key];
+      if (v !== undefined) out[key] = sortKeys(v);
+    }
+    return out;
+  }
+  return value;
+}
+
+function computeHash(seq: number, prev: string, event: unknown): string {
+  return createHash("sha256").update(canonicalJson({ seq, prev, event })).digest("hex");
+}
+
+interface Row {
+  seq: number | bigint;
+  prev_hash: string;
+  hash: string;
+  event: string;
+}
+
+export function openLedger(dbPath: string): Ledger {
+  const db = new DatabaseSync(dbPath);
+  db.exec(
+    "CREATE TABLE IF NOT EXISTS cc_ledger (seq INTEGER PRIMARY KEY, prev_hash TEXT NOT NULL, hash TEXT NOT NULL, event TEXT NOT NULL)",
+  );
+  const lastStmt = db.prepare("SELECT seq, hash FROM cc_ledger ORDER BY seq DESC LIMIT 1");
+  const insertStmt = db.prepare(
+    "INSERT INTO cc_ledger (seq, prev_hash, hash, event) VALUES (?, ?, ?, ?)",
+  );
+  const allStmt = db.prepare("SELECT seq, prev_hash, hash, event FROM cc_ledger ORDER BY seq ASC");
+
+  return {
+    append(event) {
+      db.exec("BEGIN IMMEDIATE");
+      try {
+        const last = lastStmt.get() as { seq: number | bigint; hash: string } | undefined;
+        const seq = last ? Number(last.seq) + 1 : 0;
+        const prev = last ? last.hash : GENESIS_HASH;
+        const canonical = canonicalJson(event);
+        const hash = computeHash(seq, prev, JSON.parse(canonical));
+        insertStmt.run(seq, prev, hash, canonical);
+        db.exec("COMMIT");
+        return { seq, prev_hash: prev, hash, event: JSON.parse(canonical) as LedgerEvent };
+      } catch (err) {
+        db.exec("ROLLBACK");
+        throw err;
+      }
+    },
+
+    list(filter) {
+      const rows = allStmt.all() as unknown as Row[];
+      const entries = rows.map((r) => ({
+        seq: Number(r.seq),
+        prev_hash: r.prev_hash,
+        hash: r.hash,
+        event: JSON.parse(r.event) as LedgerEvent,
+      }));
+      return filter?.type === undefined ? entries : entries.filter((e) => e.event.type === filter.type);
+    },
+
+    verifyChain() {
+      const rows = allStmt.all() as unknown as Row[];
+      let expectedSeq = 0;
+      let prev = GENESIS_HASH;
+      let checked = 0;
+      for (const row of rows) {
+        const seq = Number(row.seq);
+        const fail = (reason: ChainFailureReason): ChainVerification => ({
+          ok: false,
+          checked,
+          brokenAt: seq,
+          reason,
+        });
+        if (seq !== expectedSeq) return fail("non_contiguous_seq");
+        if (row.prev_hash !== prev) return fail("prev_hash_mismatch");
+        let event: unknown;
+        try {
+          event = JSON.parse(row.event);
+        } catch {
+          return fail("content_hash_mismatch");
+        }
+        if (computeHash(seq, row.prev_hash, event) !== row.hash) {
+          return fail("content_hash_mismatch");
+        }
+        prev = row.hash;
+        expectedSeq = seq + 1;
+        checked++;
+      }
+      return { ok: true, checked };
+    },
+
+    close() {
+      db.close();
+    },
+  };
+}
