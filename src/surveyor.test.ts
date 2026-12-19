@@ -165,6 +165,64 @@ describe("buildPolicy", () => {
     }
   });
 
+  const share = (over: Partial<SurveyedOperation> = {}) =>
+    op({ path: "/api/share/id/{shareId}", resource: "share", ...over });
+
+  it("a share inherits website-level expectations from its entity", () => {
+    const actions = [
+      ["GET", "view"],
+      ["POST", "update"],
+      ["DELETE", "delete"],
+    ] as const;
+    for (const [method, action] of actions) {
+      expect(rule(share({ method, action }))).toMatchObject({
+        resource: "share",
+        class: "owner",
+        inheritsFrom: "entity",
+        expect: { owner: "allow", collaborator: "allow", hostile: "deny" },
+      });
+    }
+  });
+
+  it("a share's writes follow the website permissions of each role", () => {
+    const table = { user: ["website:update", "website:delete"], "team-member": ["website:update"] };
+    const build = (o: SurveyedOperation) => buildPolicy([o], table).rules[0]!;
+    expect(build(share({ method: "POST", action: "update" })).expect.collaborator).toBe("allow");
+    expect(build(share({ method: "DELETE", action: "delete" })).expect.collaborator).toBe("deny");
+    expect(buildPolicy([share({ method: "POST", action: "update" })], {}).rules[0]).toMatchObject({
+      class: "escalate",
+      inheritsFrom: "entity",
+      reason: "no declared permission for user to update website",
+    });
+  });
+
+  it("does not inherit when the path names another object id, or for other resources", () => {
+    const mixed = rule(share({ path: "/api/share/{shareId}/users/{userId}" }));
+    expect(mixed.expect.collaborator).toBe("deny");
+    expect(mixed.inheritsFrom).toBeUndefined();
+    expect(rule(op({})).inheritsFrom).toBeUndefined();
+  });
+
+  it("changes only the three share rules on the fixture", () => {
+    const rules = surveyTarget(specText, constantsText).rules;
+    const inherited = rules.filter((r) => r.inheritsFrom !== undefined);
+    expect(inherited.map((r) => r.id).sort()).toEqual([
+      "DELETE /api/share/id/{shareId}",
+      "GET /api/share/id/{shareId}",
+      "POST /api/share/id/{shareId}",
+    ]);
+    for (const r of inherited) {
+      expect(r.inheritsFrom).toBe("entity");
+      expect(r.expect).toEqual({ owner: "allow", collaborator: "allow", hostile: "deny" });
+    }
+    // Everything else keeps the counts it had before shares inherited (127/15/4/1, 118 allows).
+    const others = rules.filter((r) => r.inheritsFrom === undefined);
+    const counts: Record<string, number> = {};
+    for (const r of others) counts[r.class as string] = (counts[r.class as string] ?? 0) + 1;
+    expect(counts).toEqual({ owner: 126, escalate: 13, admin: 4, public: 1 });
+    expect(others.filter((r) => r.class === "owner" && r.expect.collaborator === "allow")).toHaveLength(118);
+  });
+
   it("owner writes follow the role table: website and team allow, user deletion escalates", () => {
     const web = op({ method: "DELETE", action: "delete" });
     expect(rule(web).expect.owner).toBe("allow");
@@ -187,18 +245,18 @@ describe("buildPolicy", () => {
     expect(buildPolicy([op({ resource: "user" })], {}).rules[0]!.expect.owner).toBe("allow");
   });
 
-  it("fixture policy counts: 147 rules = 127 owner + 15 escalate + 4 admin + 1 public", () => {
+  it("fixture policy counts: 147 rules = 129 owner + 13 escalate + 4 admin + 1 public", () => {
     const policy = surveyTarget(specText, constantsText);
     const counts: Record<string, number> = {};
     for (const r of policy.rules) counts[r.class as string] = (counts[r.class as string] ?? 0) + 1;
-    expect(counts).toEqual({ owner: 127, escalate: 15, admin: 4, public: 1 });
+    expect(counts).toEqual({ owner: 129, escalate: 13, admin: 4, public: 1 });
     expect(policy.rules.find((r) => r.id === "DELETE /api/users/{userId}")?.class).toBe("escalate");
     expect(policy.rules.find((r) => r.id === "DELETE /api/websites/{websiteId}")?.expect.owner).toBe("allow");
     expect(policy.rules.find((r) => r.id === "DELETE /api/teams/{teamId}")?.expect.owner).toBe("allow");
     expect(policy.rules.find((r) => r.id === "POST /api/teams/{teamId}")?.expect.owner).toBe("allow");
     const userRules = policy.rules.filter((r) => r.resource === "user" && r.class === "owner");
     expect(userRules.every((r) => r.expect.collaborator === "deny")).toBe(true);
-    expect(policy.rules.filter((r) => r.class === "owner" && r.expect.collaborator === "allow")).toHaveLength(118);
+    expect(policy.rules.filter((r) => r.class === "owner" && r.expect.collaborator === "allow")).toHaveLength(121);
   });
 
   it("applies an override and records its reason and evidence", () => {
@@ -249,7 +307,7 @@ describe("buildPolicy", () => {
     expect(
       policy.rules.filter((r) => r.expect.hostile !== "deny" && r.class !== "escalate").map((r) => r.id),
     ).toEqual(["GET /api/websites/{websiteId}/recorder"]);
-    expect(policy.rules.filter((r) => r.expect.owner === "escalate")).toHaveLength(15);
+    expect(policy.rules.filter((r) => r.expect.owner === "escalate")).toHaveLength(13);
     expect(new Set(policy.rules.map((r) => r.id)).size).toBe(147);
     expect(policy.generatedFrom.spec).toBe(sha256(specText));
     expect(policy.version).toBe(1);
@@ -353,17 +411,17 @@ describe("queueUnits", () => {
     const qPath = join(dir, "queue.db");
     const queue = openUnitQueue(qPath, () => 1000);
     const first = queueUnits({ policy, ledger, queue, now: fixedNow });
-    expect(first).toEqual({ queued: 132, deduped: 0, escalated: 15 });
-    expect(queue.size()).toBe(132);
+    expect(first).toEqual({ queued: 134, deduped: 0, escalated: 13 });
+    expect(queue.size()).toBe(134);
     queue.close?.();
 
     const reopened = openUnitQueue(qPath);
     const second = queueUnits({ policy, ledger, queue: reopened, now: fixedNow });
-    expect(second).toEqual({ queued: 0, deduped: 132, escalated: 15 });
+    expect(second).toEqual({ queued: 0, deduped: 134, escalated: 13 });
     reopened.close?.();
 
     const events = ledger.list({ type: "UNIT_QUEUED" });
-    expect(events).toHaveLength(132);
+    expect(events).toHaveLength(134);
     const ruleIds = events.map((e) => (e.event as { detail?: { ruleId?: string } }).detail?.ruleId);
     expect(new Set(ruleIds)).toEqual(new Set(policy.rules.filter((r) => r.class !== "escalate").map((r) => r.id)));
     expect(events[0]!.event).toMatchObject({ at: "2026-01-01T00:00:00.000Z", detail: { kind: "test" } });

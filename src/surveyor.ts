@@ -40,6 +40,8 @@ export interface PolicyRule {
   operationRef?: { path: string; method: string };
   expect: { owner: Decision; collaborator: Decision; hostile: Decision };
   reason?: string;
+  /** `entity`: the object has the access of the website/link/pixel/board it belongs to. */
+  inheritsFrom?: "entity";
   /** Set when a pre-registered override changed `expect`. */
   override?: { reason: string; evidence: string };
 }
@@ -218,6 +220,15 @@ function roleHas(roleTable: RoleTable, role: string, permission: string): boolea
   return list.includes("all") || list.includes(permission);
 }
 
+/**
+ * A share named only by its own id: Umami authorizes it with `canViewEntity` / `canUpdateEntity` /
+ * `canDeleteEntity` on `share.entityId`.
+ */
+function inheritsEntityAccess(op: Pick<SurveyedOperation, "resource" | "path">): boolean {
+  const ids = op.path.match(new RegExp(ID_PARAM, "g")) ?? [];
+  return op.resource === "share" && ids.length > 0 && ids.every((id) => id === "{shareId}");
+}
+
 function applyOverrides(rules: PolicyRule[], overrides: readonly PolicyOverride[]): PolicyRule[] {
   const byId = new Map(rules.map((rule) => [rule.id, rule]));
   for (const { ruleId, expect, reason, evidence } of overrides) {
@@ -269,28 +280,37 @@ export function buildPolicy(
         reason,
       };
     }
+    // An inherited resource is judged as a website-level one: same ownership, same permissions.
+    const inherited = inheritsEntityAccess(op);
+    const kind = inherited ? "website" : op.resource;
     // The owner is a plain role-`user` account (team paths: the owner's team role is `team-owner`).
     // Writes are `allow` only when the role table declares the matching permission; never guessed.
     if (op.action !== "view") {
-      const ownerRole = op.resource === "team" ? "team-owner" : "user";
-      if (!roleHas(roleTable, ownerRole, `${op.resource}:${op.action}`)) {
+      const ownerRole = kind === "team" ? "team-owner" : "user";
+      if (!roleHas(roleTable, ownerRole, `${kind}:${op.action}`)) {
         return {
           ...base,
           class: "escalate" as const,
           expect: { owner: "escalate", collaborator: "escalate", hostile: "escalate" },
-          reason: `no declared permission for ${ownerRole} to ${op.action} ${op.resource}`,
+          reason: `no declared permission for ${ownerRole} to ${op.action} ${kind}`,
+          ...(inherited ? { inheritsFrom: "entity" as const } : {}),
         };
       }
     }
     // A team member is a different user, so only team-ownable resources can be shared with them.
     let collaborator: Decision = "deny";
-    if (TEAM_OWNABLE.has(op.resource)) {
+    if (TEAM_OWNABLE.has(kind)) {
       if (op.action === "view") collaborator = "allow";
-      else if (op.resource !== "team" && roleHas(roleTable, "team-member", `${op.resource}:${op.action}`)) {
+      else if (kind !== "team" && roleHas(roleTable, "team-member", `${kind}:${op.action}`)) {
         collaborator = "allow";
       }
     }
-    return { ...base, class: "owner" as const, expect: { owner: "allow", collaborator, hostile: "deny" } };
+    return {
+      ...base,
+      class: "owner" as const,
+      expect: { owner: "allow", collaborator, hostile: "deny" },
+      ...(inherited ? { inheritsFrom: "entity" as const } : {}),
+    };
   });
   return { version: 1, generatedFrom, rules: applyOverrides(rules, overrides) };
 }
