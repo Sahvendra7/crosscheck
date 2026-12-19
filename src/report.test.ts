@@ -93,6 +93,25 @@ describe("renderMorningReport", () => {
     expect(md).toContain("OK: 18 events, hash chain intact");
   });
 
+  it("lists escalations to Claude and the periods slept", () => {
+    seed([
+      {
+        type: "ESCALATED_TO_CLAUDE",
+        at: at(1),
+        unitId: "u1",
+        fromProfile: "github-copilot",
+        fromModel: "gpt-4.1",
+        reason: "no_test_added",
+      },
+      { type: "RUN_SLEPT", at: at(2), until: at(62), reason: "all_tiers_cooling_down" },
+    ]);
+    const md = renderMorningReport(db);
+    expect(md).toContain("## Escalated to Claude (1)");
+    expect(md).toContain(`- ${at(1)}: \`u1\` from \`github-copilot\` (\`gpt-4.1\`): no_test_added`);
+    expect(md).toContain("## Slept through cooldowns (1)");
+    expect(md).toContain(`- ${at(2)} until ${at(62)}: all_tiers_cooling_down`);
+  });
+
   it("notes a run that never finished", () => {
     seed([
       { type: "RUN_STARTED", at: at(0), runId: "r1" },

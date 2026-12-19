@@ -133,6 +133,10 @@ export function renderMorningReport(dbPath: string): string {
         .join(", ");
       return `${e.at}: all providers exhausted on ${code(e.unitId)} (${until})`;
     });
+    const toClaude = of("ESCALATED_TO_CLAUDE").map(
+      (e) => `${e.at}: ${code(e.unitId)} from ${code(e.fromProfile)} (${code(e.fromModel)}): ${e.reason}${tag(e.unitId)}`,
+    );
+    const slept = of("RUN_SLEPT").map((e) => `${e.at} until ${e.until}: ${e.reason}`);
     const needsYou = of("NEEDS_YOU").map((e) => `${code(e.unitId)}: ${e.reason}`);
 
     const { lessons, injections } = collectLessons(events);
@@ -169,6 +173,8 @@ export function renderMorningReport(dbPath: string): string {
     section(`PRs merged (${merged.length})`, bullets(merged, "None."));
     section(`Provider fallbacks (${fallbacks.length})`, bullets(fallbacks, "None."));
     section(`Escalations: providers exhausted (${escalations.length})`, bullets(escalations, "None."));
+    section(`Escalated to Claude (${toClaude.length})`, bullets(toClaude, "None."));
+    section(`Slept through cooldowns (${slept.length})`, bullets(slept, "None."));
     section(`Lessons learned (${lessons.length})`, [
       ...bullets(learned, "None."),
       "",

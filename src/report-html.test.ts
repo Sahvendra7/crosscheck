@@ -117,6 +117,23 @@ describe("renderHtmlReport", () => {
     expect(html).not.toContain("<td>Verify failure</td>");
   });
 
+  it("lists escalations to Claude and the periods slept in the provider ladder section", () => {
+    const html = seed([
+      {
+        type: "ESCALATED_TO_CLAUDE",
+        at: at(1),
+        unitId: "u1",
+        fromProfile: "github-copilot",
+        fromModel: "gpt-4.1",
+        reason: "<bad>",
+      },
+      { type: "RUN_SLEPT", at: at(2), until: at(62), reason: "all_tiers_cooling_down" },
+    ]);
+    const ladder = html.split("<h2>Provider ladder</h2>")[1]?.split("</section>")[0] ?? "";
+    expect(ladder).toContain(`<td>u1</td><td>github-copilot (gpt-4.1)</td><td>&lt;bad&gt;</td><td>${at(1)}</td>`);
+    expect(ladder).toContain(`<td>${at(2)}</td><td>${at(62)}</td><td>1h 0m 0s</td><td>all_tiers_cooling_down</td>`);
+  });
+
   it("keeps only the 20 newest lessons", () => {
     const html = seed(
       Array.from({ length: 22 }, (_, i): LedgerEvent => ({

@@ -1,0 +1,190 @@
+{
+  "schema_version": 1,
+  "session_id": "sess_c3dfc13ab349d803",
+  "outcome": {
+    "status": "failed"
+  },
+  "exit_code": 1,
+  "exit_classification": "failure",
+  "final_text": "Understood. Here is how I will approach your task, based on the crosscheck prompt and requirements:\n\n**Summary of requested changes:**\n1. **Provider ladder update:**  \n   - Replace Tier 3 with Google Gemini (`google` / `gemini-3.5-flash-lite`).\n   - The ladder order is now per unit kind:\n     - `test` units: github-copilot → claude_code → google.\n     - `fix` units: claude_code → github-copilot → google.\n   - Make both orders available in `src/ladder.ts`, export TIERS as the fix order for legacy callers, and expose both orders.\n2. **Test unit escalation:**  \n   - In `src/run.ts`: On test units only, if a non-claude_code attempt ends with `no_test_added` or failed `TEST_RUN`, escalate ONCE to claude_code, emit ESCALATED_TO_CLAUDE before retry, but only if not cooling down. Never escalate twice, never for fix units.\n3. **Cooldown sleeping logic:**  \n   - In `src/run.ts`: When all tiers are cooling down and stopAt is present and in the future, sleep (injectable) until next resumeAt/stopAt. Before sleep, emit RUN_SLEPT event in ledger.\n4. **Report events:**  \n   - Ensure HTML and markdown reports show new events (ESCALATED_TO_CLAUDE, RUN_SLEPT).\n5. **Tests:**  \n   - Test per-unit-kind tier order, escalation (both cases), no escalation from claude_code, fix units, or when claude_code is cooling, sleep and resume logic with fake clock, sleep capped at stopAt, and no sleep without stopAt.\n6. **Verification:**  \n   - Run `npx vitest run --coverage` and `npx tsc -p tsconfig.json --noEmit`; both must pass.\n   - Final output: list changed/created files, test and coverage numbers.\n\n**Next Step:**  \nI will start by reading `src/ladder.ts`, `src/run.ts` (including processUnit, paused handling, stopAt logic), `src/patcher.ts`, `src/test-runner.ts`, `src/ledger.ts`, and their tests to ensure that changes are properly scoped, and understand existing interfaces and event serialization.\n\nLet's begin by pulling the relevant code for review.",
+  "tools": {
+    "calls": 7,
+    "successes": 7,
+    "errors": 0,
+    "denials": 0
+  },
+  "permissions": {
+    "mode": "fail-on-ask",
+    "auto_approved": 0,
+    "denied": 0
+  },
+  "usage": {
+    "pricing_status": [
+      {
+        "provider": "github_copilot",
+        "provider_profile": "github-copilot",
+        "model": "gpt-4.1",
+        "pricing": {
+          "origin": "models_dev_reference",
+          "estimate_only": true,
+          "accounting_unavailable": false
+        },
+        "reference_input_usd_micros_per_mtok": 2000000,
+        "reference_output_usd_micros_per_mtok": 8000000,
+        "unpriced_reason": "the provider returned no token counts or charged amount",
+        "accounting_available": false,
+        "pin_rate_config_path": [
+          "base_model_facts",
+          "github_copilot:gpt-4.1"
+        ],
+        "refused_before_tokens": true
+      }
+    ],
+    "turn": {
+      "input_tokens": 12472,
+      "output_tokens": 703,
+      "reasoning_output_tokens": null,
+      "cached_input_tokens": 0,
+      "cache_write_input_tokens": null,
+      "estimated_usd_micros": 0,
+      "usd_origin": "provider_reported",
+      "pricing": [
+        {
+          "origin": "models_dev_reference",
+          "estimate_only": true,
+          "accounting_unavailable": false
+        }
+      ],
+      "priced_provider_calls": 1,
+      "pricing_coverage_unknown": true,
+      "provider_request_attempts": 2,
+      "provider_tool_items_raw": 7,
+      "provider_tool_calls_effective": 7,
+      "provider_requests": [
+        {
+          "process_scope_id": "f991185152b11d0d781d909970b56aeb",
+          "sequence": 1,
+          "logical_request_sequence": 1,
+          "attempt": 1,
+          "lane": "task",
+          "requested_provider": "github_copilot",
+          "provider_profile": "github-copilot",
+          "requested_model": "gpt-4.1",
+          "wire_protocol": "open_ai_chat_completions",
+          "requested_service_tier": "standard",
+          "served_model": "gpt-4.1-2025-04-14",
+          "dispatch_evidence": "transport_dispatch",
+          "response_accepted": true,
+          "settlement": "settled",
+          "usage_authority": "provider_reported",
+          "input_tokens": 12472,
+          "cached_input_tokens": 0,
+          "output_tokens": 703,
+          "estimated_input_tokens": 12811,
+          "gate_input_tokens": 10750,
+          "raw_context_window_tokens": 128000,
+          "effective_input_window_tokens": 109600,
+          "context_limit_source": "provider live",
+          "context_limit_confidence": "exact",
+          "requested_output_tokens": 0,
+          "estimated_context_utilization_millionths": 100085,
+          "actual_context_utilization_millionths": 102929,
+          "estimated_usd_micros": 0,
+          "usd_origin": "provider_reported",
+          "pricing": [
+            {
+              "origin": "models_dev_reference",
+              "estimate_only": true,
+              "accounting_unavailable": false
+            }
+          ],
+          "service_tier": "standard",
+          "service_tier_source": "requested",
+          "provider_tool_items_raw": 7,
+          "provider_tool_calls_effective": 7
+        }
+      ],
+      "served_models": [
+        "gpt-4.1-2025-04-14"
+      ]
+    },
+    "session": {
+      "input_tokens": 12472,
+      "output_tokens": 703,
+      "reasoning_output_tokens": null,
+      "cached_input_tokens": 0,
+      "cache_write_input_tokens": null,
+      "estimated_usd_micros": 0,
+      "usd_origin": "provider_reported",
+      "pricing": [
+        {
+          "origin": "models_dev_reference",
+          "estimate_only": true,
+          "accounting_unavailable": false
+        }
+      ],
+      "priced_provider_calls": 1,
+      "pricing_coverage_unknown": true,
+      "provider_request_attempts": 2,
+      "provider_tool_items_raw": 7,
+      "provider_tool_calls_effective": 7,
+      "provider_requests": [
+        {
+          "process_scope_id": "f991185152b11d0d781d909970b56aeb",
+          "sequence": 1,
+          "logical_request_sequence": 1,
+          "attempt": 1,
+          "lane": "task",
+          "requested_provider": "github_copilot",
+          "provider_profile": "github-copilot",
+          "requested_model": "gpt-4.1",
+          "wire_protocol": "open_ai_chat_completions",
+          "requested_service_tier": "standard",
+          "served_model": "gpt-4.1-2025-04-14",
+          "dispatch_evidence": "transport_dispatch",
+          "response_accepted": true,
+          "settlement": "settled",
+          "usage_authority": "provider_reported",
+          "input_tokens": 12472,
+          "cached_input_tokens": 0,
+          "output_tokens": 703,
+          "estimated_input_tokens": 12811,
+          "gate_input_tokens": 10750,
+          "raw_context_window_tokens": 128000,
+          "effective_input_window_tokens": 109600,
+          "context_limit_source": "provider live",
+          "context_limit_confidence": "exact",
+          "requested_output_tokens": 0,
+          "estimated_context_utilization_millionths": 100085,
+          "actual_context_utilization_millionths": 102929,
+          "estimated_usd_micros": 0,
+          "usd_origin": "provider_reported",
+          "pricing": [
+            {
+              "origin": "models_dev_reference",
+              "estimate_only": true,
+              "accounting_unavailable": false
+            }
+          ],
+          "service_tier": "standard",
+          "service_tier_source": "requested",
+          "provider_tool_items_raw": 7,
+          "provider_tool_calls_effective": 7
+        }
+      ],
+      "served_models": [
+        "gpt-4.1-2025-04-14"
+      ]
+    }
+  },
+  "provider": "github_copilot",
+  "configured_model": "gpt-4.1",
+  "model_steps": 1,
+  "sandbox_degraded": false,
+  "approval_bypass": false,
+  "error": "provider request failed: GitHub Copilot 429 Too Many Requests: Sorry, you've exceeded your rate limit for utility models. Please review our [Terms of Service](https://docs.github.com/en/site-policy/github-terms/github-terms-of-service).\n; the provider asked to retry after 21m 30s, longer than the 1m 00s Tirion waits",
+  "effective_restrictions": {
+    "max_model_requests": 400,
+    "no_memory_auto_save": true
+  }
+}

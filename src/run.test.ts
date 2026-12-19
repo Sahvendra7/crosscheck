@@ -101,6 +101,7 @@ const ladder: Ladder = {
     throw new Error("the fake patcher never reaches the ladder");
   },
   status: async () => ({ activeTierIndex: 0, cooldownUntil: {} }),
+  available: async () => false,
 };
 
 describe("runCrew", () => {
@@ -341,6 +342,89 @@ describe("runCrew", () => {
     expect(third.reason).toBe("queue_empty");
     expect(queue.list({ state: "done" })).toHaveLength(2);
     expect(verifyRun(db).ok).toBe(true);
+  });
+
+  describe("sleeping through cooldowns", () => {
+    const COOLDOWN = 60_000;
+    let waits: number[];
+
+    beforeEach(() => {
+      waits = [];
+    });
+
+    const sleep = async (ms: number): Promise<void> => {
+      waits.push(ms);
+      clock += ms;
+    };
+
+    /** Every tier is cooling down on the first patch only. */
+    const pauseOnce = (): void => {
+      let paused = false;
+      const ok = patchScript;
+      patchScript = (id) => {
+        if (paused) return ok(id);
+        paused = true;
+        return { kind: "paused", resumeAt: clock + COOLDOWN };
+      };
+    };
+
+    it("sleeps until the cooldown ends, then retries the paused unit", async () => {
+      seed([RULE_A]);
+      pauseOnce();
+      const res = await runCrew(options({ stopAt: T0 + 10 * COOLDOWN, sleep, maxUnits: 1 }));
+      expect(waits).toEqual([COOLDOWN]);
+      expect(patches).toEqual([`test:${RULE_A.id}`, `test:${RULE_A.id}`]);
+      expect(res.counts).toMatchObject({ processed: 1, done: 1 });
+      expect(res.counts).not.toHaveProperty("deferred");
+      expect(events("RUN_SLEPT")).toEqual([
+        {
+          type: "RUN_SLEPT",
+          at: new Date(T0).toISOString(),
+          until: new Date(T0 + COOLDOWN).toISOString(),
+          reason: "all_tiers_cooling_down",
+        },
+      ]);
+      expect(verifyRun(db).ok).toBe(true);
+    });
+
+    it("sleeps again when a timer fires early", async () => {
+      seed([RULE_A]);
+      pauseOnce();
+      const early = async (ms: number): Promise<void> => sleep(Math.max(1, ms - 1));
+      const res = await runCrew(options({ stopAt: T0 + 10 * COOLDOWN, sleep: early }));
+      expect(waits).toEqual([COOLDOWN - 1, 1]);
+      expect(res.reason).toBe("queue_empty");
+    });
+
+    it("sleeps no later than stopAt and ends the run there", async () => {
+      seed([RULE_A]);
+      pauseOnce();
+      const res = await runCrew(options({ stopAt: T0 + 5_000, sleep }));
+      expect(waits).toEqual([5_000]);
+      expect(res.reason).toBe("stop_at");
+      expect(patches).toHaveLength(1);
+      expect(events("RUN_SLEPT")).toMatchObject([{ until: new Date(T0 + 5_000).toISOString() }]);
+      expect(queue.list({ state: "queued" })).toHaveLength(1);
+    });
+
+    it("waits on a real timer by default", async () => {
+      seed([RULE_A]);
+      const started = Date.now();
+      const realClock = (): number => T0 + (Date.now() - started);
+      patchScript = () => ({ kind: "paused", resumeAt: realClock() + 60_000 });
+      const res = await runCrew(options({ now: realClock, stopAt: T0 + 40 }));
+      expect(res.reason).toBe("stop_at");
+      expect(events("RUN_SLEPT")).toHaveLength(1);
+    });
+
+    it("does not sleep without stopAt", async () => {
+      seed([RULE_A]);
+      pauseOnce();
+      const res = await runCrew(options({ sleep }));
+      expect(res.reason).toBe("providers_cooling_down");
+      expect(waits).toEqual([]);
+      expect(events("RUN_SLEPT")).toEqual([]);
+    });
   });
 
   it("reports units_deferred when only not-yet-leasable units remain", async () => {

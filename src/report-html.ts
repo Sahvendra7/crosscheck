@@ -224,6 +224,14 @@ export function renderHtmlReport(dbPath: string): string {
     text(e.at),
   ]);
 
+  const escalationRows = of("ESCALATED_TO_CLAUDE").map((e) => [
+    unitCell(e.unitId),
+    `${text(e.fromProfile)} (${text(e.fromModel)})`,
+    text(e.reason),
+    text(e.at),
+  ]);
+  const sleepRows = of("RUN_SLEPT").map((e) => [text(e.at), text(e.until), duration(e.at, e.until), text(e.reason)]);
+
   const lessonRows = collectLessons(events)
     .lessons.slice(-MAX_LESSONS)
     .reverse()
@@ -290,6 +298,10 @@ ${section(
   table(["Profile", "Model", "Units", "Session starts"], tierRows, `${DASH} (no provider sessions recorded)`),
   "<h3>Fallbacks</h3>",
   table(["From → to", "Reason", "Unit", "Time"], fallbackRows, "None recorded."),
+  "<h3>Escalated to Claude</h3>",
+  table(["Unit", "From", "Reason", "Time"], escalationRows, "None recorded."),
+  "<h3>Slept through cooldowns</h3>",
+  table(["From", "Until", "Duration", "Reason"], sleepRows, "None recorded."),
 )}
 ${section("Lessons learned", table(["Lesson", "Unit", "Recorded", "Recalls that injected it"], lessonRows, "None recorded."))}
 ${section("Needs you", table(["What", "Subject", "Detail"], needs, "Nothing needs you."))}

@@ -1,3 +1,4 @@
+import { setTimeout as delay } from "node:timers/promises";
 import type { WorkQueue, LeasedWork } from "@future-agi/omega-core";
 import type { SonarReceipt } from "./gatekeeper.js";
 import {
@@ -72,6 +73,8 @@ export interface RunCrewOptions {
   maxUnits?: number;
   /** Epoch milliseconds; no new unit is leased at or after this instant. */
   stopAt?: number;
+  /** Waits out provider cooldowns when `stopAt` is set; defaults to a real timer. */
+  sleep?: (ms: number) => Promise<void>;
   runId?: string;
   /** `stub` marks a simulated run in the ledger; defaults to `live`. */
   mode?: "live" | "stub";
@@ -224,6 +227,7 @@ export async function runCrew(opts: RunCrewOptions): Promise<CrewResult> {
   const policy = loadPolicy(opts.policyPath, opts.policySha);
   const rules = new Map(policy.rules.map((r) => [r.id, r]));
   const iso = (): string => new Date(now()).toISOString();
+  const sleep = opts.sleep ?? ((ms: number): Promise<void> => delay(ms));
   const runId = opts.runId ?? `run-${iso()}`;
   const workerId = `${WORKER_PREFIX}-${runId}`;
   const state = opts.state ?? openState(opts.dbPath);
@@ -526,6 +530,20 @@ export async function runCrew(opts: RunCrewOptions): Promise<CrewResult> {
           now: now(),
           retryInMs: Math.max(0, result.paused - now()),
         });
+        if (opts.stopAt !== undefined && now() < opts.stopAt) {
+          // The unit will be leased again, so it must not count twice (or use up `maxUnits`).
+          counts["processed"] = (counts["processed"] ?? 1) - 1;
+          const until = Math.min(result.paused, opts.stopAt);
+          ledger.append({
+            type: "RUN_SLEPT",
+            at: iso(),
+            until: new Date(until).toISOString(),
+            reason: "all_tiers_cooling_down",
+          });
+          // A timer may fire a little early; the deferred unit is only leasable once `until` is reached.
+          while (now() < until) await sleep(until - now());
+          continue;
+        }
         counts["deferred"] = 1;
         reason = "providers_cooling_down";
         break;

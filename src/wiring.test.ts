@@ -144,7 +144,11 @@ describe("wiring and stubs", () => {
       now: () => new Date(0),
       lockedPaths: ["a"],
     });
-    const ladder: Ladder = { run: async () => ({ kind: "paused", resumeAt: 1 }), status: async () => ({ activeTierIndex: 0, cooldownUntil: {} }) };
+    const ladder: Ladder = {
+      run: async () => ({ kind: "paused", resumeAt: 1 }),
+      status: async () => ({ activeTierIndex: 0, cooldownUntil: {} }),
+      available: async () => false,
+    };
     const out = await patcher.patch({ unit: { id: "test:x" }, rule: RULE, prompt: "p", ladder });
     expect(out).toMatchObject({ kind: "failed" });
     expect(calls[2]).toContain("main");
@@ -174,6 +178,7 @@ describe("wiring and stubs", () => {
     const ladder: Ladder = {
       run: async () => ({ kind: "ok", profile: "p", resultFile: "r" }),
       status: async () => ({ activeTierIndex: 0, cooldownUntil: {} }),
+      available: async () => false,
     };
     expect(await patcher.patch({ unit: { id: "test:x" }, rule: RULE, prompt: "p", ladder })).toEqual({
       kind: "failed",
@@ -294,7 +299,11 @@ describe("wiring and stubs", () => {
     });
     expect(await patcher.patch({ unit: { id: "u2" }, rule: RULE, prompt: "p", ladder: failing })).toMatchObject({ kind: "failed" });
 
-    const paused: Ladder = { run: async () => ({ kind: "paused", resumeAt: 9 }), status: async () => ({ activeTierIndex: 0, cooldownUntil: {} }) };
+    const paused: Ladder = {
+      run: async () => ({ kind: "paused", resumeAt: 9 }),
+      status: async () => ({ activeTierIndex: 0, cooldownUntil: {} }),
+      available: async () => false,
+    };
     expect(await patcher.patch({ unit: { id: "u3" }, rule: RULE, prompt: "p", ladder: paused })).toEqual({ kind: "paused", resumeAt: 9 });
   });
 

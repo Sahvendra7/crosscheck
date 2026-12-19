@@ -119,6 +119,7 @@ describe("Playwright test runner", () => {
         return { kind: "ok", profile: "p", resultFile: "r" };
       },
       status: async () => ({ activeTierIndex: 0, cooldownUntil: {} }),
+      available: async () => false,
     };
     return runPatchUnit({
       unit: { id: "u1", kind },

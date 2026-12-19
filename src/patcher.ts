@@ -258,8 +258,23 @@ export type PatchOutcome =
   | { kind: "failed"; reason: string; changes?: PatchChanges }
   | { kind: "paused"; resumeAt: number };
 
+/** The tier a test unit is retried on when a cheaper one did not produce a passing test. */
+const ESCALATION_PROFILE = "claude_code";
+
+/** A failed test run that earns one retry on `ESCALATION_PROFILE`; the unit is not failed yet. */
+interface Escalation {
+  kind: "escalate";
+  reason: string;
+  fromProfile: string;
+  fromModel: string;
+  changes?: PatchChanges;
+}
+
+const earnsEscalation = (reason: string): boolean =>
+  reason === "no_test_added" || reason.startsWith("generated_test_failed");
+
 export async function runPatchUnit(options: RunPatchUnitOptions): Promise<PatchOutcome> {
-  const { unit, repoDir, ladder, exec, prompt, lockedPaths, timeoutSec } = options;
+  const { unit, repoDir, exec } = options;
   const now = options.now ?? (() => new Date());
   const fail = (reason: string): PatchOutcome => {
     options.ledger?.append({ type: "UNIT_FAILED", at: now().toISOString(), unitId: unit.id, reason });
@@ -267,25 +282,55 @@ export async function runPatchUnit(options: RunPatchUnitOptions): Promise<PatchO
   };
 
   const base = options.baseRef !== undefined ? { baseRef: options.baseRef } : {};
-  let wt: WorktreeInfo;
-  try {
-    wt = await createWorktree({ repoDir, unitId: unit.id, exec, ...base });
-  } catch (err) {
-    return fail(`worktree_failed: ${err instanceof Error ? err.message : String(err)}`);
-  }
+  let branch = "";
+  /** The branch tip before the first attempt, so a retry does not inherit anything from it. */
+  let start: string | undefined;
 
-  try {
-    return await patchInWorktree(options, wt, fail);
-  } finally {
-    await removeWorktree(repoDir, wt.path, exec);
-  }
+  /** One Tirion attempt in its own worktree. `retryOf` is set on the escalated retry. */
+  const attempt = async (retryOf?: Escalation): Promise<PatchOutcome | Escalation> => {
+    let wt: WorktreeInfo;
+    try {
+      wt = await createWorktree({ repoDir, unitId: unit.id, exec, ...base });
+    } catch (err) {
+      return fail(`worktree_failed: ${err instanceof Error ? err.message : String(err)}`);
+    }
+
+    try {
+      if (!retryOf && (unit.kind ?? "test") === "test" && options.testRunner) {
+        branch = wt.branch;
+        const tip = await exec("git", ["-C", wt.path, "rev-parse", "HEAD"], { cwd: wt.path });
+        if (tip.code === 0) start = tip.stdout.trim();
+      }
+      return await patchInWorktree(options, wt, fail, start !== undefined, retryOf);
+    } finally {
+      await removeWorktree(repoDir, wt.path, exec);
+    }
+  };
+
+  const first = await attempt();
+  if (first.kind !== "escalate") return first;
+  const touched = first.changes ? { changes: first.changes } : {};
+  const reset = await exec("git", ["branch", "-f", branch, start as string], { cwd: repoDir });
+  if (reset.code !== 0) return { ...fail(first.reason), ...touched };
+  options.ledger?.append({
+    type: "ESCALATED_TO_CLAUDE",
+    at: now().toISOString(),
+    unitId: unit.id,
+    fromProfile: first.fromProfile,
+    fromModel: first.fromModel,
+    reason: first.reason,
+  });
+  // A retry never escalates again.
+  return (await attempt(first)) as PatchOutcome;
 }
 
 async function patchInWorktree(
   options: RunPatchUnitOptions,
   wt: WorktreeInfo,
   fail: (reason: string) => PatchOutcome,
-): Promise<PatchOutcome> {
+  canEscalate: boolean,
+  retryOf: Escalation | undefined,
+): Promise<PatchOutcome | Escalation> {
   const { unit, repoDir, ladder, exec, prompt, lockedPaths, timeoutSec, testRunner } = options;
   const resultDir = options.resultDir ?? join(repoDir, ".crosscheck", "results");
   mkdirSync(resultDir, { recursive: true });
@@ -293,13 +338,25 @@ async function patchInWorktree(
   const modules = join(wt.path, "node_modules");
   const hadModules = existsSync(modules);
 
-  const outcome = await ladder.run({ unitId: unit.id, prompt, cwd: wt.path, timeoutSec, resultDir });
+  const outcome = await ladder.run({
+    unitId: unit.id,
+    kind: unit.kind ?? "test",
+    prompt,
+    cwd: wt.path,
+    timeoutSec,
+    resultDir,
+    ...(retryOf ? { only: ESCALATION_PROFILE } : {}),
+  });
 
   // Locks are checked whatever Tirion claimed, including on a failed or paused run.
   const broken = checkLocks(wt.path, locks);
   if (broken.length > 0) return fail(`locked_file_changed: ${broken.join(", ")}`);
 
-  if (outcome.kind === "paused") return { kind: "paused", resumeAt: outcome.resumeAt };
+  if (outcome.kind === "paused") {
+    // Claude became unavailable during the retry: do not wait for it, the first failure stands.
+    if (retryOf) return { ...fail(retryOf.reason), ...(retryOf.changes ? { changes: retryOf.changes } : {}) };
+    return { kind: "paused", resumeAt: outcome.resumeAt };
+  }
   if (outcome.kind === "unit_failed") return fail(outcome.reason);
 
   const status = await exec("git", ["-C", wt.path, "status", "--porcelain"], { cwd: wt.path });
@@ -329,7 +386,19 @@ async function patchInWorktree(
       worktree: wt.path,
       baseSha: base.stdout.trim(),
     });
-    if (tested.kind === "failed") return { ...fail(tested.reason), ...touched };
+    if (tested.kind === "failed") {
+      if (
+        canEscalate &&
+        !retryOf &&
+        earnsEscalation(tested.reason) &&
+        outcome.profile !== ESCALATION_PROFILE &&
+        (await ladder.available(ESCALATION_PROFILE))
+      ) {
+        const from = { fromProfile: outcome.profile, fromModel: outcome.model ?? "unknown" };
+        return { kind: "escalate", reason: tested.reason, ...from, ...touched };
+      }
+      return { ...fail(tested.reason), ...touched };
+    }
     testRun = tested.testRun;
   }
 

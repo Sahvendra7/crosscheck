@@ -3,8 +3,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { SubagentSupervisor } from "@future-agi/omega-core";
-import type { Ladder, LadderOutcome, LadderTask } from "./ladder.js";
+import { createLadder, type Ladder, type LadderOutcome, type LadderTask, type SpawnTirion } from "./ladder.js";
 import { openLedger, type Ledger } from "./ledger.js";
+import { openState, type State } from "./state.js";
+import type { TestRunner } from "./test-runner.js";
 import {
   buildSandboxEnv,
   checkLocks,
@@ -64,6 +66,9 @@ function fakeLadder(
     },
     async status() {
       return { activeTierIndex: 0, cooldownUntil: {} };
+    },
+    async available() {
+      return false;
     },
   };
 }
@@ -327,6 +332,164 @@ describe("createSandboxedSpawn", () => {
     } as unknown as SubagentSupervisor;
     const second = createSandboxedSpawn({ worktree: dir, supervisor: bare, hostEnv: {} });
     expect((await second(["--timeout", "0"], {})).stderr).toBe("subagent produced no result");
+  });
+});
+
+describe("runPatchUnit escalation to Claude", () => {
+  const NOW = Date.parse("2026-12-19T00:00:00.000Z");
+  let repo: string;
+  let ledger: Ledger;
+  let state: State;
+  /** Exit code per profile; missing means 0. */
+  let exits: Record<string, number>;
+  /** Test runner answers, in call order; `undefined` passes. */
+  let verdicts: (string | undefined)[];
+  /** Per spawn: the profile and whether an earlier attempt's file was still there. */
+  let spawns: { profile: string; leftover: boolean }[];
+  let commitInside: boolean;
+
+  beforeEach(async () => {
+    repo = await initRepo();
+    ledger = openLedger(join(dir, "esc.db"));
+    state = openState(join(dir, "esc.db"));
+    exits = {};
+    verdicts = [];
+    spawns = [];
+    commitInside = false;
+  });
+  afterEach(() => {
+    ledger.close();
+    state.close();
+  });
+
+  const spawnTirion: SpawnTirion = async (args, env) => {
+    const cwd = args[args.indexOf("--cd") + 1] as string;
+    const profile = env.TIRION_BUILD_PROVIDER_PROFILE as string;
+    spawns.push({ profile, leftover: existsSync(join(cwd, "attempt.txt")) });
+    writeFileSync(join(cwd, "attempt.txt"), `${profile}\n`);
+    if (commitInside && spawns.length === 1) {
+      await git(cwd, "add", "-A");
+      await git(cwd, "commit", "-q", "-m", "sneaky");
+    }
+    return { code: exits[profile] ?? 0, stderr: "", resultFile: "" };
+  };
+
+  const testRunner: TestRunner = {
+    async run() {
+      const reason = verdicts.shift();
+      return reason === undefined ? { kind: "pass" } : { kind: "failed", reason };
+    },
+  };
+
+  const run = (kind: "test" | "fix" = "test", exec: Exec = execReal) =>
+    runPatchUnit({
+      unit: { id: "test:r1", kind },
+      repoDir: repo,
+      ladder: createLadder({ ledger, state, spawnTirion, now: () => NOW }),
+      exec,
+      prompt: "p",
+      lockedPaths: [],
+      timeoutSec: 5,
+      ledger,
+      now: () => new Date(NOW),
+      testRunner,
+    });
+
+  const events = (type: string) => ledger.list({ type }).map((e) => e.event);
+  const profiles = () => spawns.map((s) => s.profile);
+
+  it.each(["no_test_added", "generated_test_failed: a.spec.ts › denies"])(
+    "retries once on Claude in a fresh worktree after %j from copilot",
+    async (reason) => {
+      verdicts = [reason];
+      commitInside = true;
+      const res = await run();
+      expect(res).toMatchObject({ kind: "ok", committed: true });
+      expect(spawns).toEqual([
+        { profile: "github-copilot", leftover: false },
+        { profile: "claude_code", leftover: false },
+      ]);
+      expect(events("ESCALATED_TO_CLAUDE")).toEqual([
+        {
+          type: "ESCALATED_TO_CLAUDE",
+          at: new Date(NOW).toISOString(),
+          unitId: "test:r1",
+          fromProfile: "github-copilot",
+          fromModel: "gpt-4.1",
+          reason,
+        },
+      ]);
+      const order = ledger.list().map((e) => e.event.type);
+      expect(order).toEqual(["PROVIDER_SESSION", "ESCALATED_TO_CLAUDE", "PROVIDER_SESSION"]);
+      // Nothing from the failed attempt is on the branch, not even what Tirion committed itself.
+      expect(await git(repo, "log", "--format=%s", `master..crosscheck/${R1}`)).toBe("crosscheck(test:r1): patch test");
+    },
+  );
+
+  it("never escalates twice: the retry's failure is the unit's failure", async () => {
+    verdicts = ["no_test_added", "generated_test_failed: still"];
+    const res = await run();
+    expect(res).toMatchObject({ kind: "failed", reason: "generated_test_failed: still" });
+    expect(profiles()).toEqual(["github-copilot", "claude_code"]);
+    expect(events("ESCALATED_TO_CLAUDE")).toHaveLength(1);
+    expect(events("UNIT_FAILED")).toMatchObject([{ reason: "generated_test_failed: still" }]);
+  });
+
+  it("keeps the first failure when Claude fails over during the retry", async () => {
+    verdicts = ["no_test_added"];
+    exits = { claude_code: 75 };
+    const res = await run();
+    expect(res).toMatchObject({ kind: "failed", reason: "no_test_added", changes: { files: ["attempt.txt"] } });
+    expect(profiles()).toEqual(["github-copilot", "claude_code"]);
+    expect(events("ESCALATED_PROVIDER_EXHAUSTED")).toEqual([]);
+  });
+
+  it("does not escalate a failure that Claude itself produced", async () => {
+    verdicts = ["no_test_added"];
+    exits = { "github-copilot": 75 };
+    const res = await run();
+    expect(res).toMatchObject({ kind: "failed", reason: "no_test_added" });
+    expect(profiles()).toEqual(["github-copilot", "claude_code"]);
+    expect(events("ESCALATED_TO_CLAUDE")).toEqual([]);
+  });
+
+  it("does not wait for Claude while it is cooling down", async () => {
+    verdicts = ["no_test_added"];
+    await state.set("provider_ladder", { activeTierIndex: 0, cooldownUntil: { claude_code: NOW + 1000 } });
+    const res = await run();
+    expect(res).toMatchObject({ kind: "failed", reason: "no_test_added" });
+    expect(profiles()).toEqual(["github-copilot"]);
+    expect(events("ESCALATED_TO_CLAUDE")).toEqual([]);
+  });
+
+  it.each([
+    ["test" as const, "deps_missing", "github-copilot"],
+    ["fix" as const, "generated_test_failed: x", "claude_code"],
+  ])("does not escalate a %s unit that fails with %j", async (kind, reason, profile) => {
+    verdicts = [reason];
+    const res = await run(kind);
+    expect(res).toMatchObject({ kind: "failed", reason });
+    expect(profiles()).toEqual([profile]);
+    expect(events("ESCALATED_TO_CLAUDE")).toEqual([]);
+  });
+
+  it("does not escalate a fix unit that a cheaper tier ran", async () => {
+    verdicts = ["generated_test_failed: x"];
+    exits = { claude_code: 75 };
+    await run("fix");
+    await state.set("provider_ladder", { activeTierIndex: 0, cooldownUntil: {} });
+    expect(profiles()).toEqual(["claude_code", "github-copilot"]);
+    expect(events("ESCALATED_TO_CLAUDE")).toEqual([]);
+  });
+
+  it("fails without retrying when the branch cannot be reset", async () => {
+    verdicts = ["no_test_added"];
+    const exec: Exec = async (cmd, args, opts) =>
+      args[0] === "branch" ? { code: 1, stdout: "", stderr: "locked" } : execReal(cmd, args, opts);
+    const res = await run("test", exec);
+    expect(res).toMatchObject({ kind: "failed", reason: "no_test_added" });
+    expect(profiles()).toEqual(["github-copilot"]);
+    expect(events("ESCALATED_TO_CLAUDE")).toEqual([]);
   });
 });
 

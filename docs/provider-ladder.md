@@ -69,7 +69,7 @@ name = "GEMINI_API_KEY"
 |---|---|---|
 | 1 | `claude_code` | leave unset (Claude Code's default) until we see its model list after the update |
 | 2 | `github-copilot` | `gpt-4.1` |
-| 3 | `google` | `gemini-3.1-flash-lite` (passed live). `gemini-3.5-flash` was overloaded on 19 Dec; retest it before relying on it |
+| 3 | `google` | `gemini-3.5-flash-lite` (smoke-tested). `gemini-3.5-flash` was overloaded on 19 Dec; retest it before relying on it |
 | ablation only | `ollama` | `qwen3.5:9b` |
 
 ## 2. Fallback spec (for Tirion to build into CrossCheck)
@@ -78,7 +78,11 @@ name = "GEMINI_API_KEY"
 - Omega's `SqliteByteStore`, key `provider_ladder`, holds `{activeTierIndex, cooldownUntil: {profile: epochMs}}`.
 - CrossCheck's ledger table `cc_ledger(seq, prev_hash, hash, event)`, where `hash = sha256({seq, prev, event})` and `prev` starts at `"genesis"`.
 
-**Choosing a tier.** Use the lowest tier whose `cooldownUntil` has passed. So the run returns to Claude once its cooldown ends.
+**Choosing a tier.** The order depends on the unit kind. `test` units try `github-copilot` → `claude_code` → `google`; `fix` units try `claude_code` → `github-copilot` → `google`. Use the first tier in that order whose `cooldownUntil` has passed. Cooldowns are keyed by profile and shared by both orders.
+
+**Escalation.** A `test` unit that a non-Claude tier leaves with `no_test_added` or `generated_test_failed` is retried once on `claude_code` in a fresh worktree, after an `ESCALATED_TO_CLAUDE` event. If Claude is cooling down, the unit just fails.
+
+**Sleeping.** With `--stop-at`, a run whose tiers are all cooling down appends `RUN_SLEPT`, waits until the earliest cooldown ends (or `--stop-at`), and retries the unit.
 
 **How to classify each Tirion exit:**
 

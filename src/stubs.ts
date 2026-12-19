@@ -88,6 +88,7 @@ export function createStubPatcher(opts: { resultDir: string; cwd: string; testRu
     async patch({ unit, prompt, ladder }) {
       const outcome = await ladder.run({
         unitId: unit.id,
+        kind: unit.kind ?? "test",
         prompt,
         cwd: opts.cwd,
         timeoutSec: 60,

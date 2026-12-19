@@ -11,11 +11,18 @@ export interface Tier {
   readonly model: string;
 }
 
-export const TIERS: readonly Tier[] = [
-  { profile: "claude_code", model: "claude-sonnet-5-5" },
-  { profile: "github-copilot", model: "gpt-4.1" },
-  { profile: "google", model: "gemini-3.1-flash-lite" },
-] as const;
+const CLAUDE: Tier = { profile: "claude_code", model: "claude-sonnet-5-5" };
+const COPILOT: Tier = { profile: "github-copilot", model: "gpt-4.1" };
+const GOOGLE: Tier = { profile: "google", model: "gemini-3.5-flash-lite" };
+
+/** The order for `fix` units, and for callers that name no unit kind. */
+export const TIERS: readonly Tier[] = [CLAUDE, COPILOT, GOOGLE];
+
+/** Cost-aware orders per unit kind. Cooldowns are keyed by profile, so both orders share them. */
+export const TIERS_BY_KIND: Readonly<Record<"test" | "fix", readonly Tier[]>> = {
+  test: [COPILOT, CLAUDE, GOOGLE],
+  fix: TIERS,
+};
 
 export const LADDER_STATE_KEY = "provider_ladder";
 export const DEFAULT_COOLDOWN_MS = 3_600_000;
@@ -141,10 +148,17 @@ export interface LadderTask {
   cwd: string;
   timeoutSec: number;
   resultDir: string;
+  /** Picks the tier order; defaults to `fix`. */
+  kind?: "test" | "fix";
+  /**
+   * Run on this profile alone, never failing over. When it is cooling down the outcome is `paused`
+   * and nothing is escalated, because the other tiers may still be available.
+   */
+  only?: string;
 }
 
 export type LadderOutcome =
-  | { kind: "ok"; profile: string; resultFile: string }
+  | { kind: "ok"; profile: string; model?: string; resultFile: string }
   | { kind: "unit_failed"; profile: string; reason: string }
   | { kind: "paused"; resumeAt: number };
 
@@ -153,6 +167,7 @@ export interface LadderOptions {
   state: State;
   now?: () => number;
   spawnTirion: SpawnTirion;
+  /** One order for every unit kind; by default each kind has its own (`TIERS_BY_KIND`). */
   tiers?: readonly Tier[];
   cooldownMs?: number;
   /** Reads Tirion's result JSON; returns undefined when missing or invalid. */
@@ -162,6 +177,8 @@ export interface LadderOptions {
 export interface Ladder {
   run(task: LadderTask): Promise<LadderOutcome>;
   status(): Promise<LadderState>;
+  /** Whether this profile is not cooling down right now. */
+  available(profile: string): Promise<boolean>;
 }
 
 const SIGN_IN_STEPS: Record<string, string> = {
@@ -182,7 +199,7 @@ function defaultReadResult(path: string): TirionResultFile | undefined {
 export function createLadder(options: LadderOptions): Ladder {
   const { ledger, state, spawnTirion } = options;
   const now = options.now ?? Date.now;
-  const tiers = options.tiers ?? TIERS;
+  const tiersFor = (kind: LadderTask["kind"]): readonly Tier[] => options.tiers ?? TIERS_BY_KIND[kind ?? "fix"];
   const cooldownMs = options.cooldownMs ?? DEFAULT_COOLDOWN_MS;
   const readResult = options.readResult ?? defaultReadResult;
   const iso = (ms: number): string => new Date(ms).toISOString();
@@ -210,11 +227,10 @@ export function createLadder(options: LadderOptions): Ladder {
     return { current, changed };
   }
 
-  function firstAvailable(current: LadderState, at: number): number {
-    return tiers.findIndex((t) => (current.cooldownUntil[t.profile] ?? 0) <= at);
-  }
+  const cooled = (current: LadderState, profile: string, at: number): boolean =>
+    (current.cooldownUntil[profile] ?? 0) <= at;
 
-  function windowAlreadyEscalated(window: number): boolean {
+  function windowAlreadyEscalated(tiers: readonly Tier[], window: number): boolean {
     return ledger.list({ type: "ESCALATED_PROVIDER_EXHAUSTED" }).some((entry) => {
       const ev = entry.event;
       if (ev.type !== "ESCALATED_PROVIDER_EXHAUSTED") return false;
@@ -224,9 +240,10 @@ export function createLadder(options: LadderOptions): Ladder {
   }
 
   async function pause(task: LadderTask, current: LadderState): Promise<LadderOutcome> {
+    const tiers = tiersFor(task.kind);
     const resumeAt = Math.min(...tiers.map((t) => current.cooldownUntil[t.profile] ?? 0));
     if (current.exhaustedWindow !== resumeAt) {
-      if (!windowAlreadyEscalated(resumeAt)) {
+      if (!windowAlreadyEscalated(tiers, resumeAt)) {
         const at = iso(now());
         ledger.append({
           type: "ESCALATED_PROVIDER_EXHAUSTED",
@@ -252,14 +269,24 @@ export function createLadder(options: LadderOptions): Ladder {
       return (await load()).current;
     },
 
+    async available(profile) {
+      return cooled((await load()).current, profile, now());
+    },
+
     async run(task) {
+      const tiers = tiersFor(task.kind);
+      const usable = (t: Tier): boolean => task.only === undefined || t.profile === task.only;
       const loaded = await load();
       const current = loaded.current;
       if (loaded.changed) await state.set(LADDER_STATE_KEY, current);
 
       for (;;) {
-        const idx = firstAvailable(current, now());
-        if (idx < 0) return pause(task, current);
+        const at0 = now();
+        const idx = tiers.findIndex((t) => usable(t) && cooled(current, t.profile, at0));
+        if (idx < 0) {
+          if (task.only === undefined) return pause(task, current);
+          return { kind: "paused", resumeAt: current.cooldownUntil[task.only] ?? at0 };
+        }
         const tier = tiers[idx] as Tier;
         if (current.activeTierIndex !== idx) {
           current.activeTierIndex = idx;
@@ -304,7 +331,7 @@ export function createLadder(options: LadderOptions): Ladder {
         const file = spawned.resultFile || resultFile;
         const verdict = classifyTirionExit(spawned.code, readResult(file), spawned.stderr);
 
-        if (verdict.kind === "ok") return { kind: "ok", profile: tier.profile, resultFile: file };
+        if (verdict.kind === "ok") return { kind: "ok", profile: tier.profile, model: tier.model, resultFile: file };
         if (verdict.kind === "unit_failed") {
           const tail = spawned.stderr.trim().slice(-STDERR_TAIL_LENGTH).replace(/\s+/g, " ");
           const reason = tail === "" ? verdict.reason : `${verdict.reason} | stderr: ${tail}`;
@@ -314,7 +341,7 @@ export function createLadder(options: LadderOptions): Ladder {
         // Fallback: ledger first, then state, so a crash in between is repairable.
         const at = now();
         const nextIdx = tiers.findIndex(
-          (t, i) => i !== idx && (current.cooldownUntil[t.profile] ?? 0) <= at,
+          (t, i) => i !== idx && usable(t) && cooled(current, t.profile, at),
         );
         ledger.append({
           type: "PROVIDER_FALLBACK",

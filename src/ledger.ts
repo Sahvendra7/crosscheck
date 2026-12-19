@@ -35,6 +35,10 @@ export type LedgerEvent =
     }
   /** One Tirion start on a ladder tier; the report counts units and sessions per profile and model. */
   | { type: "PROVIDER_SESSION"; at: string; unitId: string; profile: string; model: string; sessionId: string }
+  /** A test unit failed its test run on a cheaper tier and is retried once on Claude. */
+  | { type: "ESCALATED_TO_CLAUDE"; at: string; unitId: string; fromProfile: string; fromModel: string; reason: string }
+  /** The run waited for a tier's cooldown to end instead of stopping. */
+  | { type: "RUN_SLEPT"; at: string; until: string; reason: string }
   | {
       type: "ESCALATED_PROVIDER_EXHAUSTED";
       at: string;

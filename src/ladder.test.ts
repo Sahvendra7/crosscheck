@@ -9,6 +9,7 @@ import {
   LADDER_STATE_KEY,
   spawnTirionProcess,
   TIERS,
+  TIERS_BY_KIND,
   type LadderState,
   type SpawnResult,
 } from "./ladder.js";
@@ -168,6 +169,55 @@ describe("ladder", () => {
 
   it("exports the default tiers", () => {
     expect(TIERS.map((t) => t.profile)).toEqual(["claude_code", "github-copilot", "google"]);
+    expect(TIERS_BY_KIND.fix).toBe(TIERS);
+  });
+
+  it.each([
+    [
+      "test" as const,
+      ["github-copilot/gpt-4.1", "claude_code/claude-sonnet-5-5", "google/gemini-3.5-flash-lite"],
+    ],
+    [
+      "fix" as const,
+      ["claude_code/claude-sonnet-5-5", "github-copilot/gpt-4.1", "google/gemini-3.5-flash-lite"],
+    ],
+  ])("walks the %s order", async (kind, expected) => {
+    script = { claude_code: [{ code: 75 }], "github-copilot": [{ code: 75 }] };
+    const out = await make().run({ ...task(), kind });
+    expect(out).toMatchObject({ kind: "ok", profile: "google", model: "gemini-3.5-flash-lite" });
+    const tried = calls.map((c) => `${c.env.TIRION_BUILD_PROVIDER_PROFILE}/${c.env.TIRION_BUILD_BASE_MODEL}`);
+    expect(tried).toEqual(expected);
+  });
+
+  it("shares cooldowns between the two orders", async () => {
+    script = { "github-copilot": [{ code: 75 }] };
+    const ladder = make();
+    await ladder.run({ ...task(), kind: "test" });
+    calls = [];
+    script = { claude_code: [{ code: 75 }] };
+    await ladder.run({ ...task("u2"), kind: "fix" });
+    expect(profiles()).toEqual(["claude_code", "google"]);
+    expect(await ladder.available("claude_code")).toBe(false);
+    expect(await ladder.available("google")).toBe(true);
+  });
+
+  it("runs a pinned task on that profile alone", async () => {
+    const ladder = make();
+    const out = await ladder.run({ ...task(), kind: "test", only: "claude_code" });
+    expect(out).toMatchObject({ kind: "ok", profile: "claude_code" });
+    expect(profiles()).toEqual(["claude_code"]);
+    expect((await ladder.status()).activeTierIndex).toBe(1);
+  });
+
+  it("does not fail over or declare exhaustion when the pinned profile is unavailable", async () => {
+    script = { claude_code: [{ code: 75 }] };
+    const ladder = make();
+    const paused = { kind: "paused", resumeAt: clock + 3_600_000 };
+    expect(await ladder.run({ ...task(), only: "claude_code" })).toEqual(paused);
+    expect(await ladder.run({ ...task(), only: "claude_code" })).toEqual(paused);
+    expect(profiles()).toEqual(["claude_code"]);
+    expect(types()).toEqual(["PROVIDER_FALLBACK"]);
+    expect(ledger.list({ type: "PROVIDER_FALLBACK" })[0]?.event).toMatchObject({ to: null });
   });
 
   it("runs the full chain: 75 -> 429 -> ok, with distinct sessions", async () => {
@@ -178,7 +228,12 @@ describe("ladder", () => {
     };
     const ladder = make();
     const out = await ladder.run(task());
-    expect(out).toEqual({ kind: "ok", profile: "google", resultFile: join(dir, `${U1}-google.json`) });
+    expect(out).toEqual({
+      kind: "ok",
+      profile: "google",
+      model: "gemini-3.5-flash-lite",
+      resultFile: join(dir, `${U1}-google.json`),
+    });
     expect(profiles()).toEqual(["claude_code", "github-copilot", "google"]);
 
     const sessions = calls.map((c) => c.args[c.args.indexOf("--session-id") + 1]);
@@ -210,7 +265,7 @@ describe("ladder", () => {
       TIRION_BUILD_BASE_MODEL: "claude-sonnet-5-5",
     });
     expect(calls[1]?.env.TIRION_BUILD_BASE_MODEL).toBe("gpt-4.1");
-    expect(calls[2]?.env.TIRION_BUILD_BASE_MODEL).toBe("gemini-3.1-flash-lite");
+    expect(calls[2]?.env.TIRION_BUILD_BASE_MODEL).toBe("gemini-3.5-flash-lite");
 
     const fallbacks = ledger.list({ type: "PROVIDER_FALLBACK" }).map((e) => e.event);
     expect(fallbacks).toMatchObject([
