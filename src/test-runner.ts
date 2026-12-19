@@ -1,6 +1,7 @@
 import { existsSync, lstatSync, rmSync, symlinkSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { buildSandboxEnv, SECRET_ENV } from "./child-env.js";
+import { compareCodePoints } from "./compare.js";
 import type { TestRunSummary } from "./integrator.js";
 import type { Ledger } from "./ledger.js";
 import type { Exec } from "./patcher.js";
@@ -188,7 +189,7 @@ export function createPlaywrightTestRunner(options: PlaywrightTestRunnerOptions)
   const touchedSpecs = async (worktree: string, baseSha: string): Promise<string[]> => {
     const changed = await git(worktree, ["diff", "--name-only", "--no-renames", "-z", baseSha]);
     const untracked = await git(worktree, ["ls-files", "--others", "--exclude-standard", "-z"]);
-    return [...new Set(`${changed}${untracked}`.split("\0").filter(isSpecFile))].sort();
+    return [...new Set(`${changed}${untracked}`.split("\0").filter(isSpecFile))].sort(compareCodePoints);
   };
 
   const cacheKey = (baseSha: string, file: string): string => `testbase:${baseSha}:${file}`;

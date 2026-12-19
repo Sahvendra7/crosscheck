@@ -264,6 +264,18 @@ describe("Playwright test runner", () => {
     expect(testRuns()[0]).toMatchObject({ files: ["tests/api/new.spec.ts"] });
   });
 
+  it("lists changed and untracked spec files in code-point order, not locale order", async () => {
+    const worktree = join(dir, "loose");
+    await git(repo, "worktree", "add", "-q", "--detach", worktree, "master");
+    addTest(worktree);
+    writeFileSync(join(worktree, "tests", "api", "a.spec.ts"), "// a\n");
+    writeFileSync(join(worktree, "tests", "api", "Z.spec.ts"), "// Z\n");
+    await runner().run({ unitId: "u1", kind: "test", repoDir: repo, worktree, baseSha: "master" });
+    const sorted = ["tests/api/Z.spec.ts", "tests/api/a.spec.ts", SPEC];
+    expect(testRuns()[0]).toMatchObject({ files: sorted });
+    expect(calls[0]?.args.slice(3, -1)).toEqual(sorted);
+  });
+
   it("fails a test unit that adds no test", async () => {
     expect(reasonOf(await patch((cwd) => writeFileSync(join(cwd, "notes.txt"), "x")))).toBe("no_test_added");
     expect(reasonOf(await patch((cwd) => unlinkSync(join(cwd, SPEC))))).toBe("no_test_added");
