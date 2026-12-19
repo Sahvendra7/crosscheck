@@ -1,0 +1,39 @@
+{
+  "GET /api/websites/{websiteId}/breakdown": {
+    "query": { "fields": "[\"path\"]" }
+  },
+  "GET /api/websites/{websiteId}/funnels/stats": {
+    "query": {
+      "window": "60",
+      "steps": "[{\"type\":\"path\",\"value\":\"/\"},{\"type\":\"path\",\"value\":\"/\"}]"
+    }
+  },
+  "POST /api/websites/{websiteId}/transfer": {
+    "body": { "teamId": "{teamId}" }
+  },
+  "POST /api/teams/{teamId}/users": {
+    "body": { "userId": "{outsiderId}", "role": "team-member" }
+  },
+  "POST /api/websites/{websiteId}/funnels": {
+    "body": {
+      "parameters": {
+        "window": 60,
+        "steps": [
+          { "type": "path", "value": "/" },
+          { "type": "path", "value": "/" }
+        ]
+      }
+    }
+  },
+  "POST /api/websites/{websiteId}/funnels/{funnelId}": {
+    "body": {
+      "parameters": {
+        "window": 60,
+        "steps": [
+          { "type": "path", "value": "/" },
+          { "type": "path", "value": "/" }
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "config": { "rootDir": "/worktree/tests/api" },
+  "suites": [
+    {
+      "title": "websites.spec.ts",
+      "file": "websites.spec.ts",
+      "specs": [],
+      "suites": [
+        {
+          "title": "websites",
+          "file": "websites.spec.ts",
+          "specs": [
+            {
+              "title": "owner reads a website",
+              "file": "websites.spec.ts",
+              "ok": true,
+              "tests": [{ "projectName": "api", "expectedStatus": "passed", "status": "expected", "results": [] }]
+            },
+            {
+              "title": "viewer is denied another user's website",
+              "file": "websites.spec.ts",
+              "ok": true,
+              "tests": [{ "projectName": "api", "expectedStatus": "passed", "status": "expected", "results": [] }]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "errors": []
+}

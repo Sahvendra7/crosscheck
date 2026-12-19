@@ -1,0 +1,20 @@
+[
+  {
+    "ruleId": "GET /api/teams/{teamId}/users/{userId}",
+    "expect": { "collaborator": "deny" },
+    "reason": "Reading one membership requires canUpdateTeam (team owner or manager), so a plain team member is correctly denied.",
+    "evidence": "src/app/api/teams/[teamId]/users/[userId]/route.ts:21"
+  },
+  {
+    "ruleId": "DELETE /api/teams/{teamId}/users/{userId}",
+    "expect": { "collaborator": "n/a" },
+    "reason": "The probed member is the collaborator, and a member may remove themself (leave the team), so a 2xx would not be a breach and would leave the owner nothing to remove.",
+    "evidence": "src/permissions/team.ts:101"
+  },
+  {
+    "ruleId": "POST /api/websites/{websiteId}/transfer",
+    "expect": { "collaborator": "deny" },
+    "reason": "Only the user who personally owns a website may move it into a team; a team website has no userId, so a team member is correctly denied.",
+    "evidence": "src/permissions/website.ts:278"
+  }
+]
