@@ -8,6 +8,12 @@ function bullets(lines: string[], empty: string): string[] {
   return lines.length > 0 ? lines.map((l) => `- ${l}`) : [empty];
 }
 
+function describeCertificate(event: Of<"CERTIFICATE"> | undefined): string {
+  if (!event) return "no certificate recorded";
+  const { ok, testRun } = event.certificate;
+  return `certificate ok: ${ok}, test run: ${testRun?.verdict ?? "none"}, new tests: ${testRun?.newTests.length ?? 0}`;
+}
+
 /** The Morning Report, built only from the ledger (no clock, no network, no other state). */
 export function renderMorningReport(dbPath: string): string {
   const ledger = openLedger(dbPath);
@@ -71,7 +77,16 @@ export function renderMorningReport(dbPath: string): string {
       const gate = gateByPr.get(e.number);
       return `#${e.number} for ${code(e.unitId)} at ${code(e.headSha)}${gate ? `, gate ${gate.status}` : ""}${tag(e.unitId)}`;
     });
-    const merged = of("MERGED").map((e) => `#${e.pr} for ${code(e.unitId)}, merge commit ${code(e.mergeSha)}${tag(e.unitId)}`);
+    // Each merge is reported with the last certificate recorded for its PR before it.
+    const certByPr = new Map<number, Of<"CERTIFICATE">>();
+    const merged: string[] = [];
+    for (const e of events) {
+      if (e.type === "CERTIFICATE") certByPr.set(e.pr, e);
+      if (e.type !== "MERGED") continue;
+      merged.push(
+        `#${e.pr} for ${code(e.unitId)}, merge commit ${code(e.mergeSha)}, ${describeCertificate(certByPr.get(e.pr))}${tag(e.unitId)}`,
+      );
+    }
 
     const fallbacks = of("PROVIDER_FALLBACK").map(
       (e) => `${e.at}: ${code(e.from)} -> ${e.to === null ? "none" : code(e.to)} on ${code(e.unitId)}: ${e.reason}`,

@@ -83,7 +83,7 @@ describe("renderMorningReport", () => {
     expect(md).toContain("#12 for `test:GET /a` at `abc123`, gate OK");
     expect(md).toContain("#13 for `test:GET /b` at `def456`\n");
     expect(md).toContain("## PRs merged (1)");
-    expect(md).toContain("#12 for `test:GET /a`, merge commit `feed01`");
+    expect(md).toContain("#12 for `test:GET /a`, merge commit `feed01`, no certificate recorded\n");
     expect(md).toContain("## Provider fallbacks (2)");
     expect(md).toContain("`claude_code` -> `github-copilot` on `test:GET /a`: exit 1: rate limit");
     expect(md).toContain("`google` -> none on `test:GET /b`: exit 75");
@@ -158,8 +158,39 @@ describe("renderMorningReport", () => {
     expect(md).toContain("`GET /live` as hostile: status 200\n");
     expect(md).toContain("#7 for `test:GET /fake` at `f1` (stub)");
     expect(md).toContain("#8 for `test:GET /live` at `l1`\n");
-    expect(md).toContain("#7 for `test:GET /fake`, merge commit `m1` (stub)");
-    expect(md).toContain("#8 for `test:GET /live`, merge commit `m2`\n");
+    expect(md).toContain("#7 for `test:GET /fake`, merge commit `m1`, no certificate recorded (stub)");
+    expect(md).toContain("#8 for `test:GET /live`, merge commit `m2`, no certificate recorded\n");
+  });
+
+  it("lists each merged PR's certificate, test-run verdict and new-test count", () => {
+    const cert = (pr: number, ok: boolean, newTests?: string[]): LedgerEvent => ({
+      type: "CERTIFICATE",
+      at: at(1),
+      unitId: `u${pr}`,
+      pr,
+      headSha: "h",
+      certificate: {
+        unitId: `u${pr}`,
+        ruleId: "r",
+        kind: "fix",
+        after: "pass",
+        lockedFiles: [],
+        ...(newTests ? { testRun: { command: "c", newTests, verdict: "pass" } } : {}),
+        ok,
+      },
+    });
+    seed([
+      cert(1, false),
+      cert(1, true, ["a", "b"]),
+      { type: "MERGED", at: at(2), unitId: "u1", pr: 1, mergeSha: "m1" },
+      cert(2, true),
+      { type: "MERGED", at: at(2), unitId: "u2", pr: 2, mergeSha: "m2" },
+      cert(3, true),
+    ]);
+    const md = renderMorningReport(db);
+    expect(md).toContain("#1 for `u1`, merge commit `m1`, certificate ok: true, test run: pass, new tests: 2\n");
+    expect(md).toContain("#2 for `u2`, merge commit `m2`, certificate ok: true, test run: none, new tests: 0\n");
+    expect(md).not.toContain("#3 for");
   });
 
   it("shows a broken chain", () => {

@@ -163,6 +163,14 @@ export function buildPrompt(rule: PolicyRule, kind: UnitKind, evidence: readonly
   ].join("\n");
 }
 
+/** The `Test run:` line of a PR body. Test names are collapsed to one line each. */
+function describeTestRun(testRun: TestRunSummary | undefined): string {
+  if (!testRun) return "Test run: none";
+  const { verdict, newTests, command } = testRun;
+  const names = newTests.map((n) => n.replace(/\s+/g, " ").trim()).join(", ") || "none";
+  return `Test run: ${verdict} (${newTests.length} new test(s): ${names}) — ${command}`;
+}
+
 function lastOf<T extends LedgerEvent["type"]>(
   ledger: Ledger,
   type: T,
@@ -347,7 +355,7 @@ export async function runCrew(opts: RunCrewOptions): Promise<CrewResult> {
               unitId,
               branch: patch.branch,
               title: `crosscheck(${kind}): ${rule.id}`,
-              body: `Unit ${unitId}\nRule ${rule.id}\nBefore: ${progress.before}\nAfter: ${after}\n`,
+              body: `Unit ${unitId}\nRule ${rule.id}\nBefore: ${progress.before}\nAfter: ${after}\n${describeTestRun(patch.testRun)}\n`,
             });
         await save();
       }

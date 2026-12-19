@@ -166,6 +166,32 @@ describe("integrator", () => {
       expect(ledger.list({ type: "MERGED" })).toHaveLength(1);
     });
 
+    it("records the certificate before merging, once per decision", async () => {
+      const seen: string[] = [];
+      const inner = gh.merge.bind(gh);
+      gh.merge = async (number, opts) => {
+        seen.push(...ledger.list().map((e) => e.event.type));
+        return inner(number, opts);
+      };
+      const certificate = cert();
+      await merge({ certificate });
+      expect(seen).toContain("CERTIFICATE");
+      await merge({ certificate }); // already merged: nothing left to decide
+      expect(ledger.list({ type: "CERTIFICATE" }).map((e) => e.event)).toEqual([
+        { type: "CERTIFICATE", at: AT.toISOString(), unitId: "u1", pr: 41, headSha: HEAD, certificate },
+      ]);
+    });
+
+    it("records the certificate of every refusal", async () => {
+      const certificate = cert("test", "breach");
+      await merge({ certificate });
+      await merge({ certificate });
+      const recorded = ledger.list({ type: "CERTIFICATE" }).map((e) => e.event);
+      expect(recorded).toHaveLength(2);
+      expect(recorded[0]).toMatchObject({ pr: 41, headSha: HEAD, certificate: { ok: false } });
+      expect(ledger.list({ type: "MERGED" })).toEqual([]);
+    });
+
     it("does nothing when the PR is already merged on GitHub", async () => {
       const pr = gh.prs.get(41) as PrState;
       pr.merged = true;
@@ -342,7 +368,23 @@ describe("createGhClient", () => {
     );
     const client = createGhClient({ repo: "Sahvendra7/umami", exec });
     expect(await client.merge(12, { sha: HEAD })).toEqual({ mergeSha: "m".repeat(40) });
-    expect(calls[0]?.args).toEqual(expect.arrayContaining(["--match-head-commit", HEAD, "--repo", "Sahvendra7/umami"]));
+    expect(calls[0]?.args).toEqual(
+      expect.arrayContaining(["--match-head-commit", HEAD, "--repo", "Sahvendra7/umami", "--delete-branch"]),
+    );
+  });
+
+  it("merge keeps a merge whose branch deletion failed, and rethrows a merge that did not happen", async () => {
+    let state = { state: "MERGED", headRefOid: HEAD };
+    const { exec } = setup((c) => {
+      if (c.args[1] === "merge") return { code: 1, stdout: "", stderr: "failed to delete remote branch" };
+      return ok(JSON.stringify(c.args.includes("mergeCommit") ? { mergeCommit: { oid: "m".repeat(40) } } : state));
+    });
+    const client = createGhClient({ repo: "Sahvendra7/umami", exec });
+    expect(await client.merge(12, { sha: HEAD })).toEqual({ mergeSha: "m".repeat(40) });
+    for (const other of [{ state: "OPEN", headRefOid: HEAD }, { state: "MERGED", headRefOid: MOVED }]) {
+      state = other;
+      await expect(client.merge(12, { sha: HEAD })).rejects.toThrow(/failed to delete/);
+    }
   });
 
   it("merge fails when no merge commit is reported", async () => {

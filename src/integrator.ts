@@ -135,9 +135,15 @@ export function createGhClient({
     },
 
     async merge(number, { sha }) {
-      await run("gh", [
-        "pr", "merge", String(number), "--repo", repo, "--squash", "--match-head-commit", sha,
-      ]);
+      try {
+        await run("gh", [
+          "pr", "merge", String(number), "--repo", repo, "--squash", "--match-head-commit", sha, "--delete-branch",
+        ]);
+      } catch (err) {
+        // The branch is deleted after the merge: a failed deletion must not lose the merge record.
+        const after = await view(number, "headRefOid,state").catch(() => undefined);
+        if (after?.["state"] !== "MERGED" || after["headRefOid"] !== sha) throw err;
+      }
       const rec = await view(number, "mergeCommit");
       const oid = asRecord(rec["mergeCommit"])?.["oid"];
       if (typeof oid !== "string" || oid === "") throw new Error(`PR #${number} merged but no merge commit was reported`);
@@ -280,6 +286,9 @@ export async function mergeIfProven(opts: MergeIfProvenOptions): Promise<MergeOu
     reasons.push(`PR head moved to ${current.headSha} since the gate verdict for ${receipt.headSha}`);
   }
   if (kind === "fix" && !autoMergeFixes) reasons.push("fix PRs are not auto-merged (autoMergeFixes is off)");
+
+  // Recorded before acting, so every merge and refusal can be audited from the ledger.
+  ledger.append({ type: "CERTIFICATE", at: now().toISOString(), unitId, pr, headSha: receipt.headSha, certificate });
 
   if (reasons.length > 0) {
     if (kind === "fix") {

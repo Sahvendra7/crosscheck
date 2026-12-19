@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { compareCodePoints } from "./compare.js";
+import type { DifferentialAuthCertificate } from "./integrator.js";
 
 export type LedgerEvent =
   | {
@@ -57,6 +58,16 @@ export type LedgerEvent =
       headSha: string;
       analyzedSha: string;
       status: string;
+    }
+  | {
+      /** The proof the integrator decided on, recorded whether it merged or refused. */
+      type: "CERTIFICATE";
+      at: string;
+      unitId: string;
+      pr: number;
+      /** The head SHA of the gate verdict the decision was made for. */
+      headSha: string;
+      certificate: DifferentialAuthCertificate;
     }
   | { type: "MERGED"; at: string; unitId: string; pr: number; mergeSha: string }
   | { type: "NEEDS_YOU"; at: string; unitId: string; reason: string }

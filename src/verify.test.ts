@@ -23,12 +23,40 @@ describe("verifyRun", () => {
     ledger.close();
   }
 
+  const gate = (pr: number, headSha: string): LedgerEvent => ({
+    type: "GATE_VERDICT", at: AT, pr, headSha, analyzedSha: headSha, status: "OK",
+  });
+  const cert = (pr: number, headSha: string, ok = true): LedgerEvent => ({
+    type: "CERTIFICATE", at: AT, unitId: "u1", pr, headSha,
+    certificate: { unitId: "u1", ruleId: "r", kind: "test", after: "pass", lockedFiles: [], ok },
+  });
+  const merged: LedgerEvent = { type: "MERGED", at: AT, unitId: "u1", pr: 5, mergeSha: "m" };
+
+  it("accepts a merge with an earlier ok certificate for the gated head", () => {
+    seed([gate(5, "a"), cert(5, "a"), merged]);
+    expect(verifyRun(db)).toMatchObject({ ok: true, uncertifiedMerges: [] });
+  });
+
+  it.each<[string, LedgerEvent[]]>([
+    ["no certificate", [gate(5, "a"), merged]],
+    ["a certificate with ok: false", [gate(5, "a"), cert(5, "a", false), merged]],
+    ["a later refusal after an ok certificate", [gate(5, "a"), cert(5, "a"), cert(5, "a", false), merged]],
+    ["a certificate only after the merge", [gate(5, "a"), merged, cert(5, "a")]],
+    ["a certificate for another PR", [gate(5, "a"), cert(6, "a"), merged]],
+    ["a certificate for another head SHA", [gate(5, "a"), cert(5, "b"), merged]],
+    ["no gate verdict", [cert(5, "a"), merged]],
+  ])("fails on a merge with %s", (_name, events) => {
+    seed(events);
+    expect(verifyRun(db)).toMatchObject({ ok: false, uncertifiedMerges: ["PR #5"] });
+  });
+
   it("accepts an empty ledger", () => {
     expect(verifyRun(db)).toEqual({
       ok: true,
       chain: { ok: true, checked: 0 },
       duplicatePrs: [],
       duplicateMerges: [],
+      uncertifiedMerges: [],
       unitsQueued: 0,
       unitsDone: 0,
       unitsFailed: 0,
@@ -46,7 +74,9 @@ describe("verifyRun", () => {
       { type: "UNIT_DONE", at: AT, unitId: "u1" },
       { type: "UNIT_FAILED", at: AT, unitId: "u2", reason: "x" },
       { type: "PR_OPENED", at: AT, unitId: "u1", number: 5, headSha: "a" },
-      { type: "MERGED", at: AT, unitId: "u1", pr: 5, mergeSha: "m" },
+      gate(5, "a"),
+      cert(5, "a"),
+      merged,
       { type: "PROVIDER_FALLBACK", at: AT, unitId: "u1", from: "a", to: "b", reason: "r" },
       { type: "PROVIDER_FALLBACK", at: AT, unitId: "u2", from: "b", to: null, reason: "r" },
       { type: "ESCALATED_PROVIDER_EXHAUSTED", at: AT, unitId: "u2", cooldownUntil: {} },

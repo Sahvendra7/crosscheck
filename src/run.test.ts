@@ -55,13 +55,15 @@ function outcome(r: PolicyRule, verdict: RuleVerdict, reason?: string): RuleOutc
 }
 
 /** A fake GitHub that outlives "processes": it stands for the remote. */
-function fakeGitHub(): GitHubClient & { created: string[]; merges: number[]; prs: Map<number, PrState> } {
+function fakeGitHub(): GitHubClient & { created: string[]; bodies: string[]; merges: number[]; prs: Map<number, PrState> } {
   const prs = new Map<number, PrState>();
   const byHead = new Map<string, number>();
   const created: string[] = [];
   const merges: number[] = [];
+  const bodies: string[] = [];
   return {
     created,
+    bodies,
     merges,
     prs,
     async push() {},
@@ -70,7 +72,8 @@ function fakeGitHub(): GitHubClient & { created: string[]; merges: number[]; prs
       const pr = n === undefined ? undefined : prs.get(n);
       return pr && !pr.merged ? { number: pr.number, headSha: pr.headSha } : undefined;
     },
-    async createPr({ head }) {
+    async createPr({ head, body }) {
+      bodies.push(body);
       const number = 100 + prs.size;
       created.push(head);
       byHead.set(head, number);
@@ -132,10 +135,13 @@ describe("runCrew", () => {
   const gate: CrewGate = {
     async wait({ pr, headSha }) {
       gateHook();
+      const analyzedSha = gateStatus === "TIMEOUT" ? "" : headSha;
+      // Like the real gate, record the verdict: verify matches certificates against it.
+      ledger.append({ type: "GATE_VERDICT", at: new Date(clock).toISOString(), pr, headSha, analyzedSha, status: gateStatus });
       return {
         pr,
         headSha,
-        analyzedSha: gateStatus === "TIMEOUT" ? "" : headSha,
+        analyzedSha,
         status: gateStatus,
         conditions: [],
         at: new Date(clock).toISOString(),
@@ -212,6 +218,29 @@ describe("runCrew", () => {
     expect(queue.list({ state: "done" })).toHaveLength(2);
     expect(prompts[0]).toContain("regression test");
     expect(verifyRun(db).ok).toBe(true);
+  });
+
+  it("states the test run in the PR body", async () => {
+    seed([RULE_A]);
+    patchScript = () => ({
+      kind: "ok",
+      branch: "b",
+      headSha: "h",
+      committed: true,
+      testRun: { command: "playwright test a.spec.ts", newTests: ["denies\nviewer", "allows owner"], verdict: "pass" },
+    });
+    await runCrew(options());
+    expect(gh.bodies[0]).toContain(
+      "Before: pass\nAfter: pass\nTest run: pass (2 new test(s): denies viewer, allows owner) — playwright test a.spec.ts\n",
+    );
+  });
+
+  it("states that a fix unit with no spec had no test run", async () => {
+    verdicts[RULE_A.id] = "breach";
+    patchScript = () => ({ kind: "ok", branch: "b", headSha: "h", committed: true });
+    seed([RULE_A]);
+    await runCrew(options());
+    expect(gh.bodies[0]).toContain("Before: breach\nAfter: pass\nTest run: none\n");
   });
 
   it("records mode stub on RUN_STARTED when the run is simulated", async () => {

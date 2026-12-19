@@ -1,0 +1,15 @@
+tirion: session sess_0abf46e11b78b82f
+tool: read_slice
+tool: shell, cat src/integrator.test.ts src/report.test.ts src/verify.test.ts; git status --short; git log --oneline | head
+tool: grep, testRun|makeCertificate|MERGED|integrator\.merge|\.merge\(|Certificate\b|Before:
+tool: read_slice
+tool: grep, integrator|merge|verifyRun|GATE_VERDICT|body|MERGED
+tool: grep, command|newTests
+tool: read_slice
+tool: grep, verify|Morning Report|GATE_VERDICT|MERGED|delete-branch|Before:
+tool: read_slice
+tool: apply_patch, src/ledger.ts
+tool: shell, npx tsc -p tsconfig.json --noEmit; echo "tsc exit $?"; npx vitest run --coverage
+tirion: failed after 1m 29s, 11 tool calls, 15 files, claude-sonnet-5-5, 301,096 input and 13,559 output tokens, $0.45, session sess_0abf46e11b78b82f
+error: quota exhausted; resets in 2h 47m (2026-12-19 21:30)
+  next: your allowance with the provider is used up until it resets in 2h 47m: continue it in the session with `tirion --resume sess_0abf46e11b78b82f` once it does, or now on another provider's model with `tirion --resume sess_0abf46e11b78b82f --build-provider-profile <profile> --build-base-model <id>`

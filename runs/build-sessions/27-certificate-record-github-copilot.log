@@ -1,0 +1,29 @@
+tirion: session sess_973e45bf958c00b8
+tool: definition_search, merge|makeCertificate
+tool: definition_search, event|append|CERTIFICATE
+tool: definition_search, makeCertificate|testRun|certificate
+tool: definition_search, event|append|CERTIFICATE, failed: definition_search: unrecognized kind value(s): let, var
+tool: definition_search, makeCertificate|testRun|certificate, failed: definition_search: unrecognized kind value(s): let, var
+tool: read_slice, src/integrator.ts
+tool: definition_search, mergeIfProven
+tool: definition_search, event|append|CERTIFICATE
+tool: read_slice, src/integrator.ts
+tool: definition_search, appendLedgerEvent
+tool: definition_search, TestRunSummary|DifferentialAuthCertificate
+tool: read_slice, src/ledger.ts
+tool: read_slice, src/ledger.ts
+tool: grep, TestRunSummary|DifferentialAuthCertificate
+tool: definition_search, preparePrBody
+tool: grep, preparePrBody
+tool: grep, describeTestRun
+tool: grep, mergeIfProven|merge
+tool: grep, CERTIFICATE
+tool: grep, CERTIFICATE|MERGED|GATE_VERDICT
+tool: grep, mergeIfProven
+tool: read_slice, src/report.ts
+tool: read_slice, src/report.ts
+tool: read_slice, src/verify.ts
+tool: read_slice, src/integrator.test.ts
+tool: grep, merge
+tool: read_slice, src/integrator.ts
+tirion: completed in 56s, 25 tool calls, 2 failed, 5 files, gpt-4.1, 170,886 input and 2,707 output tokens, $0.00, session sess_973e45bf958c00b8
