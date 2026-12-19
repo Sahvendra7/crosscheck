@@ -13,6 +13,9 @@ import {
   type SpawnResult,
 } from "./ladder.js";
 import { openState, type State } from "./state.js";
+import { safeUnitId } from "./unit-id.js";
+
+const U1 = safeUnitId("u1");
 
 describe("classifyTirionExit", () => {
   it("0 is ok", () => {
@@ -151,11 +154,11 @@ describe("ladder", () => {
     };
     const ladder = make();
     const out = await ladder.run(task());
-    expect(out).toEqual({ kind: "ok", profile: "google", resultFile: join(dir, "u1-google.json") });
+    expect(out).toEqual({ kind: "ok", profile: "google", resultFile: join(dir, `${U1}-google.json`) });
     expect(profiles()).toEqual(["claude_code", "github-copilot", "google"]);
 
     const sessions = calls.map((c) => c.args[c.args.indexOf("--session-id") + 1]);
-    expect(sessions).toEqual(["cc-u1-claude_code", "cc-u1-github-copilot", "cc-u1-google"]);
+    expect(sessions).toEqual([`cc-${U1}-claude_code`, `cc-${U1}-github-copilot`, `cc-${U1}-google`]);
     expect(new Set(sessions).size).toBe(3);
 
     const first = calls[0] as (typeof calls)[number];
@@ -167,13 +170,13 @@ describe("ladder", () => {
       "--format",
       "result-json",
       "--result-file",
-      join(dir, "u1-claude_code.json"),
+      join(dir, `${U1}-claude_code.json`),
       "--access",
       "workspace",
       "--prompt-permission-mode",
       "fail-on-ask",
       "--session-id",
-      "cc-u1-claude_code",
+      `cc-${U1}-claude_code`,
       "--resume-existing",
       "--timeout",
       "600",
@@ -290,6 +293,24 @@ describe("ladder", () => {
     expect(out).toMatchObject({ kind: "unit_failed", profile: "claude_code" });
     expect(profiles()).toEqual(["claude_code"]);
     expect(types()).toEqual([]);
+  });
+
+  it("uses one safe id for the result file and session of a real unit id", async () => {
+    const unitId = "test:POST /api/admin/teams/{teamId}/2fa";
+    const id = safeUnitId(unitId);
+    const out = await make().run(task(unitId));
+    expect(out).toMatchObject({ resultFile: join(dir, `${id}-claude_code.json`) });
+    const args = calls[0]?.args ?? [];
+    expect(args[args.indexOf("--session-id") + 1]).toBe(`cc-${id}-claude_code`);
+  });
+
+  it("puts the last 300 characters of stderr in a unit_failed reason", async () => {
+    const stderr = `head-marker\n${"x".repeat(400)}\nthe real\ncause\n`;
+    script = { claude_code: [{ code: 2, stderr }] };
+    const out = await make().run(task());
+    expect(out.kind).toBe("unit_failed");
+    if (out.kind !== "unit_failed") return;
+    expect(out.reason).toBe(`exit 2: head-marker | stderr: ${"x".repeat(285)} the real cause`);
   });
 
   it("does not fail over on plain 143", async () => {
@@ -410,10 +431,10 @@ describe("ladder", () => {
   it("tolerates a missing or invalid result file", async () => {
     script = { claude_code: [{ code: 1 }] };
     expect(await make().run(task())).toMatchObject({ kind: "unit_failed" });
-    writeFileSync(join(dir, "u1-claude_code.json"), "not json");
+    writeFileSync(join(dir, `${U1}-claude_code.json`), "not json");
     script = { claude_code: [{ code: 1 }] };
     expect(await make().run(task())).toMatchObject({ kind: "unit_failed" });
-    writeFileSync(join(dir, "u1-claude_code.json"), "42");
+    writeFileSync(join(dir, `${U1}-claude_code.json`), "42");
     script = { claude_code: [{ code: 1 }] };
     expect(await make().run(task())).toMatchObject({ kind: "unit_failed" });
   });

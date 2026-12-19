@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -8,6 +8,7 @@ import { openLedger, type Ledger } from "./ledger.js";
 import type { Exec } from "./patcher.js";
 import type { HttpClient, SeedResult } from "./prober.js";
 import type { PolicyRule } from "./surveyor.js";
+import { safeUnitId } from "./unit-id.js";
 import { openState, type State } from "./state.js";
 import {
   createStubGate,
@@ -125,8 +126,10 @@ describe("wiring and stubs", () => {
 
   it("createCrewPatcher hands the unit to runPatchUnit with the per-call ladder", async () => {
     const calls: string[][] = [];
+    mkdirSync(join(dir, ".git"));
     const exec: Exec = async (_cmd, args) => {
       calls.push(args);
+      if (args[0] === "rev-parse") return { code: 0, stdout: ".git\n", stderr: "" };
       return { code: 1, stdout: "", stderr: "no git" };
     };
     const patcher = createCrewPatcher({
@@ -142,7 +145,7 @@ describe("wiring and stubs", () => {
     const ladder: Ladder = { run: async () => ({ kind: "paused", resumeAt: 1 }), status: async () => ({ activeTierIndex: 0, cooldownUntil: {} }) };
     const out = await patcher.patch({ unit: { id: "test:x" }, rule: RULE, prompt: "p", ladder });
     expect(out).toMatchObject({ kind: "failed" });
-    expect(calls[0]).toContain("main");
+    expect(calls[1]).toContain("main");
     expect(ledger.list({ type: "UNIT_FAILED" })).toHaveLength(1);
 
     const plain = createCrewPatcher({ repoDir: dir, exec, timeoutSec: 5 });
@@ -215,8 +218,8 @@ describe("wiring and stubs", () => {
     const out = await patcher.patch({ unit: { id: "test:GET /a" }, rule: RULE, prompt: "p", ladder });
     expect(out).toEqual({
       kind: "ok",
-      branch: "crosscheck/test-GET-a",
-      headSha: stubSha("crosscheck/test-GET-a"),
+      branch: `crosscheck/${safeUnitId("test:GET /a")}`,
+      headSha: stubSha(`crosscheck/${safeUnitId("test:GET /a")}`),
       committed: true,
     });
 

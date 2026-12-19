@@ -1,11 +1,12 @@
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
+import { join, resolve } from "node:path";
 import { LocalSandbox, SubagentSupervisor, createShellSubagentProfile } from "@future-agi/omega-core";
 import { buildSandboxEnv, SECRET_ENV } from "./child-env.js";
 import type { Ladder, SpawnResult, SpawnTirion } from "./ladder.js";
 import type { Ledger } from "./ledger.js";
+import { safeUnitId } from "./unit-id.js";
 
 export interface ExecResult {
   code: number;
@@ -28,10 +29,27 @@ export const execReal: Exec = (cmd, args, opts) =>
     });
   });
 
-/** A unit id made safe for a git ref and a directory name (`test:foo/bar` -> `test-foo-bar`). */
-export function safeUnitId(unitId: string): string {
-  const cleaned = unitId.replace(/[^A-Za-z0-9._-]+/g, "-").replace(/^[-.]+|[-.]+$/g, "");
-  return cleaned === "" ? "unit" : cleaned;
+export { safeUnitId };
+
+const EXCLUDE_LINE = "/.crosscheck/";
+
+/** Lists `/.crosscheck/` in the repository's `info/exclude` (once), so our files never show up in it. */
+async function excludeCrosscheckDir(repoDir: string, exec: Exec): Promise<void> {
+  const res = await exec("git", ["rev-parse", "--git-common-dir"], { cwd: repoDir });
+  if (res.code !== 0) {
+    throw new Error(`git rev-parse --git-common-dir failed (exit ${res.code}): ${res.stderr.trim()}`);
+  }
+  const printed = res.stdout.trim();
+  const commonDir = resolve(repoDir, printed);
+  if (printed === "" || !statSync(commonDir, { throwIfNoEntry: false })?.isDirectory()) {
+    throw new Error(`git common dir is not a directory: ${JSON.stringify(printed)}`);
+  }
+  const file = join(commonDir, "info", "exclude");
+  const current = existsSync(file) ? readFileSync(file, "utf8") : "";
+  if (current.split("\n").some((line) => line.trim() === EXCLUDE_LINE)) return;
+  mkdirSync(join(commonDir, "info"), { recursive: true });
+  const separator = current === "" || current.endsWith("\n") ? "" : "\n";
+  appendFileSync(file, `${separator}${EXCLUDE_LINE}\n`);
 }
 
 export interface WorktreeInfo {
@@ -56,6 +74,7 @@ export async function createWorktree({
   const id = safeUnitId(unitId);
   const branch = `crosscheck/${id}`;
   const path = join(repoDir, ".crosscheck", "worktrees", id);
+  await excludeCrosscheckDir(repoDir, exec);
   if (existsSync(join(path, ".git"))) return { path, branch, reused: true };
 
   mkdirSync(join(repoDir, ".crosscheck", "worktrees"), { recursive: true });

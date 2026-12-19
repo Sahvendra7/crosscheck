@@ -220,6 +220,7 @@ describe("runCrew", () => {
     expect(res.counts).toMatchObject({ done: 1, held: 1, merged: 0 });
     expect(probes.map((p) => p.phase)).toEqual(["before", "after"]);
     expect(prompts[0]).toContain("cross-user authorization gap");
+    expect(prompts[0]).toContain("Before-probe evidence: hostile: HTTP 200 (expected deny, breach).");
     expect(gh.merges).toEqual([]);
     const needs = events("NEEDS_YOU");
     expect(needs).toHaveLength(1);
@@ -456,13 +457,60 @@ describe("runCrew", () => {
 });
 
 describe("buildPrompt", () => {
-  it("names the rule, the route file and the permission file for a fix", () => {
-    const text = buildPrompt(RULE_A, "fix");
-    expect(text).toContain(RULE_A.id);
-    expect(text).toContain("src/permissions/website.ts");
-    expect(text).toContain("src/app/api/x/route.ts");
+  const evidence = [
+    { identity: "hostile", expect: "deny", status: 401, verdict: "pass" },
+    { identity: "owner", expect: "allow", status: 200, verdict: "pass" },
+  ] as const;
+
+  it.each(["test", "fix"] as const)("gives a %s unit the repository, rule, evidence and command rules", (kind) => {
+    const text = buildPrompt(RULE_A, kind, evidence);
+    for (const part of [
+      "The repository is Umami (Next.js + Prisma). API tests live in `tests/api/*.spec.ts`.",
+      "`tests/api/fixtures.ts`, `tests/api/client.ts` and `tests/api/paths.ts`",
+      "`viewer`, who owns nothing",
+      "Umami answers a denied signed-in user with 401.",
+      "Policy for GET /api/a/{websiteId} (resource website, action view): owner allow, collaborator allow, hostile deny.",
+      "Before-probe evidence: hostile: HTTP 401 (expected deny, pass); owner: HTTP 200 (expected allow, pass).",
+      "Never install packages, never use the network, and never run the Umami test suite",
+      "no `node -e`, no `$(...)`, no `eval`",
+      "Finish with a one-paragraph summary.",
+    ]) {
+      expect(text).toContain(part);
+    }
   });
-  it("asks only for tests for a test unit", () => {
-    expect(buildPrompt(RULE_A, "test")).toContain("add or edit test files only");
+
+  it("limits a fix to the route and permission files", () => {
+    const text = buildPrompt(RULE_A, "fix", evidence);
+    expect(text).toContain(
+      "Edit only the route file src/app/api/x/route.ts and, if needed, the permission file src/permissions/website.ts.",
+    );
+    expect(text).toContain("Do not edit tests, policy.json or any locked file.");
+  });
+
+  it("asks a test unit for one denial test under tests/", () => {
+    const text = buildPrompt(RULE_A, "test", evidence);
+    expect(text).toContain("Add ONE focused test to the spec file that matches the route's area");
+    expect(text).toContain("the hostile identity is denied on `GET /api/a/{websiteId}` using an ID owned by another");
+    expect(text).toContain("the allowed identities in the policy get 2xx");
+    expect(text).toContain("Edit files under `tests/` only.");
+    expect(text).not.toContain("admin route");
+  });
+
+  it("names admin as the allowed identity on admin routes", () => {
+    const admin = rule("/api/admin/users", { expect: { owner: "n/a", collaborator: "deny", hostile: "deny" } });
+    expect(buildPrompt(admin, "test", evidence)).toContain("the `admin` identity is the allowed one");
+  });
+
+  it("does not ask for a denial on a public route", () => {
+    const open = rule("/api/config", { expect: { owner: "public", collaborator: "public", hostile: "public" } });
+    const text = buildPrompt(open, "test", []);
+    expect(text).toContain("public by contract: the hostile identity gets 2xx");
+    expect(text).not.toContain("hostile identity is denied");
+    expect(text).toContain("Before-probe evidence: no per-identity statuses were recorded.");
+  });
+
+  it("falls back to the saved probe note", () => {
+    expect(buildPrompt(RULE_A, "fix", "hostile:deny_allowed")).toContain("Before-probe evidence: hostile:deny_allowed.");
+    expect(buildPrompt(RULE_A, "fix", "")).toContain("no per-identity statuses were recorded");
   });
 });

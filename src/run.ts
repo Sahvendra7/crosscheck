@@ -79,6 +79,7 @@ export interface CrewResult {
 interface UnitProgress {
   before?: RuleVerdict;
   note?: string;
+  evidence?: ProbeEvidence[];
   patch?: { branch: string; headSha: string; committed: boolean };
   after?: RuleVerdict;
   pr?: PrRef;
@@ -87,21 +88,54 @@ interface UnitProgress {
 
 export const WORKER_PREFIX = "crosscheck";
 
-export function buildPrompt(rule: PolicyRule, kind: UnitKind): string {
-  const e = rule.expect;
-  const policy = `Policy for ${rule.id} (resource ${rule.resource}, action ${rule.action}): owner ${e.owner}, collaborator ${e.collaborator}, hostile ${e.hostile}.`;
-  if (kind === "fix") {
-    return [
-      `A cross-user authorization gap was proven for ${rule.id}.`,
-      policy,
-      `Fix it in ${rule.routeFile} and, if needed, ${fixGroupFor(rule)}.`,
-      "Do not edit tests, policy.json or any locked file. Keep the change minimal.",
-    ].join("\n");
-  }
+/** What the before-probe saw for one identity. */
+export type ProbeEvidence = Pick<RuleOutcome["results"][number], "identity" | "expect" | "status" | "verdict">;
+
+function describeEvidence(evidence: readonly ProbeEvidence[] | string): string {
+  if (typeof evidence === "string") return evidence || "no per-identity statuses were recorded";
+  if (evidence.length === 0) return "no per-identity statuses were recorded";
+  return evidence.map((r) => `${r.identity}: HTTP ${r.status} (expected ${r.expect}, ${r.verdict})`).join("; ");
+}
+
+function testTask(rule: PolicyRule): string[] {
+  const target = `\`${rule.method.toUpperCase()} ${rule.path}\``;
+  const open = rule.expect.hostile === "public";
+  const assertion = open
+    ? `asserting that ${target} is public by contract: the hostile identity gets 2xx`
+    : `asserting the hostile identity is denied on ${target} using an ID owned by another identity, and the allowed identities in the policy get 2xx`;
   return [
-    `Add a regression test that pins the authorization behavior of ${rule.id}.`,
-    policy,
-    `The route lives in ${rule.routeFile}; add or edit test files only and do not change the route.`,
+    `Task: add a regression test that pins the authorization behavior of ${rule.id}.`,
+    `Add ONE focused test to the spec file that matches the route's area (for example \`admin.spec.ts\` or \`teams.spec.ts\`), ${assertion}.`,
+    ...(rule.path.startsWith("/api/admin/") ? ["This is an admin route: the `admin` identity is the allowed one."] : []),
+    `The route lives in ${rule.routeFile}. Edit files under \`tests/\` only.`,
+  ];
+}
+
+function fixTask(rule: PolicyRule): string[] {
+  return [
+    `Task: a cross-user authorization gap was proven for ${rule.id}. Fix it with a minimal change.`,
+    `Edit only the route file ${rule.routeFile} and, if needed, the permission file ${fixGroupFor(rule)}.`,
+    "Do not edit tests, policy.json or any locked file.",
+  ];
+}
+
+/** `evidence` is the before-probe: per-identity results, or a short note when only that survived. */
+export function buildPrompt(rule: PolicyRule, kind: UnitKind, evidence: readonly ProbeEvidence[] | string): string {
+  const e = rule.expect;
+  return [
+    "The repository is Umami (Next.js + Prisma). API tests live in `tests/api/*.spec.ts`.",
+    "Use `tests/api/fixtures.ts`, `tests/api/client.ts` and `tests/api/paths.ts` and the existing identities the way the neighbouring spec files do: `admin`; `user`, who owns a website and is a team member; `viewer`, who owns nothing.",
+    "Umami answers a denied signed-in user with 401.",
+    "",
+    `Policy for ${rule.id} (resource ${rule.resource}, action ${rule.action}): owner ${e.owner}, collaborator ${e.collaborator}, hostile ${e.hostile}.`,
+    "Policy roles: owner owns the resource, collaborator is a team member, hostile is an unrelated signed-in user (`viewer` in the tests).",
+    `Before-probe evidence: ${describeEvidence(evidence)}.`,
+    "",
+    ...(kind === "fix" ? fixTask(rule) : testTask(rule)),
+    "",
+    "Never install packages, never use the network, and never run the Umami test suite (the worktree has no dependencies).",
+    "Do not run commands whose effect cannot be bounded statically: no `node -e`, no `$(...)`, no `eval`.",
+    "Finish with a one-paragraph summary.",
   ].join("\n");
 }
 
@@ -216,6 +250,12 @@ export async function runCrew(opts: RunCrewOptions): Promise<CrewResult> {
         const outcome = await prober.probe(rule, "before", {});
         progress.before = outcome.verdict;
         progress.note = describeProbe(outcome);
+        progress.evidence = outcome.results.map(({ identity, expect, status, verdict }) => ({
+          identity,
+          expect,
+          status,
+          verdict,
+        }));
         await save();
       }
       if (progress.before === "skipped") {
@@ -232,7 +272,7 @@ export async function runCrew(opts: RunCrewOptions): Promise<CrewResult> {
         const outcome = await patcher.patch({
           unit: { id: unitId, kind, summary: `${kind} for ${rule.id}` },
           rule,
-          prompt: buildPrompt(rule, kind),
+          prompt: buildPrompt(rule, kind, progress.evidence ?? progress.note ?? ""),
           ladder,
         });
         if (outcome.kind === "paused") return { paused: outcome.resumeAt };

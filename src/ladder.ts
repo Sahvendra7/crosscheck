@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { buildSandboxEnv } from "./child-env.js";
 import type { Ledger } from "./ledger.js";
 import type { State } from "./state.js";
+import { safeUnitId } from "./unit-id.js";
 
 export interface Tier {
   readonly profile: string;
@@ -47,6 +48,7 @@ const FALLBACK_CLASSIFICATIONS = new Set([
 const RATE_LIMIT_RE = /rate.?limit|\b429\b|quota|usage.?limit|session.?(cap|limit)/i;
 const AUTH_RE = /no provider is configured|no API key found|not signed in|unauthori[sz]ed|\b401\b/i;
 const RETRIED_TEXT = "while the provider was being retried";
+const STDERR_TAIL_LENGTH = 300;
 
 function summarize(text: string): string {
   const line = text.split("\n").find((l) => l.trim() !== "") ?? "";
@@ -255,7 +257,8 @@ export function createLadder(options: LadderOptions): Ladder {
           await state.set(LADDER_STATE_KEY, current);
         }
 
-        const resultFile = join(task.resultDir, `${task.unitId}-${tier.profile}.json`);
+        const id = safeUnitId(task.unitId);
+        const resultFile = join(task.resultDir, `${id}-${tier.profile}.json`);
         const args = [
           "--prompt",
           task.prompt,
@@ -270,7 +273,7 @@ export function createLadder(options: LadderOptions): Ladder {
           "--prompt-permission-mode",
           "fail-on-ask",
           "--session-id",
-          `cc-${task.unitId}-${tier.profile}`,
+          `cc-${id}-${tier.profile}`,
           "--resume-existing",
           "--timeout",
           String(task.timeoutSec),
@@ -285,7 +288,9 @@ export function createLadder(options: LadderOptions): Ladder {
 
         if (verdict.kind === "ok") return { kind: "ok", profile: tier.profile, resultFile: file };
         if (verdict.kind === "unit_failed") {
-          return { kind: "unit_failed", profile: tier.profile, reason: verdict.reason };
+          const tail = spawned.stderr.trim().slice(-STDERR_TAIL_LENGTH).replace(/\s+/g, " ");
+          const reason = tail === "" ? verdict.reason : `${verdict.reason} | stderr: ${tail}`;
+          return { kind: "unit_failed", profile: tier.profile, reason };
         }
 
         // Fallback: ledger first, then state, so a crash in between is repairable.

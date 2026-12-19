@@ -17,6 +17,8 @@ import {
   type Exec,
 } from "./patcher.js";
 
+const R1 = safeUnitId("test:r1");
+
 let dir: string;
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), "cc-patcher-"));
@@ -63,12 +65,7 @@ function fakeLadder(
   };
 }
 
-describe("safeUnitId / execReal", () => {
-  it("sanitises unit ids", () => {
-    expect(safeUnitId("test:abc/def")).toBe("test-abc-def");
-    expect(safeUnitId("::")).toBe("unit");
-    expect(safeUnitId("fix_1.2")).toBe("fix_1.2");
-  });
+describe("execReal", () => {
   it("execReal reports exit codes without rejecting", async () => {
     const ok = await execReal("node", ["-e", "console.log('hi')"], { cwd: dir });
     expect(ok).toMatchObject({ code: 0, stdout: "hi\n" });
@@ -85,10 +82,10 @@ describe("createWorktree", () => {
     const repo = await initRepo();
     const first = await createWorktree({ repoDir: repo, unitId: "test:r1", exec: execReal });
     expect(first.reused).toBe(false);
-    expect(first.branch).toBe("crosscheck/test-r1");
-    expect(first.path).toBe(join(repo, ".crosscheck", "worktrees", "test-r1"));
+    expect(first.branch).toBe(`crosscheck/${R1}`);
+    expect(first.path).toBe(join(repo, ".crosscheck", "worktrees", R1));
     expect(existsSync(join(first.path, "app.ts"))).toBe(true);
-    expect(await git(first.path, "rev-parse", "--abbrev-ref", "HEAD")).toBe("crosscheck/test-r1");
+    expect(await git(first.path, "rev-parse", "--abbrev-ref", "HEAD")).toBe(`crosscheck/${R1}`);
 
     writeFileSync(join(first.path, "note.txt"), "keep me\n");
     const again = await createWorktree({ repoDir: repo, unitId: "test:r1", exec: execReal });
@@ -96,17 +93,42 @@ describe("createWorktree", () => {
     expect(readFileSync(join(again.path, "note.txt"), "utf8")).toBe("keep me\n");
   });
 
+  it("keeps .crosscheck out of the repo's status, adding the exclude line once", async () => {
+    const repo = await initRepo();
+    const exclude = join(repo, ".git", "info", "exclude");
+    writeFileSync(exclude, "*.log");
+    await createWorktree({ repoDir: repo, unitId: "test:r1", exec: execReal });
+    await createWorktree({ repoDir: repo, unitId: "test:r1", exec: execReal });
+    await createWorktree({ repoDir: repo, unitId: "test:r2", exec: execReal });
+    expect(readFileSync(exclude, "utf8")).toBe("*.log\n/.crosscheck/\n");
+    expect(await git(repo, "status", "--porcelain")).toBe("");
+  });
+
+  it("creates info/exclude when the repository has none", async () => {
+    const repo = await initRepo();
+    rmSync(join(repo, ".git", "info"), { recursive: true, force: true });
+    await createWorktree({ repoDir: repo, unitId: "test:r1", exec: execReal });
+    expect(readFileSync(join(repo, ".git", "info", "exclude"), "utf8")).toBe("/.crosscheck/\n");
+  });
+
+  it.each(["", "nowhere\n"])("rejects the git common dir %j", async (stdout) => {
+    const exec: Exec = async () => ({ code: 0, stdout, stderr: "" });
+    await expect(createWorktree({ repoDir: dir, unitId: "u1", exec })).rejects.toThrow(/not a directory/);
+  });
+
   it("passes the expected git command to exec and honours baseRef", async () => {
     const calls: Array<{ cmd: string; args: string[]; cwd: string }> = [];
+    mkdirSync(join(dir, ".git"));
     const exec: Exec = async (cmd, args, opts) => {
       calls.push({ cmd, args, cwd: opts.cwd });
-      return { code: 0, stdout: "", stderr: "" };
+      return { code: 0, stdout: args[0] === "rev-parse" ? ".git\n" : "", stderr: "" };
     };
     const wt = await createWorktree({ repoDir: dir, unitId: "u1", baseRef: "main", exec });
     expect(calls).toEqual([
+      { cmd: "git", args: ["rev-parse", "--git-common-dir"], cwd: dir },
       {
         cmd: "git",
-        args: ["worktree", "add", "-B", "crosscheck/u1", wt.path, "main"],
+        args: ["worktree", "add", "-B", `crosscheck/${safeUnitId("u1")}`, wt.path, "main"],
         cwd: dir,
       },
     ]);
@@ -115,6 +137,15 @@ describe("createWorktree", () => {
   it("throws when git fails", async () => {
     const exec: Exec = async () => ({ code: 128, stdout: "", stderr: "fatal: nope\n" });
     await expect(createWorktree({ repoDir: dir, unitId: "u1", exec })).rejects.toThrow(/\(exit 128\): fatal: nope/);
+
+    mkdirSync(join(dir, ".git"));
+    const addFails: Exec = async (_cmd, args) =>
+      args[0] === "rev-parse"
+        ? { code: 0, stdout: ".git\n", stderr: "" }
+        : { code: 1, stdout: "", stderr: "add broke" };
+    await expect(createWorktree({ repoDir: dir, unitId: "u1", exec: addFails })).rejects.toThrow(
+      /git worktree add failed \(exit 1\): add broke/,
+    );
   });
 });
 
@@ -251,9 +282,9 @@ describe("runPatchUnit", () => {
     const res = await runPatchUnit(baseOptions(repo, ladder));
     expect(res.kind).toBe("ok");
     if (res.kind !== "ok") return;
-    expect(res.branch).toBe("crosscheck/test-r1");
+    expect(res.branch).toBe(`crosscheck/${R1}`);
     expect(res.committed).toBe(true);
-    const wt = join(repo, ".crosscheck", "worktrees", "test-r1");
+    const wt = join(repo, ".crosscheck", "worktrees", R1);
     expect(await git(wt, "rev-parse", "HEAD")).toBe(res.headSha);
     expect(await git(wt, "log", "-1", "--format=%s")).toBe("crosscheck(test:r1): add test");
     expect(ladder.tasks[0]).toMatchObject({ unitId: "test:r1", prompt: "do it", cwd: wt, timeoutSec: 30 });
@@ -268,8 +299,8 @@ describe("runPatchUnit", () => {
         unit: { id: "u2" },
       }),
     );
-    expect(res).toEqual({ kind: "ok", branch: "crosscheck/u2", headSha: base, committed: false });
-    const wt = join(repo, ".crosscheck", "worktrees", "u2");
+    expect(res).toEqual({ kind: "ok", branch: `crosscheck/${safeUnitId("u2")}`, headSha: base, committed: false });
+    const wt = join(repo, ".crosscheck", "worktrees", safeUnitId("u2"));
     expect(await git(wt, "rev-list", "--count", "master..HEAD")).toBe("0");
   });
 
@@ -284,7 +315,7 @@ describe("runPatchUnit", () => {
     );
     expect(res.kind).toBe("ok");
     expect(ladder.tasks[0]?.resultDir).toBe(resultDir);
-    const wt = join(repo, ".crosscheck", "worktrees", "u3");
+    const wt = join(repo, ".crosscheck", "worktrees", safeUnitId("u3"));
     expect(await git(wt, "log", "-1", "--format=%s")).toBe("crosscheck(u3): patch fix");
   });
 
@@ -306,7 +337,7 @@ describe("runPatchUnit", () => {
         reason: "locked_file_changed: policy.json",
         at: "2026-01-01T00:00:00.000Z",
       });
-      const wt = join(repo, ".crosscheck", "worktrees", "test-r1");
+      const wt = join(repo, ".crosscheck", "worktrees", R1);
       expect(await git(wt, "rev-list", "--count", "master..HEAD")).toBe("0");
     } finally {
       ledger.close();
@@ -354,7 +385,10 @@ describe("runPatchUnit", () => {
   it.each(["status", "add", "commit", "rev-parse"])("fails when git %s fails", async (failing) => {
     const repo = await initRepo();
     const exec: Exec = async (cmd, args, opts) => {
-      if (args.includes(failing)) return { code: 1, stdout: "", stderr: `${failing} broke` };
+      // `rev-parse --git-common-dir` (worktree setup) must still work; only the HEAD lookup fails.
+      if (args.includes(failing) && !args.includes("--git-common-dir")) {
+        return { code: 1, stdout: "", stderr: `${failing} broke` };
+      }
       if (args.includes("status") && (failing === "add" || failing === "commit")) {
         return { code: 0, stdout: " M x\n", stderr: "" };
       }
