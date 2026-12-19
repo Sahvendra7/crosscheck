@@ -1,0 +1,281 @@
+import type { SonarReceipt } from "./gatekeeper.js";
+import type { Ledger } from "./ledger.js";
+import type { Exec } from "./patcher.js";
+import type { ProbeVerdict } from "./prober.js";
+
+/** The only repository CrossCheck may push to or open PRs against. */
+export const FORK_REPO = "Sahvendra7/umami";
+export const UPSTREAM_REPO = "umami-software/umami";
+export const BASE_BRANCH = "master";
+
+export interface PrRef {
+  number: number;
+  headSha: string;
+}
+
+export interface PrState extends PrRef {
+  merged: boolean;
+  state: string;
+}
+
+export interface GitHubClient {
+  findOpenPr(head: string): Promise<PrRef | undefined>;
+  createPr(args: { head: string; base: string; title: string; body: string }): Promise<PrRef>;
+  getPr(number: number): Promise<PrState>;
+  merge(number: number, opts: { sha: string }): Promise<{ mergeSha: string }>;
+  push(branch: string): Promise<void>;
+}
+
+export interface GhClientOptions {
+  repo: string;
+  exec: Exec;
+  /** Working directory of the fork's git checkout (where `git push` runs). Defaults to ".". */
+  cwd?: string;
+  /** Git remote that must point at the fork. Defaults to "origin". */
+  remote?: string;
+  base?: string;
+}
+
+function assertForkRepo(repo: string): void {
+  const normalized = repo.trim().toLowerCase();
+  if (normalized === UPSTREAM_REPO.toLowerCase()) {
+    throw new Error(`refusing to use upstream repository ${UPSTREAM_REPO}`);
+  }
+  if (normalized !== FORK_REPO.toLowerCase()) {
+    throw new Error(`refusing repository "${repo}": only ${FORK_REPO} is allowed`);
+  }
+}
+
+function assertBranchName(branch: string, base: string): void {
+  if (!/^[A-Za-z0-9][A-Za-z0-9._/-]*$/.test(branch) || branch.includes("..")) {
+    throw new Error(`refusing unsafe branch name "${branch}"`);
+  }
+  if (branch === base) throw new Error(`refusing to push the base branch "${base}"`);
+}
+
+function asRecord(value: unknown): Record<string, unknown> | undefined {
+  return value !== null && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : undefined;
+}
+
+function parseJson(text: string, what: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new Error(`could not parse ${what} output as JSON`);
+  }
+}
+
+function prRefOf(value: unknown, what: string): PrRef {
+  const rec = asRecord(value);
+  const number = rec?.["number"];
+  const headSha = rec?.["headRefOid"];
+  if (typeof number !== "number" || typeof headSha !== "string" || headSha === "") {
+    throw new Error(`${what} returned no PR number and head SHA`);
+  }
+  return { number, headSha };
+}
+
+/**
+ * GitHub client backed by the `gh` CLI and `git push`, both run through the injected `exec`
+ * (the orchestrator process holds the credentials; Tirion never does).
+ */
+export function createGhClient({
+  repo,
+  exec,
+  cwd = ".",
+  remote = "origin",
+  base = BASE_BRANCH,
+}: GhClientOptions): GitHubClient {
+  assertForkRepo(repo);
+
+  const run = async (cmd: string, args: string[]): Promise<string> => {
+    const res = await exec(cmd, args, { cwd });
+    if (res.code !== 0) {
+      throw new Error(`${cmd} ${args.slice(0, 2).join(" ")} failed (exit ${res.code}): ${res.stderr.trim()}`);
+    }
+    return res.stdout;
+  };
+
+  const view = async (number: number, fields: string): Promise<Record<string, unknown>> => {
+    const out = await run("gh", ["pr", "view", String(number), "--repo", repo, "--json", fields]);
+    const rec = asRecord(parseJson(out, "gh pr view"));
+    if (!rec) throw new Error("gh pr view returned no object");
+    return rec;
+  };
+
+  return {
+    async findOpenPr(head) {
+      const out = await run("gh", [
+        "pr", "list", "--repo", repo, "--head", head, "--base", base, "--state", "open",
+        "--json", "number,headRefOid", "--limit", "1",
+      ]);
+      const list = parseJson(out, "gh pr list");
+      if (!Array.isArray(list) || list.length === 0) return undefined;
+      return prRefOf(list[0], "gh pr list");
+    },
+
+    async createPr({ head, base: prBase, title, body }) {
+      if (prBase !== base) throw new Error(`refusing PR base "${prBase}": only ${base} is allowed`);
+      const out = await run("gh", [
+        "pr", "create", "--repo", repo, "--head", head, "--base", prBase, "--title", title, "--body", body,
+      ]);
+      const m = /\/pull\/(\d+)/.exec(out);
+      if (!m) throw new Error("gh pr create did not print a pull request URL");
+      return prRefOf(await view(Number(m[1]), "number,headRefOid"), "gh pr view");
+    },
+
+    async getPr(number) {
+      const rec = await view(number, "number,headRefOid,state,mergedAt");
+      const ref = prRefOf(rec, "gh pr view");
+      const state = typeof rec["state"] === "string" ? rec["state"] : "UNKNOWN";
+      const merged = state === "MERGED" || (typeof rec["mergedAt"] === "string" && rec["mergedAt"] !== "");
+      return { ...ref, merged, state };
+    },
+
+    async merge(number, { sha }) {
+      await run("gh", [
+        "pr", "merge", String(number), "--repo", repo, "--squash", "--match-head-commit", sha,
+      ]);
+      const rec = await view(number, "mergeCommit");
+      const oid = asRecord(rec["mergeCommit"])?.["oid"];
+      if (typeof oid !== "string" || oid === "") throw new Error(`PR #${number} merged but no merge commit was reported`);
+      return { mergeSha: oid };
+    },
+
+    async push(branch) {
+      assertBranchName(branch, base);
+      const url = (await run("git", ["remote", "get-url", remote])).trim();
+      const lower = url.toLowerCase();
+      if (lower.includes(UPSTREAM_REPO) || !lower.includes(FORK_REPO.toLowerCase())) {
+        throw new Error(`refusing to push: remote "${remote}" does not point at ${FORK_REPO}`);
+      }
+      await run("git", ["push", remote, `${branch}:refs/heads/${branch}`]);
+    },
+  };
+}
+
+export interface LockedFile {
+  path: string;
+  sha256: string;
+}
+
+export interface DifferentialAuthCertificate {
+  unitId: string;
+  ruleId: string;
+  kind: "test" | "fix";
+  before?: ProbeVerdict;
+  after: ProbeVerdict;
+  lockedFiles: LockedFile[];
+  ok: boolean;
+}
+
+/** `ok` only if `after` passes and, for a fix, `before` was a breach or broken (the fix really changed something). */
+export function makeCertificate(args: {
+  unitId: string;
+  ruleId: string;
+  kind: "test" | "fix";
+  before?: ProbeVerdict;
+  after: ProbeVerdict;
+  lockedFiles?: LockedFile[];
+}): DifferentialAuthCertificate {
+  const { unitId, ruleId, kind, before, after } = args;
+  const beforeOk = kind === "fix" ? before === "breach" || before === "broken" : true;
+  return {
+    unitId,
+    ruleId,
+    kind,
+    ...(before !== undefined ? { before } : {}),
+    after,
+    lockedFiles: args.lockedFiles ?? [],
+    ok: after === "pass" && beforeOk,
+  };
+}
+
+function hasEvent(ledger: Ledger, type: string, match: (event: Record<string, unknown>) => boolean): boolean {
+  return ledger.list({ type }).some((e) => match(e.event as unknown as Record<string, unknown>));
+}
+
+export interface OpenOrReuseOptions {
+  gh: GitHubClient;
+  ledger: Ledger;
+  unitId: string;
+  branch: string;
+  title: string;
+  body: string;
+  base?: string;
+  now?: () => Date;
+}
+
+/** Push the branch, reuse an already-open PR for it or create one; `PR_OPENED` is recorded once per unit. */
+export async function openOrReuse(opts: OpenOrReuseOptions): Promise<PrRef> {
+  const { gh, ledger, unitId, branch, title, body } = opts;
+  const now = opts.now ?? (() => new Date());
+  await gh.push(branch);
+  const pr =
+    (await gh.findOpenPr(branch)) ?? (await gh.createPr({ head: branch, base: opts.base ?? BASE_BRANCH, title, body }));
+  if (!hasEvent(ledger, "PR_OPENED", (e) => e["unitId"] === unitId)) {
+    ledger.append({ type: "PR_OPENED", at: now().toISOString(), unitId, number: pr.number, headSha: pr.headSha });
+  }
+  return { number: pr.number, headSha: pr.headSha };
+}
+
+export type MergeOutcome =
+  | { kind: "merged"; mergeSha: string }
+  | { kind: "already_merged" }
+  | { kind: "held"; reasons: string[] };
+
+export interface MergeIfProvenOptions {
+  gh: GitHubClient;
+  ledger: Ledger;
+  unitId: string;
+  pr: number;
+  certificate: DifferentialAuthCertificate;
+  receipt: SonarReceipt;
+  kind: "test" | "fix";
+  autoMergeFixes?: boolean;
+  now?: () => Date;
+}
+
+/**
+ * Merge only with both proofs: an ok certificate and a Sonar OK verdict for the exact head SHA, which
+ * must still be the PR's head. The merge is pinned to that SHA. Idempotent: a merged PR is never merged twice.
+ */
+export async function mergeIfProven(opts: MergeIfProvenOptions): Promise<MergeOutcome> {
+  const { gh, ledger, unitId, pr, certificate, receipt, kind } = opts;
+  const autoMergeFixes = opts.autoMergeFixes ?? false;
+  const now = opts.now ?? (() => new Date());
+
+  if (hasEvent(ledger, "MERGED", (e) => e["unitId"] === unitId)) return { kind: "already_merged" };
+  const current = await gh.getPr(pr);
+  if (current.merged) return { kind: "already_merged" };
+
+  const reasons: string[] = [];
+  if (current.state.toUpperCase() !== "OPEN") reasons.push(`PR #${pr} is ${current.state}, not open`);
+  if (certificate.unitId !== unitId) reasons.push(`certificate is for unit ${certificate.unitId}, not ${unitId}`);
+  if (!certificate.ok) reasons.push("differential auth certificate is not ok");
+  if (receipt.pr !== pr) reasons.push(`Sonar receipt is for PR #${receipt.pr}, not #${pr}`);
+  if (receipt.status !== "OK") reasons.push(`Sonar quality gate status is ${receipt.status}, not OK`);
+  if (receipt.analyzedSha !== receipt.headSha) {
+    reasons.push(`Sonar analyzed ${receipt.analyzedSha || "nothing"}, not head ${receipt.headSha}`);
+  }
+  if (current.headSha !== receipt.headSha) {
+    reasons.push(`PR head moved to ${current.headSha} since the gate verdict for ${receipt.headSha}`);
+  }
+  if (kind === "fix" && !autoMergeFixes) reasons.push("fix PRs are not auto-merged (autoMergeFixes is off)");
+
+  if (reasons.length > 0) {
+    if (kind === "fix") {
+      const reason = `fix PR #${pr} held: ${reasons.join("; ")}`;
+      if (!hasEvent(ledger, "NEEDS_YOU", (e) => e["unitId"] === unitId && e["reason"] === reason)) {
+        ledger.append({ type: "NEEDS_YOU", at: now().toISOString(), unitId, reason });
+      }
+    }
+    return { kind: "held", reasons };
+  }
+
+  const { mergeSha } = await gh.merge(pr, { sha: receipt.headSha });
+  ledger.append({ type: "MERGED", at: now().toISOString(), unitId, pr, mergeSha });
+  return { kind: "merged", mergeSha };
+}

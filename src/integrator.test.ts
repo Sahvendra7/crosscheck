@@ -1,0 +1,367 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import type { SonarReceipt } from "./gatekeeper.js";
+import {
+  createGhClient,
+  makeCertificate,
+  mergeIfProven,
+  openOrReuse,
+  type GitHubClient,
+  type PrState,
+} from "./integrator.js";
+import { openLedger, type Ledger } from "./ledger.js";
+import type { ExecResult } from "./patcher.js";
+
+const HEAD = "a".repeat(40);
+const MOVED = "d".repeat(40);
+const AT = new Date("2026-01-01T00:00:00.000Z");
+const now = () => AT;
+
+class FakeGh implements GitHubClient {
+  pushes: string[] = [];
+  created = 0;
+  merges: { number: number; sha: string }[] = [];
+  prs = new Map<number, PrState>();
+  byHead = new Map<string, number>();
+
+  async push(branch: string) {
+    this.pushes.push(branch);
+  }
+  async findOpenPr(head: string) {
+    const n = this.byHead.get(head);
+    const pr = n === undefined ? undefined : this.prs.get(n);
+    return pr && pr.state === "OPEN" ? { number: pr.number, headSha: pr.headSha } : undefined;
+  }
+  async createPr({ head }: { head: string; base: string; title: string; body: string }) {
+    this.created++;
+    const pr: PrState = { number: 40 + this.created, headSha: HEAD, merged: false, state: "OPEN" };
+    this.prs.set(pr.number, pr);
+    this.byHead.set(head, pr.number);
+    return { number: pr.number, headSha: pr.headSha };
+  }
+  async getPr(number: number) {
+    const pr = this.prs.get(number);
+    if (!pr) throw new Error("no such pr");
+    return { ...pr };
+  }
+  async merge(number: number, { sha }: { sha: string }) {
+    this.merges.push({ number, sha });
+    const pr = this.prs.get(number);
+    if (pr) {
+      pr.merged = true;
+      pr.state = "MERGED";
+    }
+    return { mergeSha: "m".repeat(40) };
+  }
+}
+
+const receipt = (over: Partial<SonarReceipt> = {}): SonarReceipt => ({
+  pr: 41,
+  headSha: HEAD,
+  analyzedSha: HEAD,
+  status: "OK",
+  conditions: [],
+  at: AT.toISOString(),
+  ...over,
+});
+
+describe("makeCertificate", () => {
+  it("is ok for a passing test unit with no before verdict", () => {
+    expect(makeCertificate({ unitId: "u", ruleId: "r", kind: "test", after: "pass" })).toEqual({
+      unitId: "u", ruleId: "r", kind: "test", after: "pass", lockedFiles: [], ok: true,
+    });
+  });
+  it("is not ok when after is not a pass", () => {
+    expect(makeCertificate({ unitId: "u", ruleId: "r", kind: "test", after: "breach" }).ok).toBe(false);
+    expect(makeCertificate({ unitId: "u", ruleId: "r", kind: "test", after: "broken" }).ok).toBe(false);
+  });
+  it("requires a fix to go from breach or broken to pass", () => {
+    const files = [{ path: "a.test.ts", sha256: "x" }];
+    const fix = (before?: "pass" | "breach" | "broken") =>
+      makeCertificate({ unitId: "u", ruleId: "r", kind: "fix", ...(before ? { before } : {}), after: "pass", lockedFiles: files });
+    expect(fix("breach").ok).toBe(true);
+    expect(fix("broken").ok).toBe(true);
+    expect(fix("pass").ok).toBe(false);
+    expect(fix(undefined).ok).toBe(false);
+    expect(fix("breach").lockedFiles).toEqual(files);
+  });
+});
+
+describe("integrator", () => {
+  let dir: string;
+  let ledger: Ledger;
+  let gh: FakeGh;
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), "cc-integrator-"));
+    ledger = openLedger(join(dir, "ledger.db"));
+    gh = new FakeGh();
+  });
+  afterEach(() => {
+    ledger.close();
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  const open = () =>
+    openOrReuse({ gh, ledger, unitId: "u1", branch: "cc/u1", title: "t", body: "b", now });
+  const cert = (kind: "test" | "fix" = "test", after: "pass" | "breach" = "pass") =>
+    makeCertificate({ unitId: "u1", ruleId: "r1", kind, ...(kind === "fix" ? { before: "breach" as const } : {}), after });
+
+  describe("openOrReuse", () => {
+    it("opens one PR and does not duplicate it or its ledger event on re-run", async () => {
+      const first = await open();
+      const second = await open();
+      expect(second).toEqual(first);
+      expect(first).toEqual({ number: 41, headSha: HEAD });
+      expect(gh.created).toBe(1);
+      expect(gh.pushes).toEqual(["cc/u1", "cc/u1"]);
+      expect(ledger.list({ type: "PR_OPENED" })).toHaveLength(1);
+    });
+
+    it("records PR_OPENED for a reused PR the ledger has not seen, using the real clock by default", async () => {
+      gh.prs.set(9, { number: 9, headSha: HEAD, merged: false, state: "OPEN" });
+      gh.byHead.set("cc/u1", 9);
+      const pr = await openOrReuse({ gh, ledger, unitId: "u1", branch: "cc/u1", title: "t", body: "b" });
+      expect(pr.number).toBe(9);
+      expect(gh.created).toBe(0);
+      expect(ledger.list({ type: "PR_OPENED" })[0]?.event).toMatchObject({ unitId: "u1", number: 9, headSha: HEAD });
+    });
+  });
+
+  describe("mergeIfProven", () => {
+    const merge = (over: Partial<Parameters<typeof mergeIfProven>[0]> = {}) =>
+      mergeIfProven({ gh, ledger, unitId: "u1", pr: 41, certificate: cert(), receipt: receipt(), kind: "test", now, ...over });
+
+    beforeEach(async () => {
+      await open();
+    });
+
+    it("merges a proven test PR pinned to the verified sha, exactly once", async () => {
+      const out = await merge();
+      expect(out).toEqual({ kind: "merged", mergeSha: "m".repeat(40) });
+      expect(gh.merges).toEqual([{ number: 41, sha: HEAD }]);
+      expect(ledger.list({ type: "MERGED" })).toHaveLength(1);
+      expect(ledger.list({ type: "MERGED" })[0]?.event).toMatchObject({ unitId: "u1", pr: 41, mergeSha: "m".repeat(40) });
+
+      expect(await merge()).toEqual({ kind: "already_merged" });
+      expect(gh.merges).toHaveLength(1);
+      expect(ledger.list({ type: "MERGED" })).toHaveLength(1);
+    });
+
+    it("does nothing when the PR is already merged on GitHub", async () => {
+      const pr = gh.prs.get(41) as PrState;
+      pr.merged = true;
+      pr.state = "MERGED";
+      expect(await merge()).toEqual({ kind: "already_merged" });
+      expect(gh.merges).toEqual([]);
+      expect(ledger.list({ type: "MERGED" })).toEqual([]);
+    });
+
+    it("holds when the certificate is not ok", async () => {
+      const out = await merge({ certificate: cert("test", "breach") });
+      expect(out).toEqual({ kind: "held", reasons: ["differential auth certificate is not ok"] });
+      expect(gh.merges).toEqual([]);
+      expect(ledger.list({ type: "NEEDS_YOU" })).toEqual([]); // only held fixes escalate
+    });
+
+    it("holds when the gate is not OK, for every non-OK status", async () => {
+      for (const status of ["ERROR", "WARN", "NONE", "TIMEOUT"] as const) {
+        const out = await merge({ receipt: receipt({ status }) });
+        expect(out).toEqual({ kind: "held", reasons: [`Sonar quality gate status is ${status}, not OK`] });
+      }
+      expect(gh.merges).toEqual([]);
+    });
+
+    it("holds when the analyzed sha differs from the head sha", async () => {
+      const out = await merge({ receipt: receipt({ analyzedSha: MOVED }) });
+      expect(out.kind).toBe("held");
+      expect((out as { reasons: string[] }).reasons[0]).toContain(`Sonar analyzed ${MOVED}`);
+      const none = await merge({ receipt: receipt({ analyzedSha: "" }) });
+      expect((none as { reasons: string[] }).reasons[0]).toContain("analyzed nothing");
+      expect(gh.merges).toEqual([]);
+    });
+
+    it("holds when the PR head moved after the verdict", async () => {
+      (gh.prs.get(41) as PrState).headSha = MOVED;
+      const out = await merge();
+      expect(out).toEqual({
+        kind: "held",
+        reasons: [`PR head moved to ${MOVED} since the gate verdict for ${HEAD}`],
+      });
+      expect(gh.merges).toEqual([]);
+    });
+
+    it("holds a closed PR, a certificate for another unit and a receipt for another PR", async () => {
+      (gh.prs.get(41) as PrState).state = "CLOSED";
+      const out = await merge({
+        certificate: makeCertificate({ unitId: "other", ruleId: "r", kind: "test", after: "pass" }),
+        receipt: receipt({ pr: 99 }),
+      });
+      expect(out.kind).toBe("held");
+      const reasons = (out as { reasons: string[] }).reasons.join("|");
+      expect(reasons).toContain("is CLOSED, not open");
+      expect(reasons).toContain("certificate is for unit other");
+      expect(reasons).toContain("receipt is for PR #99");
+    });
+
+    it("reports every missing proof at once", async () => {
+      const out = await merge({
+        certificate: cert("test", "breach"),
+        receipt: receipt({ status: "ERROR", analyzedSha: MOVED }),
+      });
+      expect((out as { reasons: string[] }).reasons).toHaveLength(3);
+    });
+
+    it("holds fixes by default with a single NEEDS_YOU, and merges with autoMergeFixes", async () => {
+      const args = { kind: "fix" as const, certificate: cert("fix") };
+      const held = await merge(args);
+      expect(held).toMatchObject({ kind: "held" });
+      expect((held as { reasons: string[] }).reasons[0]).toContain("autoMergeFixes");
+      await merge(args); // re-run: no duplicate escalation
+      expect(ledger.list({ type: "NEEDS_YOU" })).toHaveLength(1);
+      expect(ledger.list({ type: "NEEDS_YOU" })[0]?.event).toMatchObject({ unitId: "u1" });
+      expect(gh.merges).toEqual([]);
+
+      const merged = await merge({ ...args, autoMergeFixes: true });
+      expect(merged.kind).toBe("merged");
+      expect(gh.merges).toEqual([{ number: 41, sha: HEAD }]);
+    });
+
+    it("holds an auto-merge fix whose proofs are missing and escalates it", async () => {
+      const out = await merge({ kind: "fix", autoMergeFixes: true, certificate: cert("fix", "breach") });
+      expect(out.kind).toBe("held");
+      expect(ledger.list({ type: "NEEDS_YOU" })).toHaveLength(1);
+    });
+
+    it("propagates a merge failure without recording MERGED", async () => {
+      gh.merge = async () => {
+        throw new Error("head changed");
+      };
+      await expect(merge()).rejects.toThrow("head changed");
+      expect(ledger.list({ type: "MERGED" })).toEqual([]);
+    });
+  });
+});
+
+describe("createGhClient", () => {
+  type Call = { cmd: string; args: string[]; cwd: string };
+  const ok = (stdout = ""): ExecResult => ({ code: 0, stdout, stderr: "" });
+
+  function setup(handler: (call: Call) => ExecResult) {
+    const calls: Call[] = [];
+    const exec = async (cmd: string, args: string[], opts: { cwd: string }) => {
+      const call = { cmd, args, cwd: opts.cwd };
+      calls.push(call);
+      return handler(call);
+    };
+    return { calls, exec };
+  }
+
+  it("refuses upstream and any non-fork repo at construction", () => {
+    const { exec } = setup(() => ok());
+    expect(() => createGhClient({ repo: "umami-software/umami", exec })).toThrow(/upstream/);
+    expect(() => createGhClient({ repo: "Umami-Software/Umami", exec })).toThrow(/upstream/);
+    expect(() => createGhClient({ repo: "someone/else", exec })).toThrow(/only Sahvendra7\/umami/);
+    expect(() => createGhClient({ repo: "Sahvendra7/umami", exec })).not.toThrow();
+  });
+
+  it("findOpenPr maps gh output, returning undefined for none", async () => {
+    const { calls, exec } = setup((c) =>
+      c.args[2] === "list" || c.args.includes("list") ? ok(calls.length === 1 ? "[]" : JSON.stringify([{ number: 5, headRefOid: HEAD }])) : ok(),
+    );
+    const client = createGhClient({ repo: "Sahvendra7/umami", exec, cwd: "/work" });
+    expect(await client.findOpenPr("cc/u1")).toBeUndefined();
+    expect(await client.findOpenPr("cc/u1")).toEqual({ number: 5, headSha: HEAD });
+    expect(calls[0]).toMatchObject({ cmd: "gh", cwd: "/work" });
+    expect(calls[0]?.args).toEqual(expect.arrayContaining(["--repo", "Sahvendra7/umami", "--head", "cc/u1", "--base", "master"]));
+  });
+
+  it("createPr creates then reads the head sha back", async () => {
+    const { calls, exec } = setup((c) =>
+      c.args[1] === "create"
+        ? ok("https://github.com/Sahvendra7/umami/pull/12\n")
+        : ok(JSON.stringify({ number: 12, headRefOid: HEAD })),
+    );
+    const client = createGhClient({ repo: "Sahvendra7/umami", exec });
+    expect(await client.createPr({ head: "cc/u1", base: "master", title: "T", body: "B" })).toEqual({ number: 12, headSha: HEAD });
+    expect(calls[0]?.args).toEqual(expect.arrayContaining(["--title", "T", "--body", "B", "--base", "master"]));
+    expect(calls[1]?.args.slice(0, 3)).toEqual(["pr", "view", "12"]);
+  });
+
+  it("createPr refuses a non-master base and a missing URL", async () => {
+    const { exec } = setup(() => ok("no url here"));
+    const client = createGhClient({ repo: "Sahvendra7/umami", exec });
+    await expect(client.createPr({ head: "h", base: "main", title: "", body: "" })).rejects.toThrow(/base/);
+    await expect(client.createPr({ head: "h", base: "master", title: "", body: "" })).rejects.toThrow(/pull request URL/);
+  });
+
+  it("getPr derives merged from state or mergedAt", async () => {
+    const bodies = [
+      { number: 1, headRefOid: HEAD, state: "OPEN", mergedAt: null },
+      { number: 1, headRefOid: HEAD, state: "MERGED", mergedAt: "2026-01-01T00:00:00Z" },
+      { number: 1, headRefOid: HEAD, state: "CLOSED", mergedAt: "2026-01-01T00:00:00Z" },
+      { number: 1, headRefOid: HEAD },
+    ];
+    let i = 0;
+    const { exec } = setup(() => ok(JSON.stringify(bodies[i++])));
+    const client = createGhClient({ repo: "Sahvendra7/umami", exec });
+    expect(await client.getPr(1)).toEqual({ number: 1, headSha: HEAD, merged: false, state: "OPEN" });
+    expect((await client.getPr(1)).merged).toBe(true);
+    expect((await client.getPr(1)).merged).toBe(true);
+    expect(await client.getPr(1)).toMatchObject({ merged: false, state: "UNKNOWN" });
+  });
+
+  it("merge pins the head commit and reads the merge commit", async () => {
+    const { calls, exec } = setup((c) =>
+      c.args[1] === "merge" ? ok() : ok(JSON.stringify({ mergeCommit: { oid: "m".repeat(40) } })),
+    );
+    const client = createGhClient({ repo: "Sahvendra7/umami", exec });
+    expect(await client.merge(12, { sha: HEAD })).toEqual({ mergeSha: "m".repeat(40) });
+    expect(calls[0]?.args).toEqual(expect.arrayContaining(["--match-head-commit", HEAD, "--repo", "Sahvendra7/umami"]));
+  });
+
+  it("merge fails when no merge commit is reported", async () => {
+    const { exec } = setup((c) => (c.args[1] === "merge" ? ok() : ok(JSON.stringify({ mergeCommit: null }))));
+    await expect(createGhClient({ repo: "Sahvendra7/umami", exec }).merge(1, { sha: HEAD })).rejects.toThrow(/no merge commit/);
+  });
+
+  it("surfaces command failures and unparsable output", async () => {
+    const failing = setup(() => ({ code: 1, stdout: "", stderr: "auth required\n" }));
+    await expect(createGhClient({ repo: "Sahvendra7/umami", exec: failing.exec }).getPr(1)).rejects.toThrow(/auth required/);
+    const garbage = setup(() => ok("not json"));
+    const client = createGhClient({ repo: "Sahvendra7/umami", exec: garbage.exec });
+    await expect(client.getPr(1)).rejects.toThrow(/JSON/);
+    await expect(client.findOpenPr("x")).rejects.toThrow(/JSON/);
+    const arrayish = setup(() => ok("[1]"));
+    await expect(createGhClient({ repo: "Sahvendra7/umami", exec: arrayish.exec }).getPr(1)).rejects.toThrow(/no object/);
+    const noSha = setup(() => ok(JSON.stringify([{ number: 1 }])));
+    await expect(createGhClient({ repo: "Sahvendra7/umami", exec: noSha.exec }).findOpenPr("x")).rejects.toThrow(/head SHA/);
+  });
+
+  it("push verifies the remote is the fork, then pushes the branch", async () => {
+    const { calls, exec } = setup((c) => (c.cmd === "git" && c.args[0] === "remote" ? ok("git@github.com:Sahvendra7/umami.git\n") : ok()));
+    const client = createGhClient({ repo: "Sahvendra7/umami", exec, cwd: "/fork" });
+    await client.push("cc/u1");
+    expect(calls.map((c) => [c.cmd, ...c.args])).toEqual([
+      ["git", "remote", "get-url", "origin"],
+      ["git", "push", "origin", "cc/u1:refs/heads/cc/u1"],
+    ]);
+    expect(calls.every((c) => c.cwd === "/fork")).toBe(true);
+  });
+
+  it("push refuses an upstream remote, an unknown remote, the base branch and unsafe names", async () => {
+    for (const url of ["https://github.com/umami-software/umami.git", "https://github.com/other/repo.git"]) {
+      const { calls, exec } = setup(() => ok(url));
+      await expect(createGhClient({ repo: "Sahvendra7/umami", exec }).push("cc/u1")).rejects.toThrow(/does not point at/);
+      expect(calls).toHaveLength(1); // never reached `git push`
+    }
+    const { calls, exec } = setup(() => ok("https://github.com/Sahvendra7/umami"));
+    const client = createGhClient({ repo: "Sahvendra7/umami", exec });
+    await expect(client.push("master")).rejects.toThrow(/base branch/);
+    await expect(client.push("--force")).rejects.toThrow(/unsafe/);
+    await expect(client.push("a..b")).rejects.toThrow(/unsafe/);
+    await expect(client.push("has space")).rejects.toThrow(/unsafe/);
+    expect(calls).toEqual([]);
+  });
+});
