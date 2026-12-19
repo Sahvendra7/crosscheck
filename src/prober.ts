@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { compareCodePoints } from "./compare.js";
 import type { Ledger } from "./ledger.js";
-import { buildProbeRequest } from "./probe-request.js";
+import { buildProbeRequest, type ProbeOverrides } from "./probe-request.js";
 import type { Decision, OpenApiOperation, OpenApiSpec, PolicyRule } from "./surveyor.js";
 
 export interface HttpRequest {
@@ -9,6 +9,7 @@ export interface HttpRequest {
   path: string;
   token?: string;
   body?: unknown;
+  headers?: Record<string, string>;
 }
 
 export interface HttpResponse {
@@ -21,8 +22,8 @@ export type HttpClient = (req: HttpRequest) => Promise<HttpResponse>;
 /** Real HTTP client over Node's global `fetch`. `fetchImpl` is injectable for tests. */
 export function createFetchClient(baseUrl: string, fetchImpl: typeof fetch = fetch): HttpClient {
   const base = baseUrl.replace(/\/+$/, "");
-  return async ({ method, path, token, body }) => {
-    const headers: Record<string, string> = {};
+  return async ({ method, path, token, body, headers: extra }) => {
+    const headers: Record<string, string> = { ...extra };
     if (token !== undefined) headers["Authorization"] = `Bearer ${token}`;
     const init: RequestInit = { method: method.toUpperCase(), headers };
     if (body !== undefined) {
@@ -68,10 +69,45 @@ export interface SeededTeam {
   accessCode: string;
 }
 
+/** Path parameters naming a child resource, seeded by `seedChildren`. */
+export const CHILD_PARAMS = [
+  "segmentId",
+  "goalId",
+  "funnelId",
+  "annotationId",
+  "linkId",
+  "pixelId",
+  "boardId",
+  "shareId",
+  "sessionId",
+  "eventId",
+  "issueId",
+  "replayId",
+] as const;
+
+export type ChildParam = (typeof CHILD_PARAMS)[number];
+
+/** `private` = the owner's own website and resources; `team` = the owner's team website and resources. */
+export type ChildScope = "private" | "team";
+
+export type Children = Record<ChildScope, Partial<Record<ChildParam, string>>>;
+
+export interface SeedReportEntry {
+  param: ChildParam;
+  scope: ChildScope;
+  status: number;
+  id?: string;
+  error?: string;
+  /** The target simply has none (nothing failed): the rules keep the generic skip reason. */
+  empty?: true;
+}
+
 export interface Resources {
   privateSite: SeededSite;
   teamSite: SeededSite;
   team: SeededTeam;
+  children?: Children;
+  seedReport?: SeedReportEntry[];
 }
 
 export interface SeedResult {
@@ -238,6 +274,8 @@ export interface ProbeContext {
   now?: () => Date;
   /** The target's OpenAPI spec; rules with an `operationRef` get valid query/body from it. */
   spec?: OpenApiSpec;
+  /** Per-operation query/body values the spec does not declare. */
+  overrides?: ProbeOverrides;
 }
 
 /**
@@ -265,27 +303,40 @@ export function judgeStatus(
 /** Hostile first and owner last, so an allowed owner write cannot hide state from deny probes. */
 const PROBE_ORDER: readonly IdentityName[] = ["hostile", "collaborator", "owner"];
 
-const SEEDED_PARAMS = ["websiteId", "teamId", "userId"] as const;
+const SEEDED_PARAMS: readonly string[] = ["websiteId", "teamId", "userId", ...CHILD_PARAMS];
+
+/** The collaborator only ever shares the team's resources. */
+const scopeFor = (identity: IdentityName): ChildScope => (identity === "collaborator" ? "team" : "private");
 
 function idsFor(identity: IdentityName, ctx: ProbeContext): Record<string, string> {
-  const site = identity === "collaborator" ? ctx.resources.teamSite : ctx.resources.privateSite;
+  const scope = scopeFor(identity);
+  const site = scope === "team" ? ctx.resources.teamSite : ctx.resources.privateSite;
   return {
+    ...ctx.resources.children?.[scope],
     websiteId: site.id,
     teamId: ctx.resources.team.id,
     userId: ctx.identities.owner.id,
+    // For bodies that require a unique slug; fresh with every reseed.
+    slug: `cc-probe-${site.id}`,
   };
 }
 
 function substitute(path: string, ids: Record<string, string>): string {
   return path.replace(/\{(\w+)\}/g, (whole, name: string) => {
-    const value = (SEEDED_PARAMS as readonly string[]).includes(name) ? ids[name] : undefined;
+    const value = SEEDED_PARAMS.includes(name) ? ids[name] : undefined;
     return value === undefined ? whole : encodeURIComponent(value);
   });
 }
 
-/** `/api/websites/{websiteId}/x` -> `/api/websites/{websiteId}`: the resource's own path. */
+/** Greedy: ends at the last child parameter in the path. */
+const CHILD_PATH = new RegExp(`^(.*\\{(?:${CHILD_PARAMS.join("|")})\\})`);
+
+/**
+ * The resource's own path: up to its child id if it has one (`.../goals/{goalId}/x` ->
+ * `.../goals/{goalId}`), else up to the first id (`/api/websites/{websiteId}/x` -> the website).
+ */
 function resourcePathOf(path: string): string {
-  const m = /^(.*?\{\w*Id\})/.exec(path);
+  const m = CHILD_PATH.exec(path) ?? /^(.*?\{\w*Id\})/.exec(path);
   return m ? (m[1] as string) : path;
 }
 
@@ -342,6 +393,28 @@ function operationFor(rule: PolicyRule, spec: OpenApiSpec | undefined): OpenApiO
 
 const WORST: Record<ProbeVerdict, number> = { pass: 0, breach: 1, broken: 2 };
 
+function overrideFor(rule: PolicyRule, ctx: ProbeContext) {
+  const ref = rule.operationRef;
+  return ref ? ctx.overrides?.[`${ref.method.toUpperCase()} ${ref.path}`] : undefined;
+}
+
+/** Why the planned identities cannot fill the rule's path, or `undefined` if they all can. */
+function missingIdsReason(rule: PolicyRule, planned: IdentityName[], ctx: ProbeContext): string | undefined {
+  const missing = new Set<string>();
+  const failed = new Set<string>();
+  for (const id of planned) {
+    for (const m of substitute(rule.path, idsFor(id, ctx)).matchAll(/\{(\w+)\}/g)) {
+      const param = m[1] as string;
+      missing.add(param);
+      const entry = ctx.resources.seedReport?.find((e) => e.param === param && e.scope === scopeFor(id));
+      if (entry && entry.id === undefined && !entry.empty) failed.add(`${param} ${entry.status}`);
+    }
+  }
+  if (failed.size > 0) return `seed_failed: ${[...failed].sort(compareCodePoints).join(", ")}`;
+  if (missing.size === 0) return undefined;
+  return `path needs ids the seed does not provide: ${[...missing].sort(compareCodePoints).join(", ")}`;
+}
+
 export async function probeRule(rule: PolicyRule, ctx: ProbeContext): Promise<RuleOutcome> {
   const skipped = (reason: string): RuleOutcome => ({
     ruleId: rule.id,
@@ -365,19 +438,19 @@ export async function probeRule(rule: PolicyRule, ctx: ProbeContext): Promise<Ru
     .map((entry) => entry.id);
   if (planned.length === 0) return skipped("no identity has an allow or deny expectation");
 
-  const missing = new Set<string>();
-  for (const id of planned) {
-    for (const m of substitute(rule.path, idsFor(id, ctx)).matchAll(/\{(\w+)\}/g)) missing.add(m[1] as string);
-  }
-  if (missing.size > 0) {
-    return skipped(`path needs ids the seed does not provide: ${[...missing].sort(compareCodePoints).join(", ")}`);
-  }
+  const unfilled = missingIdsReason(rule, planned, ctx);
+  if (unfilled !== undefined) return skipped(unfilled);
 
   const now = ctx.now ?? (() => new Date());
   const isWrite = rule.action !== "view";
   const unitId = `test:${rule.id}`;
   const results: ProbeResult[] = [];
   const operation = operationFor(rule, ctx.spec);
+  const override = overrideFor(rule, ctx);
+  const buildOptions = {
+    ...(isWrite ? { mutationName: "cc-probe-mutated" } : {}),
+    ...(override ? { override } : {}),
+  };
 
   for (const identity of planned) {
     const expect = decisions[identity] as "allow" | "deny" | "public";
@@ -391,7 +464,7 @@ export async function probeRule(rule: PolicyRule, ctx: ProbeContext): Promise<Ru
     let status = 0;
     try {
       const built = operation
-        ? buildProbeRequest(operation, ctx.spec?.components, ids, now(), isWrite ? { mutationName: "cc-probe-mutated" } : {})
+        ? buildProbeRequest(operation, ctx.spec?.components, ids, now(), buildOptions)
         : undefined;
       const body = built ? built.body : bodyFor(rule);
       const queryString = built ? new URLSearchParams(built.query).toString() : "";

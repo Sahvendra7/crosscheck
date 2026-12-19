@@ -188,7 +188,7 @@ describe("buildProbeRequest body", () => {
       nested: { inner: "cc-probe", websiteId: "w-1" },
       count: 1,
       on: true,
-      id: "00000000-0000-0000-0000-000000000000",
+      id: expect.stringMatching(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/),
       opt: "fixed",
       ref: "cc-probe",
     });
@@ -237,6 +237,73 @@ describe("buildProbeRequest body", () => {
     expect(build({}).body).toBeUndefined();
     expect(build({ requestBody: { content: { "text/plain": {} } } }).body).toBeUndefined();
     expect("body" in build({})).toBe(false);
+  });
+});
+
+describe("buildProbeRequest formats, sizes and overrides", () => {
+  const withBody = (properties: Record<string, object>): OpenApiOperation => ({
+    requestBody: {
+      content: { "application/json": { schema: { type: "object", required: Object.keys(properties), properties } } },
+    },
+  });
+  const uuid = () => "random-uuid";
+
+  it("fills date-time, date and uuid strings and respects minLength", () => {
+    const op = withBody({
+      at: { type: "string", format: "date-time" },
+      day: { type: "string", format: "date" },
+      websiteId: { anyOf: [{ type: "string", format: "uuid" }, { type: "null" }] },
+      other: { type: "string", format: "uuid" },
+      slug: { type: "string", minLength: 12 },
+    });
+    const out = buildProbeRequest(op, undefined, { websiteId: "w-1" }, NOW, { uuid });
+    expect(out.body).toEqual({
+      at: NOW.toISOString(),
+      day: "2026-01-01",
+      websiteId: "w-1",
+      other: "random-uuid",
+      slug: "cc-probexxxx",
+    });
+  });
+
+  it("generates minItems array items, recursing into nested objects", () => {
+    const op = withBody({
+      steps: {
+        type: "array",
+        minItems: 2,
+        items: { type: "object", required: ["at"], properties: { at: { type: "string", format: "date" } } },
+      },
+      loose: { type: "array", minItems: 1 },
+    });
+    expect(build(op).body).toEqual({ steps: [{ at: "2026-01-01" }, { at: "2026-01-01" }], loose: ["cc-probe"] });
+  });
+
+  it("skips an unsatisfiable empty enum in anyOf", () => {
+    const op = withBody({ type: { anyOf: [{ type: "string", enum: [] }, { const: "open" }] } });
+    expect(build(op).body).toEqual({ type: "open" });
+  });
+
+  it("formats required query parameters", () => {
+    const out = buildProbeRequest(
+      { parameters: [q("since", { type: "string", format: "date" }), q("ref", { type: "string", format: "uuid" })] },
+      undefined,
+      {},
+      NOW,
+      { uuid },
+    );
+    expect(out.query).toEqual({ since: "2026-01-01", ref: "random-uuid" });
+  });
+
+  it("merges an override into the query and body, replacing arrays", () => {
+    const op = withBody({
+      parameters: { type: "object", required: ["window"], properties: { window: { type: "number" } } },
+    });
+    const override = { query: { extra: "1" }, body: { parameters: { window: 60, steps: ["a"] }, more: true } };
+    const out = buildProbeRequest(op, undefined, {}, NOW, { override });
+    expect(out.query).toEqual({ extra: "1" });
+    expect(out.body).toEqual({ parameters: { window: 60, steps: ["a"] }, more: true });
+    (out.body as { parameters: { steps: string[] } }).parameters.steps.push("b");
+    expect(override.body.parameters.steps).toEqual(["a"]);
   });
 });
 

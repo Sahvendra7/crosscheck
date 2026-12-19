@@ -14,6 +14,7 @@ import { createFetchClient, seedIdentities } from "./prober.js";
 import { assertLocalUrl, runProbeCommand } from "./probe-cmd.js";
 import { renderMorningReport } from "./report.js";
 import { runCrew } from "./run.js";
+import { loadOverrides, seedChildren } from "./seed-children.js";
 import { openState } from "./state.js";
 import { createPlaywrightTestRunner } from "./test-runner.js";
 import {
@@ -162,12 +163,17 @@ async function run(values: Values): Promise<number> {
       const umamiUrl = values["umami-url"] ?? "http://localhost:3100";
       const client = createFetchClient(umamiUrl);
       const resetCmd = process.env["CROSSCHECK_RESET_CMD"];
+      const spec = values.spec === undefined ? undefined : readSpec(values.spec);
+      const overrides = values.spec === undefined ? {} : loadOverrides(safePath(values.spec));
       deps = {
         prober: createCrewProber({
           client,
           ledger,
-          seed: () => seedIdentities(client, { adminUser, adminPassword }),
-          ...(values.spec !== undefined ? { spec: readSpec(values.spec) } : {}),
+          seed: async () => {
+            const seeded = await seedIdentities(client, { adminUser, adminPassword });
+            return spec ? seedChildren(client, seeded, spec, { overrides }) : seeded;
+          },
+          ...(spec ? { spec, overrides } : {}),
           ...(resetCmd
             ? {
                 resetDb: async () => {
@@ -224,7 +230,8 @@ async function run(values: Values): Promise<number> {
 async function probe(values: Values): Promise<number> {
   const umamiUrl = need(values, "umami-url");
   assertLocalUrl(umamiUrl);
-  const spec = readSpec(need(values, "spec"));
+  const specPath = safePath(need(values, "spec"));
+  const spec = readSpec(specPath);
   const limitRaw = values["limit"];
   const limit = limitRaw === undefined ? undefined : Number(limitRaw);
   if (limit !== undefined && (!Number.isInteger(limit) || limit < 1)) {
@@ -236,6 +243,7 @@ async function probe(values: Values): Promise<number> {
       policyPath: safePath(need(values, "policy")),
       policySha: need(values, "policy-sha"),
       spec,
+      overrides: loadOverrides(specPath),
       umamiUrl,
       adminUser: values["admin-user"] ?? "admin",
       adminPassword: process.env["CROSSCHECK_ADMIN_PASSWORD"] ?? "umami",

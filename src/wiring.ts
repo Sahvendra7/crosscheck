@@ -2,6 +2,7 @@ import { waitForGate, type SonarClient } from "./gatekeeper.js";
 import { mergeIfProven, openOrReuse, type GitHubClient } from "./integrator.js";
 import type { Ledger } from "./ledger.js";
 import { deleteUnitBranch, pruneWorktrees, runPatchUnit, type Exec } from "./patcher.js";
+import type { ProbeOverrides } from "./probe-request.js";
 import { probeRule, type HttpClient, type SeedResult } from "./prober.js";
 import type { CrewGate, CrewIntegrator, CrewPatcher, CrewProber } from "./run.js";
 import type { OpenApiSpec } from "./surveyor.js";
@@ -87,7 +88,10 @@ export function createCrewPatcher(opts: {
   };
 }
 
-/** Binds `probeRule` to a target. Identities are seeded once, on the first probe. */
+/**
+ * Binds `probeRule` to a target. The seed is made on the first probe and reused until a write rule,
+ * which may have changed or deleted it, so the next probe seeds afresh.
+ */
 export function createCrewProber(opts: {
   client: HttpClient;
   ledger: Ledger;
@@ -95,21 +99,27 @@ export function createCrewProber(opts: {
   resetDb?: () => Promise<void>;
   now?: () => Date;
   spec?: OpenApiSpec;
+  overrides?: ProbeOverrides;
 }): CrewProber {
   let seeded: Promise<SeedResult> | undefined;
   return {
     async probe(rule) {
       seeded ??= opts.seed();
       const { identities, resources } = await seeded;
-      return probeRule(rule, {
-        client: opts.client,
-        ledger: opts.ledger,
-        identities,
-        resources,
-        ...(opts.resetDb ? { resetDb: opts.resetDb } : {}),
-        ...(opts.now ? { now: opts.now } : {}),
-        ...(opts.spec ? { spec: opts.spec } : {}),
-      });
+      try {
+        return await probeRule(rule, {
+          client: opts.client,
+          ledger: opts.ledger,
+          identities,
+          resources,
+          ...(opts.resetDb ? { resetDb: opts.resetDb } : {}),
+          ...(opts.now ? { now: opts.now } : {}),
+          ...(opts.spec ? { spec: opts.spec } : {}),
+          ...(opts.overrides ? { overrides: opts.overrides } : {}),
+        });
+      } finally {
+        if (rule.action !== "view") seeded = undefined;
+      }
     },
   };
 }

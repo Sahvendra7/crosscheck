@@ -211,6 +211,14 @@ describe("wiring and stubs", () => {
 
     const bare = createCrewProber({ client, ledger, seed });
     expect((await bare.probe(RULE, "before", {})).verdict).toBe("pass");
+
+    // A write rule may destroy what was seeded, so the next probe seeds afresh.
+    seeds = 0;
+    const reseeding = createCrewProber({ client, ledger, seed });
+    await reseeding.probe({ ...RULE, method: "DELETE", action: "delete" }, "before", {});
+    await reseeding.probe(RULE, "before", {});
+    await reseeding.probe(RULE, "after", {});
+    expect(seeds).toBe(2);
   });
 
   it("stub spawn writes a result file and exits 0; without --result-file it only exits", async () => {

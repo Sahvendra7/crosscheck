@@ -1,5 +1,7 @@
 import type { Ledger } from "./ledger.js";
+import type { ProbeOverrides } from "./probe-request.js";
 import { probeRule, seedIdentities, type HttpClient, type RuleOutcome, type RuleVerdict } from "./prober.js";
+import { formatSeedReport, seedChildren } from "./seed-children.js";
 import { loadPolicy, type Action, type OpenApiSpec } from "./surveyor.js";
 
 const ACTION_RANK: Record<Action, number> = { view: 0, update: 1, delete: 2 };
@@ -27,6 +29,8 @@ export interface ProbeCommandOptions {
   policySha: string;
   /** The target's OpenAPI spec: probe requests are built from each rule's operation. */
   spec: OpenApiSpec;
+  /** Per-operation query/body values the spec does not declare. */
+  overrides?: ProbeOverrides;
   umamiUrl: string;
   adminUser: string;
   adminPassword: string;
@@ -67,8 +71,13 @@ export async function runProbeCommand(opts: ProbeCommandOptions): Promise<ProbeS
     .map((entry) => entry.rule);
   if (opts.limit !== undefined) rules = rules.slice(0, opts.limit);
 
-  const seed = () => seedIdentities(opts.client, { adminUser: opts.adminUser, adminPassword: opts.adminPassword });
+  const overrides = opts.overrides ? { overrides: opts.overrides } : {};
+  const seed = async () => {
+    const seeded = await seedIdentities(opts.client, { adminUser: opts.adminUser, adminPassword: opts.adminPassword });
+    return seedChildren(opts.client, seeded, opts.spec, overrides);
+  };
   let { identities, resources } = await seed();
+  for (const line of formatSeedReport(resources.seedReport ?? [])) opts.log(line);
 
   const counts: Record<RuleVerdict, number> = { pass: 0, breach: 0, broken: 0, skipped: 0 };
   const outcomes: RuleOutcome[] = [];
@@ -87,7 +96,14 @@ export async function runProbeCommand(opts: ProbeCommandOptions): Promise<ProbeS
     if (reseedError !== undefined) {
       outcome = { ruleId: rule.id, results: [], verdict: "broken", reason: `reseed_failed: ${reseedError}` };
     } else {
-      outcome = await probeRule(rule, { client: opts.client, ledger: opts.ledger, identities, resources, spec: opts.spec });
+      outcome = await probeRule(rule, {
+        client: opts.client,
+        ledger: opts.ledger,
+        identities,
+        resources,
+        spec: opts.spec,
+        ...overrides,
+      });
     }
     outcomes.push(outcome);
     counts[outcome.verdict]++;
