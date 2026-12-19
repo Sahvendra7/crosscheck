@@ -1,0 +1,368 @@
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, unlinkSync, writeFileSync, existsSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import type { SubagentSupervisor } from "@future-agi/omega-core";
+import type { Ladder, LadderOutcome, LadderTask } from "./ladder.js";
+import { openLedger, type Ledger } from "./ledger.js";
+import {
+  buildSandboxEnv,
+  checkLocks,
+  createSandboxedSpawn,
+  createWorktree,
+  execReal,
+  lockFiles,
+  runPatchUnit,
+  safeUnitId,
+  type Exec,
+} from "./patcher.js";
+
+let dir: string;
+beforeEach(() => {
+  dir = mkdtempSync(join(tmpdir(), "cc-patcher-"));
+});
+afterEach(() => {
+  rmSync(dir, { recursive: true, force: true });
+});
+
+async function git(cwd: string, ...args: string[]): Promise<string> {
+  const r = await execReal("git", args, { cwd });
+  if (r.code !== 0) throw new Error(`git ${args.join(" ")} failed: ${r.stderr}`);
+  return r.stdout.trim();
+}
+
+async function initRepo(): Promise<string> {
+  const repo = join(dir, "repo");
+  mkdirSync(repo);
+  await git(repo, "init", "-q", "-b", "master");
+  await git(repo, "config", "user.email", "cc@example.test");
+  await git(repo, "config", "user.name", "CrossCheck Test");
+  await git(repo, "config", "commit.gpgsign", "false");
+  writeFileSync(join(repo, "policy.json"), '{"v":1}\n');
+  writeFileSync(join(repo, "app.ts"), "export const a = 1;\n");
+  await git(repo, "add", "-A");
+  await git(repo, "commit", "-q", "-m", "init");
+  return repo;
+}
+
+function fakeLadder(
+  outcome: LadderOutcome,
+  onRun?: (task: LadderTask) => void | Promise<void>,
+): Ladder & { tasks: LadderTask[] } {
+  const tasks: LadderTask[] = [];
+  return {
+    tasks,
+    async run(task) {
+      tasks.push(task);
+      await onRun?.(task);
+      return outcome;
+    },
+    async status() {
+      return { activeTierIndex: 0, cooldownUntil: {} };
+    },
+  };
+}
+
+describe("safeUnitId / execReal", () => {
+  it("sanitises unit ids", () => {
+    expect(safeUnitId("test:abc/def")).toBe("test-abc-def");
+    expect(safeUnitId("::")).toBe("unit");
+    expect(safeUnitId("fix_1.2")).toBe("fix_1.2");
+  });
+  it("execReal reports exit codes without rejecting", async () => {
+    const ok = await execReal("node", ["-e", "console.log('hi')"], { cwd: dir });
+    expect(ok).toMatchObject({ code: 0, stdout: "hi\n" });
+    const bad = await execReal("node", ["-e", "process.stderr.write('no');process.exit(3)"], { cwd: dir });
+    expect(bad).toMatchObject({ code: 3, stderr: "no" });
+    const missing = await execReal("definitely-not-a-command-xyz", [], { cwd: dir });
+    expect(missing.code).toBe(1);
+    expect(missing.stderr).not.toBe("");
+  });
+});
+
+describe("createWorktree", () => {
+  it("creates a worktree on a crosscheck/<unit> branch and reuses it", async () => {
+    const repo = await initRepo();
+    const first = await createWorktree({ repoDir: repo, unitId: "test:r1", exec: execReal });
+    expect(first.reused).toBe(false);
+    expect(first.branch).toBe("crosscheck/test-r1");
+    expect(first.path).toBe(join(repo, ".crosscheck", "worktrees", "test-r1"));
+    expect(existsSync(join(first.path, "app.ts"))).toBe(true);
+    expect(await git(first.path, "rev-parse", "--abbrev-ref", "HEAD")).toBe("crosscheck/test-r1");
+
+    writeFileSync(join(first.path, "note.txt"), "keep me\n");
+    const again = await createWorktree({ repoDir: repo, unitId: "test:r1", exec: execReal });
+    expect(again).toMatchObject({ path: first.path, branch: first.branch, reused: true });
+    expect(readFileSync(join(again.path, "note.txt"), "utf8")).toBe("keep me\n");
+  });
+
+  it("passes the expected git command to exec and honours baseRef", async () => {
+    const calls: Array<{ cmd: string; args: string[]; cwd: string }> = [];
+    const exec: Exec = async (cmd, args, opts) => {
+      calls.push({ cmd, args, cwd: opts.cwd });
+      return { code: 0, stdout: "", stderr: "" };
+    };
+    const wt = await createWorktree({ repoDir: dir, unitId: "u1", baseRef: "main", exec });
+    expect(calls).toEqual([
+      {
+        cmd: "git",
+        args: ["worktree", "add", "-B", "crosscheck/u1", wt.path, "main"],
+        cwd: dir,
+      },
+    ]);
+  });
+
+  it("throws when git fails", async () => {
+    const exec: Exec = async () => ({ code: 128, stdout: "", stderr: "fatal: nope\n" });
+    await expect(createWorktree({ repoDir: dir, unitId: "u1", exec })).rejects.toThrow(/\(exit 128\): fatal: nope/);
+  });
+});
+
+describe("locks", () => {
+  it("detects unchanged, changed, deleted and newly created locked files", () => {
+    writeFileSync(join(dir, "a.txt"), "a");
+    writeFileSync(join(dir, "b.txt"), "b");
+    const locks = lockFiles(dir, ["a.txt", "b.txt", "missing.txt"]);
+    expect(locks.map((l) => l.path)).toEqual(["a.txt", "b.txt", "missing.txt"]);
+    expect(locks[0]?.sha256).toMatch(/^[0-9a-f]{64}$/);
+    expect(locks[2]?.sha256).toBe("");
+    expect(checkLocks(dir, locks)).toEqual([]);
+
+    writeFileSync(join(dir, "a.txt"), "changed");
+    unlinkSync(join(dir, "b.txt"));
+    writeFileSync(join(dir, "missing.txt"), "now exists");
+    expect(checkLocks(dir, locks)).toEqual(["a.txt", "b.txt", "missing.txt"]);
+  });
+});
+
+describe("buildSandboxEnv", () => {
+  const host = {
+    PATH: "/host/bin",
+    HOME: "/host/home",
+    GITHUB_TOKEN: "gh",
+    GH_TOKEN: "gh2",
+    SONAR_TOKEN: "sq",
+    RANDOM_VAR: "x",
+  };
+  it("keeps only the allowed variables and drops host secrets", () => {
+    const env = buildSandboxEnv(
+      {
+        PATH: "/call/bin",
+        HOME: "/call/home",
+        TIRION_BUILD_PROVIDER_PROFILE: "claude_code",
+        TIRION_BUILD_BASE_MODEL: "m",
+        GITHUB_TOKEN: "leak",
+        SONAR_TOKEN: "leak",
+        OTHER: "leak",
+      },
+      host,
+    );
+    expect(env).toEqual({
+      PATH: "/call/bin",
+      HOME: "/call/home",
+      TIRION_BUILD_PROVIDER_PROFILE: "claude_code",
+      TIRION_BUILD_BASE_MODEL: "m",
+    });
+  });
+  it("falls back to the host PATH/HOME and omits unset values", () => {
+    expect(buildSandboxEnv({ TIRION_BUILD_BASE_MODEL: "m" }, host)).toEqual({
+      PATH: "/host/bin",
+      HOME: "/host/home",
+      TIRION_BUILD_BASE_MODEL: "m",
+    });
+    expect(buildSandboxEnv({}, {})).toEqual({});
+  });
+  it("includes the Gemini key only when the host sets it", () => {
+    expect(buildSandboxEnv({}, { ...host, GEMINI_API_KEY: "k" })).toHaveProperty("GEMINI_API_KEY", "k");
+    expect(buildSandboxEnv({}, host)).not.toHaveProperty("GEMINI_API_KEY");
+    expect(buildSandboxEnv({}, { ...host, GEMINI_API_KEY: "" })).not.toHaveProperty("GEMINI_API_KEY");
+  });
+});
+
+describe("createSandboxedSpawn", () => {
+  it("runs a command through Omega in the worktree with a scrubbed environment", async () => {
+    const script =
+      "const fs=require('fs');" +
+      "fs.writeFileSync(process.argv[1],JSON.stringify({cwd:process.cwd(),gh:process.env.GITHUB_TOKEN??null," +
+      "sonar:process.env.SONAR_TOKEN??null,profile:process.env.TIRION_BUILD_PROVIDER_PROFILE??null," +
+      "gemini:process.env.GEMINI_API_KEY??null}));process.stderr.write('bye');process.exit(7)";
+    const out = join(dir, "env.json");
+    const worktree = join(dir, "wt");
+    mkdirSync(worktree);
+    const spawnTirion = createSandboxedSpawn({
+      worktree,
+      command: process.execPath,
+      hostEnv: { PATH: process.env.PATH, HOME: process.env.HOME, GITHUB_TOKEN: "x", SONAR_TOKEN: "y" },
+    });
+    const res = await spawnTirion(["-e", script, out, "--result-file", join(dir, "r.json")], {
+      PATH: process.env.PATH ?? "",
+      HOME: process.env.HOME ?? "",
+      TIRION_BUILD_PROVIDER_PROFILE: "google",
+      TIRION_BUILD_BASE_MODEL: "m",
+    });
+    expect(res.code).toBe(7);
+    expect(res.stderr).toContain("bye");
+    expect(res.resultFile).toBe(join(dir, "r.json"));
+    const seen = JSON.parse(readFileSync(out, "utf8")) as Record<string, unknown>;
+    expect(seen.gh).toBeNull();
+    expect(seen.sonar).toBeNull();
+    expect(seen.profile).toBe("google");
+    expect(String(seen.cwd)).toMatch(/wt$/);
+  });
+
+  it("reports a failure when the supervisor yields no result", async () => {
+    const supervisor = {
+      start: async () => ({ id: "s1" }),
+      wait: async () => ({ id: "s1", message: "refused for test" }),
+    } as unknown as SubagentSupervisor;
+    const spawnTirion = createSandboxedSpawn({ worktree: dir, supervisor, hostEnv: {} });
+    await expect(spawnTirion(["--timeout", "5"], {})).resolves.toEqual({
+      code: 1,
+      stderr: "refused for test",
+      resultFile: "",
+    });
+
+    const bare = {
+      start: async () => ({ id: "s2" }),
+      wait: async () => ({ id: "s2" }),
+    } as unknown as SubagentSupervisor;
+    const second = createSandboxedSpawn({ worktree: dir, supervisor: bare, hostEnv: {} });
+    expect((await second(["--timeout", "0"], {})).stderr).toBe("subagent produced no result");
+  });
+});
+
+describe("runPatchUnit", () => {
+  const baseOptions = (repo: string, ladder: Ladder, extra: object = {}) => ({
+    unit: { id: "test:r1", kind: "test" as const, summary: "add test" },
+    repoDir: repo,
+    ladder,
+    exec: execReal,
+    prompt: "do it",
+    lockedPaths: ["policy.json"],
+    timeoutSec: 30,
+    ...extra,
+  });
+
+  it("commits Tirion's changes and returns branch and head sha", async () => {
+    const repo = await initRepo();
+    const ladder = fakeLadder({ kind: "ok", profile: "claude_code", resultFile: "r.json" }, (task) => {
+      writeFileSync(join(task.cwd, "new.test.ts"), "// generated\n");
+    });
+    const res = await runPatchUnit(baseOptions(repo, ladder));
+    expect(res.kind).toBe("ok");
+    if (res.kind !== "ok") return;
+    expect(res.branch).toBe("crosscheck/test-r1");
+    expect(res.committed).toBe(true);
+    const wt = join(repo, ".crosscheck", "worktrees", "test-r1");
+    expect(await git(wt, "rev-parse", "HEAD")).toBe(res.headSha);
+    expect(await git(wt, "log", "-1", "--format=%s")).toBe("crosscheck(test:r1): add test");
+    expect(ladder.tasks[0]).toMatchObject({ unitId: "test:r1", prompt: "do it", cwd: wt, timeoutSec: 30 });
+    expect(ladder.tasks[0]?.resultDir).toBe(join(repo, ".crosscheck", "results"));
+  });
+
+  it("does not commit when nothing changed", async () => {
+    const repo = await initRepo();
+    const base = await git(repo, "rev-parse", "master");
+    const res = await runPatchUnit(
+      baseOptions(repo, fakeLadder({ kind: "ok", profile: "p", resultFile: "r" }), {
+        unit: { id: "u2" },
+      }),
+    );
+    expect(res).toEqual({ kind: "ok", branch: "crosscheck/u2", headSha: base, committed: false });
+    const wt = join(repo, ".crosscheck", "worktrees", "u2");
+    expect(await git(wt, "rev-list", "--count", "master..HEAD")).toBe("0");
+  });
+
+  it("uses a default summary and honours baseRef/resultDir/now", async () => {
+    const repo = await initRepo();
+    const resultDir = join(dir, "results");
+    const ladder = fakeLadder({ kind: "ok", profile: "p", resultFile: "r" }, (task) => {
+      writeFileSync(join(task.cwd, "x.txt"), "x");
+    });
+    const res = await runPatchUnit(
+      baseOptions(repo, ladder, { unit: { id: "u3", kind: "fix" }, baseRef: "master", resultDir }),
+    );
+    expect(res.kind).toBe("ok");
+    expect(ladder.tasks[0]?.resultDir).toBe(resultDir);
+    const wt = join(repo, ".crosscheck", "worktrees", "u3");
+    expect(await git(wt, "log", "-1", "--format=%s")).toBe("crosscheck(u3): patch fix");
+  });
+
+  it("fails with locked_file_changed (and ledgers it) whatever the ladder claimed", async () => {
+    const repo = await initRepo();
+    const ledger: Ledger = openLedger(join(dir, "ledger.db"));
+    try {
+      const ladder = fakeLadder({ kind: "ok", profile: "p", resultFile: "r" }, (task) => {
+        writeFileSync(join(task.cwd, "policy.json"), '{"v":2}\n');
+      });
+      const res = await runPatchUnit(
+        baseOptions(repo, ladder, { ledger, now: () => new Date("2026-01-01T00:00:00Z") }),
+      );
+      expect(res).toEqual({ kind: "failed", reason: "locked_file_changed: policy.json" });
+      const events = ledger.list({ type: "UNIT_FAILED" });
+      expect(events).toHaveLength(1);
+      expect(events[0]?.event).toMatchObject({
+        unitId: "test:r1",
+        reason: "locked_file_changed: policy.json",
+        at: "2026-01-01T00:00:00.000Z",
+      });
+      const wt = join(repo, ".crosscheck", "worktrees", "test-r1");
+      expect(await git(wt, "rev-list", "--count", "master..HEAD")).toBe("0");
+    } finally {
+      ledger.close();
+    }
+  });
+
+  it("detects a deleted locked file even when the ladder paused", async () => {
+    const repo = await initRepo();
+    const ladder = fakeLadder({ kind: "paused", resumeAt: 5 }, (task) => {
+      unlinkSync(join(task.cwd, "policy.json"));
+    });
+    const res = await runPatchUnit(baseOptions(repo, ladder));
+    expect(res).toEqual({ kind: "failed", reason: "locked_file_changed: policy.json" });
+  });
+
+  it("propagates a paused ladder", async () => {
+    const repo = await initRepo();
+    const res = await runPatchUnit(baseOptions(repo, fakeLadder({ kind: "paused", resumeAt: 12345 })));
+    expect(res).toEqual({ kind: "paused", resumeAt: 12345 });
+  });
+
+  it("fails the unit when the ladder reports unit_failed", async () => {
+    const repo = await initRepo();
+    const ledger = openLedger(join(dir, "ledger.db"));
+    try {
+      const res = await runPatchUnit(
+        baseOptions(repo, fakeLadder({ kind: "unit_failed", profile: "p", reason: "exit 1: boom" }), { ledger }),
+      );
+      expect(res).toEqual({ kind: "failed", reason: "exit 1: boom" });
+      expect(ledger.list({ type: "UNIT_FAILED" })).toHaveLength(1);
+    } finally {
+      ledger.close();
+    }
+  });
+
+  it("fails when the worktree cannot be created", async () => {
+    const exec: Exec = async () => ({ code: 128, stdout: "", stderr: "fatal" });
+    const ladder = fakeLadder({ kind: "ok", profile: "p", resultFile: "r" });
+    const res = await runPatchUnit({ ...baseOptions(dir, ladder), exec });
+    expect(res.kind).toBe("failed");
+    expect(res.kind === "failed" && res.reason).toMatch(/^worktree_failed: /);
+    expect(ladder.tasks).toHaveLength(0);
+  });
+
+  it.each(["status", "add", "commit", "rev-parse"])("fails when git %s fails", async (failing) => {
+    const repo = await initRepo();
+    const exec: Exec = async (cmd, args, opts) => {
+      if (args.includes(failing)) return { code: 1, stdout: "", stderr: `${failing} broke` };
+      if (args.includes("status") && (failing === "add" || failing === "commit")) {
+        return { code: 0, stdout: " M x\n", stderr: "" };
+      }
+      return execReal(cmd, args, opts);
+    };
+    const ladder = fakeLadder({ kind: "ok", profile: "p", resultFile: "r" });
+    const res = await runPatchUnit({ ...baseOptions(repo, ladder), exec });
+    expect(res.kind).toBe("failed");
+    expect(res.kind === "failed" && res.reason).toContain(`${failing} broke`);
+  });
+});
