@@ -1,0 +1,11 @@
+tirion: session sess_f60cac32a2c34f00
+tool: read_slice, src/prober.ts
+tool: grep, hostile-swap|scoped_rejected|victim_mutated|ProbeReason|unexpected_status
+tool: read_slice, src/prober.ts
+tool: read_slice, src/parent-swap.test.ts
+tool: read_slice, src/probe-cmd.ts
+tool: grep, scoped|refus|401/403/404|401, 403
+tool: apply_patch, src/prober.ts
+tool: shell, npx vitest run --coverage
+tool: shell, npx tsc -p tsconfig.json --noEmit
+tirion: completed in 58s, 9 tool calls, 3 files, claude-sonnet-5-5, 139,976 input and 8,013 output tokens, $0.25, session sess_f60cac32a2c34f00

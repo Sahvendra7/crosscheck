@@ -300,7 +300,8 @@ export interface ProbeContext {
 
 /**
  * Strict status oracle (a `hostile-swap` 2xx is judged on its effect instead). `allow` passes only
- * on 2xx. `deny` passes only on exactly 401/403/404.
+ * on 2xx. `deny` passes only on exactly 401/403/404 (`probeRule` widens this to any 4xx for
+ * `hostile-swap` alone).
  * Any 5xx (and a transport failure, status 0) is always `broken`. A 2xx on a deny is a breach.
  * `public` passes only on 2xx and is never a breach.
  */
@@ -606,6 +607,12 @@ export async function probeRule(rule: PolicyRule, ctx: ProbeContext): Promise<Ru
     if (identity === "owner" && expect === "allow" && reason === "allow_rejected" && status >= 400 && status < 500) {
       reason = "owner_rejected_valid_request";
     }
+    // A swap probe names the hostile's own parent, so any 4xx is the route refusing the child.
+    const refused = swap && status >= 400 && status < 500;
+    if (refused) {
+      verdict = "pass";
+      reason = status === 401 || status === 403 || status === 404 ? undefined : "scoped_rejected";
+    }
     let shape: string | undefined;
     let ownerBody: string | undefined;
     // Keeps what the owner was answered on a swap probe's read-back.
@@ -619,8 +626,12 @@ export async function probeRule(rule: PolicyRule, ctx: ProbeContext): Promise<Ru
         ({ verdict, reason } = await judgeSwapWrite(readBack, ownerToken, ownPath, before));
       } else if (swap && is2xx(status) && sent) {
         ({ verdict, reason, shape, ownerBody } = await judgeSwapBody(rule, current, sent, query, responseBody));
+      } else if (refused && isWrite) {
+        // A refusal clears a write only if the owner's child is seen unchanged.
+        const readBackVerdict = await judgeSwapWrite(readBack, ownerToken, ownPath, before);
+        if (readBackVerdict.verdict !== "pass") ({ verdict, reason } = readBackVerdict);
       } else if (before && (swap || verdict === "pass")) {
-        // A swap probe is read back after any refusal or failure: a change then is a silent mutation.
+        // A swap probe is also read back after any other failure: a change then is a silent mutation.
         const changed = swap ? "silent_mutation" : "state_changed";
         const change = await detectStateChange(readBack, ownerToken, ownPath, before, changed);
         // An unreadable child does not replace a verdict that already failed.

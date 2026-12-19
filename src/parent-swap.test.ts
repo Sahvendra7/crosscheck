@@ -175,10 +175,10 @@ describe("hostile-swap probe", () => {
     expect(logged.filter((l) => l.includes('"identity":"hostile-swap"'))).toHaveLength(1);
   });
 
-  it.each(["POST", "DELETE"] as const)("reports a refused %s that still wrote as silent_mutation", async (method) => {
+  it.each(["POST", "DELETE"] as const)("reports a refused %s that still wrote as victim_mutated", async (method) => {
     const { fake, ctx } = await setup("silent");
     const out = await probeRule(segmentRule(method), ctx);
-    expect(out.results[1]).toMatchObject({ status: 401, verdict: "breach", reason: "silent_mutation" });
+    expect(out.results[1]).toMatchObject({ status: 401, verdict: "breach", reason: "victim_mutated" });
     expect(out.verdict).toBe("breach");
     // Read back as the owner through the owner's own website.
     const { privateSite, children } = ctx.resources;
@@ -364,6 +364,56 @@ describe("hostile-swap body oracle", () => {
   });
 });
 
+describe("hostile-swap 4xx refusals", () => {
+  /** The swap request runs `effect` and answers `status`; every other request goes to the fixed fake. */
+  async function swapRefused(method: "GET" | "POST", status: number, effect: "none" | "delete" = "none") {
+    const { fake, ctx } = await setup("fixed");
+    const hostileSite = ctx.resources.hostileSite!.id;
+    const client: HttpClient = async (req) => {
+      if (!req.path.includes(hostileSite)) return ctx.client(req);
+      if (effect === "delete") fake.segments.delete(ctx.resources.children!.private.segmentId!);
+      return { status, body: { error: "The User does not exists on this team." } };
+    };
+    return probeRule(segmentRule(method), { ...ctx, client });
+  }
+
+  it.each([
+    ["GET", 400],
+    ["POST", 400],
+    ["GET", 422],
+    ["POST", 409],
+  ] as const)("passes a %s refused with %i that left the child alone", async (method, status) => {
+    const out = await swapRefused(method, status);
+    expect(out.verdict).toBe("pass");
+    expect(out.results[1]).toMatchObject({ status, verdict: "pass", reason: "scoped_rejected" });
+  });
+
+  it("calls a write refused with 422 that deleted the child victim_mutated", async () => {
+    const out = await swapRefused("POST", 422, "delete");
+    expect(out.verdict).toBe("breach");
+    expect(out.results[1]).toMatchObject({ status: 422, verdict: "breach", reason: "victim_mutated" });
+  });
+
+  it.each([400, 401])("cannot clear a write refused with %i when the child was never readable", async (status) => {
+    const { ctx } = await setup("fixed");
+    const client: HttpClient = async (req) =>
+      req.method === "GET" ? { status: 503, body: null } : { status, body: null };
+    const out = await probeRule(segmentRule("POST"), { ...ctx, client });
+    expect(out.results[1]).toMatchObject({ verdict: "broken", reason: "readback_failed" });
+  });
+
+  it("keeps a hostile 400 that is not a swap broken", async () => {
+    const { ctx } = await setup("fixed");
+    const client: HttpClient = async (req) =>
+      req.token === ctx.identities.hostile.token && req.path.includes(ctx.resources.privateSite.id)
+        ? { status: 400, body: null }
+        : ctx.client(req);
+    const out = await probeRule(segmentRule("GET"), { ...ctx, client });
+    expect(out.verdict).toBe("broken");
+    expect(out.results[0]).toMatchObject({ identity: "hostile", verdict: "broken", reason: "unexpected_status" });
+  });
+});
+
 describe("probe command with swap rules", () => {
   function options(shape: Shape, rules: PolicyRule[], lines: string[]): ProbeCommandOptions {
     const policyPath = join(dir, "policy.json");
@@ -380,6 +430,20 @@ describe("probe command with swap rules", () => {
       log: (line) => lines.push(line),
     };
   }
+
+  it("prints why a swap refused with 400 passed", async () => {
+    const lines: string[] = [];
+    const fake = segmentUmami("fixed");
+    // The fixed fake answers 404 only to the swap.
+    const client: HttpClient = async (req) => {
+      const res = await fake.client(req);
+      return res.status === 404 ? { status: 400, body: null } : res;
+    };
+    await runProbeCommand({ ...options("fixed", [segmentRule("GET")], lines), client });
+    expect(lines).toContain(
+      `pass GET ${SEGMENT_PATH} hostile=401 hostile-swap=400(scoped_rejected) collaborator=200 owner=200`,
+    );
+  });
 
   it("prints the swap identity and writes every outcome to the --json file", async () => {
     const lines: string[] = [];
