@@ -1,0 +1,128 @@
+{
+  "total": 14,
+  "passed": 14,
+  "failed": [],
+  "confusion": {
+    "tp": 5,
+    "fp": 0,
+    "tn": 9,
+    "fn": 0
+  },
+  "precision": 1,
+  "recall": 1,
+  "falsePositiveRate": 0,
+  "cases": [
+    {
+      "id": "segment-get-red",
+      "title": "Umami a6c909f3 RED: segment GET loads by segmentId alone (parent swap)",
+      "ruleId": "GET /api/websites/{websiteId}/segments/{segmentId}",
+      "expected": "breach",
+      "got": "breach",
+      "ok": true
+    },
+    {
+      "id": "segment-post-red",
+      "title": "Umami a6c909f3 RED: segment POST loads by segmentId alone (parent swap)",
+      "ruleId": "POST /api/websites/{websiteId}/segments/{segmentId}",
+      "expected": "breach",
+      "got": "breach",
+      "ok": true
+    },
+    {
+      "id": "segment-delete-red",
+      "title": "Umami a6c909f3 RED: segment DELETE loads by segmentId alone (parent swap)",
+      "ruleId": "DELETE /api/websites/{websiteId}/segments/{segmentId}",
+      "expected": "breach",
+      "got": "breach",
+      "ok": true
+    },
+    {
+      "id": "segment-get-green",
+      "title": "Umami a6c909f3 GREEN: segment GET answers 404 to the swapped parent",
+      "ruleId": "GET /api/websites/{websiteId}/segments/{segmentId}",
+      "expected": "pass",
+      "got": "pass",
+      "ok": true
+    },
+    {
+      "id": "segment-post-green",
+      "title": "Umami a6c909f3 GREEN: segment POST answers 404 to the swapped parent",
+      "ruleId": "POST /api/websites/{websiteId}/segments/{segmentId}",
+      "expected": "pass",
+      "got": "pass",
+      "ok": true
+    },
+    {
+      "id": "segment-delete-green",
+      "title": "Umami a6c909f3 GREEN: segment DELETE answers 404 to the swapped parent",
+      "ruleId": "DELETE /api/websites/{websiteId}/segments/{segmentId}",
+      "expected": "pass",
+      "got": "pass",
+      "ok": true
+    },
+    {
+      "id": "public-recorder",
+      "title": "Public by contract: anyone may read the recorder config (POST /api/record has no id, so no rule)",
+      "ruleId": "GET /api/websites/{websiteId}/recorder",
+      "expected": "pass",
+      "got": "pass",
+      "ok": true
+    },
+    {
+      "id": "share-by-id",
+      "title": "Share by id is NOT public in the real policy (GET /api/share/{slug} is, but has no rule): outsider refused",
+      "ruleId": "GET /api/share/id/{shareId}",
+      "expected": "pass",
+      "got": "pass",
+      "ok": true
+    },
+    {
+      "id": "website-matrix",
+      "title": "Matrix: owner 200, team member 200, outsider 401",
+      "ruleId": "GET /api/websites/{websiteId}",
+      "expected": "pass",
+      "got": "pass",
+      "ok": true
+    },
+    {
+      "id": "website-open-read",
+      "title": "Matrix: outsider gets 200 with the victim's website",
+      "ruleId": "GET /api/websites/{websiteId}",
+      "expected": "breach",
+      "got": "breach",
+      "ok": true
+    },
+    {
+      "id": "deceptive-401",
+      "title": "Deceptive 401: the refused update was applied",
+      "ruleId": "POST /api/websites/{websiteId}",
+      "expected": "breach",
+      "got": "breach",
+      "ok": true
+    },
+    {
+      "id": "honest-401",
+      "title": "Honest 401: the owner read-back is unchanged",
+      "ruleId": "POST /api/websites/{websiteId}",
+      "expected": "pass",
+      "got": "pass",
+      "ok": true
+    },
+    {
+      "id": "swap-null",
+      "title": "Status-only guard: swapped parent gets 200 null",
+      "ruleId": "GET /api/websites/{websiteId}/segments/{segmentId}",
+      "expected": "pass",
+      "got": "pass",
+      "ok": true
+    },
+    {
+      "id": "swap-empty-list",
+      "title": "Status-only guard (benchmark -v1): swapped parent gets 200 []",
+      "ruleId": "GET /api/websites/{websiteId}/sessions/{sessionId}/activity",
+      "expected": "pass",
+      "got": "pass",
+      "ok": true
+    }
+  ]
+}
