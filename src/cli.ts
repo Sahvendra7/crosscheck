@@ -5,6 +5,7 @@ import { dirname, join } from "node:path";
 import { parseArgs } from "node:util";
 import { setTimeout as sleep } from "node:timers/promises";
 import { buildDrillArgs, safePath } from "./cli-args.js";
+import { runEvalCommand } from "./eval.js";
 import { createSonarClient } from "./gatekeeper.js";
 import { createGhClient, FORK_REPO } from "./integrator.js";
 import { createLadder, type SpawnTirion } from "./ladder.js";
@@ -51,6 +52,8 @@ const USAGE = `crosscheck <command>
   drill  --db <file> --policy <file> --policy-sha <sha> [--max-units N]
   verify --db <file>
   report --db <file> [--html <file>] (markdown to stdout; --html also writes a self-contained HTML report)
+  eval   [--json <file>] [--md <file>] [--policy <file>]
+         (offline oracle scorecard on the bundled fixtures: no network or credentials; exit 1 on any mismatch)
 `;
 
 const OPTIONS = {
@@ -74,6 +77,7 @@ const OPTIONS = {
   "sonar-project": { type: "string" },
   json: { type: "string" },
   html: { type: "string" },
+  md: { type: "string" },
 } as const;
 
 type Values = ReturnType<typeof parse>["values"];
@@ -273,6 +277,20 @@ async function probe(values: Values): Promise<number> {
   }
 }
 
+function evaluate(values: Values): Promise<number> {
+  const path = (name: "policy" | "json" | "md"): string | undefined =>
+    values[name] === undefined ? undefined : safePath(need(values, name));
+  const policyPath = path("policy");
+  const jsonPath = path("json");
+  const mdPath = path("md");
+  return runEvalCommand({
+    ...(policyPath !== undefined ? { policyPath } : {}),
+    ...(jsonPath !== undefined ? { jsonPath } : {}),
+    ...(mdPath !== undefined ? { mdPath } : {}),
+    log: (text) => console.log(text),
+  });
+}
+
 function unitsStarted(db: string): number {
   try {
     const ledger = openLedger(db);
@@ -351,6 +369,8 @@ async function main(argv: string[]): Promise<number> {
       return drill(values);
     case "probe":
       return probe(values);
+    case "eval":
+      return evaluate(values);
     case "verify": {
       const db = safePath(need(values, "db"));
       if (!existsSync(db)) throw new Error(`no such db: ${db}`);
