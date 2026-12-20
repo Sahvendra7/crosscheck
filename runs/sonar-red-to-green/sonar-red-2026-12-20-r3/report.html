@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CrossCheck Morning Report</title>
+<style>
+:root { color-scheme: light; }
+* { box-sizing: border-box; }
+body { margin: 0 auto; max-width: 70rem; padding: 1rem; background: #fff; color: #1a1d21;
+  font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+h1 { font-size: 1.5rem; margin: 0 0 .25rem; }
+h2 { font-size: 1.15rem; margin: 2rem 0 .5rem; border-bottom: 2px solid #d0d4da; padding-bottom: .25rem; }
+a { color: #0b4f9c; }
+code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .9em; }
+.muted, .empty { color: #4a515b; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: .5rem; margin: 1rem 0; padding: 0; }
+.kpis div { border: 1px solid #d0d4da; border-radius: 6px; padding: .5rem .75rem; }
+.kpis dt { color: #4a515b; font-size: .8rem; }
+.kpis dd { margin: 0; font-size: 1.35rem; font-weight: 600; }
+.badge, .banner { border: 2px solid; border-radius: 6px; padding: .5rem .75rem; font-weight: 600; overflow-wrap: anywhere; }
+.badge.ok { color: #0f5323; background: #e6f4ea; }
+.badge.bad { color: #8a1010; background: #fdeaea; }
+.banner { color: #6b4200; background: #fff4db; }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; }
+th, td { border: 1px solid #d0d4da; padding: .35rem .6rem; text-align: left; vertical-align: top; }
+th { background: #f1f3f5; white-space: nowrap; }
+td { min-width: 5rem; overflow-wrap: break-word; }
+@media print {
+  body { max-width: none; padding: 0; font-size: 11px; }
+  .scroll { overflow: visible; }
+  td { min-width: 0; overflow-wrap: anywhere; }
+  tr, .kpis div { break-inside: avoid; }
+  h2 { break-after: avoid; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+</style>
+</head>
+<body>
+<header>
+<h1>CrossCheck Morning Report</h1>
+<p class="muted">Run window: 2026-12-20T13:27:56.046Z → 2026-12-20T13:39:39.778Z</p>
+<dl class="kpis">
+<div><dt>Total duration</dt><dd>11m 44s</dd></div>
+<div><dt>Units done</dt><dd>1</dd></div>
+<div><dt>Units failed</dt><dd>0</dd></div>
+<div><dt>Units held (of done)</dt><dd>0</dd></div>
+<div><dt>Breaches found</dt><dd>0</dd></div>
+<div><dt>PRs opened</dt><dd>1</dd></div>
+<div><dt>PRs merged</dt><dd>1</dd></div>
+<div><dt>Sonar fix-ups</dt><dd>1</dd></div>
+<div><dt>Sonar fix-ups passed</dt><dd>1</dd></div>
+</dl>
+<p class="badge ok">chain verified: 26 events, 0 duplicate PRs, 0 duplicate merges, 0 uncertified merges</p>
+</header>
+<section>
+<h2>Pull requests</h2>
+<div class="scroll"><table>
+<thead><tr><th scope="col">PR</th><th scope="col">Unit</th><th scope="col">Kind</th><th scope="col">Head SHA</th><th scope="col">Test run</th><th scope="col">Certificate</th><th scope="col">Sonar receipt</th><th scope="col">Merge commit</th></tr></thead>
+<tbody>
+<tr><td><a href="https://github.com/Sahvendra7/umami/pull/70">#70</a></td><td>test:GET /api/websites/{websiteId}/funnels (seeded red (demo))</td><td>test</td><td><code title="f2bc53cdacb0e5db3e0313a07f66dbe495776b5b">f2bc53cd</code></td><td>pass, 1 new</td><td>ok</td><td><a href="https://sonarcloud.io/summary/new_code?id=Sahvendra7_umami&amp;pullRequest=70">OK</a> · <span title="analyzed f2bc53cdacb0e5db3e0313a07f66dbe495776b5b">✓ SHA match</span></td><td><a href="https://github.com/Sahvendra7/umami/commit/90271fb35343cc3bd1b97a7e9d0692fa67180c62"><code title="90271fb35343cc3bd1b97a7e9d0692fa67180c62">90271fb3</code></a></td></tr>
+</tbody>
+</table></div>
+</section>
+<section>
+<h2>Sonar fix-ups (red → green)</h2>
+<div class="scroll"><table>
+<thead><tr><th scope="col">PR</th><th scope="col">Unit</th><th scope="col">From → head</th><th scope="col">Issue rules</th><th scope="col">Outcome</th></tr></thead>
+<tbody>
+<tr><td><a href="https://github.com/Sahvendra7/umami/pull/70">#70</a></td><td>test:GET /api/websites/{websiteId}/funnels (seeded red (demo))</td><td><code title="2224bd435a9c78322ff534b2cd4a028b4edd612f">2224bd43</code> → <code title="f2bc53cdacb0e5db3e0313a07f66dbe495776b5b">f2bc53cd</code></td><td>typescript:S1764, typescript:S3923</td><td>passed</td></tr>
+</tbody>
+</table></div>
+</section>
+<section>
+<h2>Provider ladder</h2>
+<div class="scroll"><table>
+<thead><tr><th scope="col">Profile</th><th scope="col">Model</th><th scope="col">Units</th><th scope="col">Session starts</th></tr></thead>
+<tbody>
+<tr><td>github-copilot</td><td>gpt-4.1</td><td>1</td><td>2</td></tr>
+<tr><td>claude_code</td><td>claude-sonnet-5-5</td><td>1</td><td>2</td></tr>
+</tbody>
+</table></div>
+<h3>Fallbacks</h3>
+<div class="scroll"><table>
+<thead><tr><th scope="col">From → to</th><th scope="col">Reason</th><th scope="col">Unit</th><th scope="col">Time</th></tr></thead>
+<tbody>
+<tr><td>github-copilot → claude_code</td><td>exit 1: rate or usage limit: provider request failed: GitHub Copilot 429 Too Many Requests: Sorry, you&#39;ve exceeded your rate limit for utility models. Please review our [Terms of Service](https&#58;//docs.github.com/en/site-policy/gi...</td><td>test:GET /api/websites/{websiteId}/funnels (seeded red (demo))</td><td>2026-12-20T13:33:58.347Z</td></tr>
+</tbody>
+</table></div>
+<h3>Escalated to Claude</h3>
+<div class="scroll"><table>
+<thead><tr><th scope="col">Unit</th><th scope="col">From</th><th scope="col">Reason</th><th scope="col">Time</th></tr></thead>
+<tbody>
+<tr><td>test:GET /api/websites/{websiteId}/funnels (seeded red (demo))</td><td>github-copilot (gpt-4.1)</td><td>no_test_added</td><td>2026-12-20T13:28:11.664Z</td></tr>
+</tbody>
+</table></div>
+<h3>Slept through cooldowns</h3>
+<p class="empty">None recorded.</p>
+</section>
+<section>
+<h2>Lessons learned</h2>
+<div class="scroll"><table>
+<thead><tr><th scope="col">Lesson</th><th scope="col">Unit</th><th scope="col">Recorded</th><th scope="col">Recalls that injected it</th></tr></thead>
+<tbody>
+<tr><td>test:GET /api/websites/{websiteId}/funnels merged: new test in tests/api/websites.spec.ts using expect, test from ./fixtures; changed src/lib/crosscheck-sonar-drill.test.ts, src/lib/crosscheck-sonar-drill.ts.</td><td>test:GET /api/websites/{websiteId}/funnels (seeded red (demo))</td><td>2026-12-20T13:39:39.731Z</td><td>0</td></tr>
+</tbody>
+</table></div>
+</section>
+<section>
+<h2>Needs you</h2>
+<p class="empty">Nothing needs you.</p>
+</section>
+</body>
+</html>
