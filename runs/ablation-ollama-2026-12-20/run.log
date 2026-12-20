@@ -1,0 +1,4 @@
+2026-12-20T12:08:16Z launcher: starting crew (stopAt 2026-12-20T13:08:15Z)
+2026-12-20T13:27:00Z run run-2026-12-20T12:08:17.713Z finished: stop_at {"processed":3,"done":1,"failed":2,"held":0,"merged":1,"recovered":0}
+2026-12-20T13:27:01Z launcher: crew exited 0
+2026-12-20T13:27:01Z launcher: done

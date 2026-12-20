@@ -1,0 +1,15 @@
+{
+  "ok": true,
+  "chain": {
+    "ok": true,
+    "checked": 36
+  },
+  "duplicatePrs": [],
+  "duplicateMerges": [],
+  "uncertifiedMerges": [],
+  "unitsQueued": 5,
+  "unitsDone": 1,
+  "unitsFailed": 2,
+  "fallbacks": 0,
+  "escalations": 0
+}
