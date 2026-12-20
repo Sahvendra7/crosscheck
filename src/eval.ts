@@ -140,6 +140,7 @@ export function fakeUmami(quirks: FakeQuirks = {}): HttpClient {
     const who = tokens.get(req.token ?? "") ?? "";
 
     if (path === "/api/auth/login") {
+      // Any password is accepted: the fake models behaviour, not credentials.
       const username = String(body["username"]);
       const id = users.get(username) ?? newId();
       users.set(username, id);
@@ -311,8 +312,9 @@ export async function probeCase(evalCase: EvalCase, policy: Policy, target: Targ
     return bytes;
   };
   const now = (): Date => EVAL_TIME;
+  const adminPassword = Buffer.from(random(16)).toString("hex");
   const seed = async (): Promise<SeedResult> => {
-    const seeded = await seedIdentities(client, { adminUser: "admin", adminPassword: "offline-eval", random });
+    const seeded = await seedIdentities(client, { adminUser: "admin", adminPassword, random });
     return seedChildren(client, seeded, target.spec, { overrides: target.overrides, now, random });
   };
 

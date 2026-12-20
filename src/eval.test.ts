@@ -13,6 +13,7 @@ import {
   runEvalCommand,
   type EvalCase,
 } from "./eval.js";
+import type { HttpClient } from "./prober.js";
 
 // Runs the whole oracle and writes files: a loaded machine can push one test past the 5 s default.
 vi.setConfig({ testTimeout: 30_000 });
@@ -37,6 +38,29 @@ describe("oracle eval", () => {
       falsePositiveRate: 0,
     });
     expect(new Set(EVAL_CASES.map((c) => c.id)).size).toBe(EVAL_CASES.length);
+  });
+
+  it("has every fake accept the derived admin password, with the scorecard unchanged", async () => {
+    const logins: { password: unknown; status: number }[] = [];
+    const recording =
+      (client: HttpClient): HttpClient =>
+      async (req) => {
+        const res = await client(req);
+        const body = req.body as { username?: string; password?: unknown } | undefined;
+        if (req.path === "/api/auth/login" && body?.username === "admin") {
+          logins.push({ password: body.password, status: res.status });
+        }
+        return res;
+      };
+    const card = await runEval({ cases: EVAL_CASES.map((c) => ({ ...c, server: () => recording(c.server()) })) });
+    expect(card).toEqual(await runEval());
+    expect(card).toMatchObject({ total: 14, passed: 14, failed: [] });
+    expect(logins.length).toBeGreaterThanOrEqual(EVAL_CASES.length);
+    for (const login of logins) {
+      expect(login).toEqual({ password: expect.stringMatching(/^[0-9a-f]{32}$/), status: 200 });
+    }
+    // Every case starts from the same counter, so the derivation is deterministic.
+    expect(new Set(logins.map((l) => l.password)).size).toBe(1);
   });
 
   it("gives byte-identical JSON on a second run", async () => {
