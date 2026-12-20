@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { buildSandboxEnv } from "./child-env.js";
+import { aliasKeyName, buildSandboxEnv } from "./child-env.js";
 import type { Ledger } from "./ledger.js";
 import type { State } from "./state.js";
 import { safeUnitId } from "./unit-id.js";
@@ -33,7 +33,7 @@ export function parseTiers(text: string): Tier[] {
   });
 }
 
-/** Cost-aware orders per unit kind. Cooldowns are keyed by profile, so both orders share them. */
+/** Cost-aware orders per unit kind. Cooldowns are keyed by profile and model, so both orders share them. */
 export const TIERS_BY_KIND: Readonly<Record<"test" | "fix", readonly Tier[]>> = {
   test: [COPILOT, CLAUDE, GOOGLE],
   fix: TIERS,
@@ -202,7 +202,7 @@ export interface LadderOptions {
 export interface Ladder {
   run(task: LadderTask): Promise<LadderOutcome>;
   status(): Promise<LadderState>;
-  /** Whether this profile is not cooling down right now. */
+  /** Whether some tier of this profile is not cooling down right now. */
   available(profile: string): Promise<boolean>;
 }
 
@@ -211,6 +211,15 @@ const SIGN_IN_STEPS: Record<string, string> = {
   "github-copilot": "tirion auth login github-copilot",
   google: "export GEMINI_API_KEY",
 };
+
+const tierKey = (tier: Tier): string => `${tier.profile}:${tier.model}`;
+
+/**
+ * When a tier may run again: the later of its own cooldown and a profile-only one, which ledgers and state
+ * written before cooldowns were per model still hold.
+ */
+const coolsUntil = (cooldownUntil: Readonly<Record<string, number>>, tier: Tier): number =>
+  Math.max(cooldownUntil[tierKey(tier)] ?? 0, cooldownUntil[tier.profile] ?? 0);
 
 function defaultReadResult(path: string): TirionResultFile | undefined {
   try {
@@ -244,22 +253,31 @@ export function createLadder(options: LadderOptions): Ladder {
       const at = Date.parse(ev.at);
       if (Number.isNaN(at) || ev.reason === PERMISSION_FAIL_REASON) continue;
       const until = at + cooldownMs;
-      if (until > (current.cooldownUntil[ev.from] ?? Number.NEGATIVE_INFINITY)) {
-        current.cooldownUntil[ev.from] = until;
+      const key = ev.model === undefined ? ev.from : tierKey({ profile: ev.from, model: ev.model });
+      if (until > (current.cooldownUntil[key] ?? Number.NEGATIVE_INFINITY)) {
+        current.cooldownUntil[key] = until;
         changed = true;
       }
     }
     return { current, changed };
   }
 
-  const cooled = (current: LadderState, profile: string, at: number): boolean =>
-    (current.cooldownUntil[profile] ?? 0) <= at;
+  const cooled = (current: LadderState, tier: Tier, at: number): boolean =>
+    coolsUntil(current.cooldownUntil, tier) <= at;
+
+  /** The order a task runs in; a pinned profile still runs when an override order leaves it out. */
+  const orderFor = (kind: LadderTask["kind"], only: string | undefined): readonly Tier[] => {
+    const ordered = tiersFor(kind);
+    return only === undefined || ordered.some((t) => t.profile === only)
+      ? ordered
+      : TIERS.filter((t) => t.profile === only);
+  };
 
   function windowAlreadyEscalated(tiers: readonly Tier[], window: number): boolean {
     return ledger.list({ type: "ESCALATED_PROVIDER_EXHAUSTED" }).some((entry) => {
       const ev = entry.event;
       if (ev.type !== "ESCALATED_PROVIDER_EXHAUSTED") return false;
-      const values = tiers.map((t) => ev.cooldownUntil[t.profile] ?? 0);
+      const values = tiers.map((t) => coolsUntil(ev.cooldownUntil, t));
       return Math.min(...values) === window;
     });
   }
@@ -270,8 +288,8 @@ export function createLadder(options: LadderOptions): Ladder {
     denied: ReadonlySet<string>,
   ): Promise<LadderOutcome> {
     // A denied tier is not cooling down, so it must not set the resume time.
-    const tiers = tiersFor(task.kind).filter((t) => !denied.has(t.profile));
-    const resumeAt = Math.min(...tiers.map((t) => current.cooldownUntil[t.profile] ?? 0));
+    const tiers = tiersFor(task.kind).filter((t) => !denied.has(tierKey(t)));
+    const resumeAt = Math.min(...tiers.map((t) => coolsUntil(current.cooldownUntil, t)));
     if (current.exhaustedWindow !== resumeAt) {
       if (!windowAlreadyEscalated(tiers, resumeAt)) {
         const at = iso(now());
@@ -300,30 +318,28 @@ export function createLadder(options: LadderOptions): Ladder {
     },
 
     async available(profile) {
-      return cooled((await load()).current, profile, now());
+      const { current } = await load();
+      const at = now();
+      return orderFor(undefined, profile).some((t) => t.profile === profile && cooled(current, t, at));
     },
 
     async run(task) {
-      const ordered = tiersFor(task.kind);
-      // A pinned profile (the escalation) still runs when an override order leaves it out.
-      const tiers =
-        task.only === undefined || ordered.some((t) => t.profile === task.only)
-          ? ordered
-          : TIERS.filter((t) => t.profile === task.only);
+      const tiers = orderFor(task.kind, task.only);
       /** Tiers that hit a permission denial in this run; they are not tried again for this unit. */
       const denied = new Set<string>();
       const usable = (t: Tier): boolean =>
-        (task.only === undefined || t.profile === task.only) && !denied.has(t.profile);
+        (task.only === undefined || t.profile === task.only) && !denied.has(tierKey(t));
       const loaded = await load();
       const current = loaded.current;
       if (loaded.changed) await state.set(LADDER_STATE_KEY, current);
 
       for (;;) {
         const at0 = now();
-        const idx = tiers.findIndex((t) => usable(t) && cooled(current, t.profile, at0));
+        const idx = tiers.findIndex((t) => usable(t) && cooled(current, t, at0));
         if (idx < 0) {
           if (task.only === undefined) return pause(task, current, denied);
-          return { kind: "paused", resumeAt: current.cooldownUntil[task.only] ?? at0 };
+          const pinned = tiers.filter(usable).map((t) => coolsUntil(current.cooldownUntil, t));
+          return { kind: "paused", resumeAt: pinned.length > 0 ? Math.min(...pinned) : at0 };
         }
         const tier = tiers[idx] as Tier;
         if (current.activeTierIndex !== idx) {
@@ -332,6 +348,7 @@ export function createLadder(options: LadderOptions): Ladder {
         }
 
         const id = safeUnitId(task.unitId);
+        // shortcut: result file and session id are per profile, not per model; tiers sharing a profile share them.
         const resultFile = join(task.resultDir, `${id}-${tier.profile}.json`);
         const sessionId = `cc-${id}-${tier.profile}`;
         const args = [
@@ -382,26 +399,29 @@ export function createLadder(options: LadderOptions): Ladder {
         const at = now();
         // For a denial only later tiers count: the last tier in the order fails the unit.
         const nextIdx = tiers.findIndex(
-          (t, i) => (verdict.kind === "denied" ? i > idx : i !== idx) && usable(t) && cooled(current, t.profile, at),
+          (t, i) => (verdict.kind === "denied" ? i > idx : i !== idx) && usable(t) && cooled(current, t, at),
         );
         if (verdict.kind === "denied") {
           // Nothing left to try now (the last tier, a pinned one, or the rest cooling down).
           if (nextIdx < 0) return failed(verdict.failReason);
-          denied.add(tier.profile);
+          denied.add(tierKey(tier));
         }
         ledger.append({
           type: "PROVIDER_FALLBACK",
           at: iso(at),
           unitId: task.unitId,
           from: tier.profile,
+          model: tier.model,
           to: nextIdx >= 0 ? (tiers[nextIdx] as Tier).profile : null,
           reason: verdict.reason,
         });
         if (verdict.kind === "denied") continue;
-        current.cooldownUntil[tier.profile] = at + cooldownMs;
+        current.cooldownUntil[tierKey(tier)] = at + cooldownMs;
         await state.set(LADDER_STATE_KEY, current);
         if (verdict.auth) {
-          const step = SIGN_IN_STEPS[tier.profile] ?? `check credentials for ${tier.profile}`;
+          const keyName = aliasKeyName(tier.profile);
+          const step =
+            SIGN_IN_STEPS[tier.profile] ?? (keyName ? `export ${keyName}` : `check credentials for ${tier.profile}`);
           ledger.append({
             type: "NEEDS_YOU",
             at: iso(at),

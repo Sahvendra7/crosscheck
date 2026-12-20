@@ -184,6 +184,90 @@ describe("ladder", () => {
     rmSync(dir, { recursive: true, force: true });
   });
 
+  describe("per-model cooldowns", () => {
+    const TWO_MODELS = [
+      { profile: "google", model: "a" },
+      { profile: "google", model: "b" },
+    ];
+    const makeTwo = () =>
+      createLadder({ ledger, state, now: () => clock, spawnTirion, cooldownMs: 3_600_000, tiers: TWO_MODELS });
+    const models = () => calls.map((c) => c.env.TIRION_BUILD_BASE_MODEL);
+
+    it("leaves the other model of the same profile usable", async () => {
+      script = { google: [{ code: 75 }] };
+      const ladder = makeTwo();
+      expect(await ladder.run(task())).toMatchObject({ kind: "ok", model: "b" });
+      expect(models()).toEqual(["a", "b"]);
+      expect((await ladder.status()).cooldownUntil).toEqual({ "google:a": clock + 3_600_000 });
+      expect(await ladder.available("google")).toBe(true);
+      expect(ledger.list({ type: "PROVIDER_FALLBACK" })[0]?.event).toMatchObject({ from: "google", model: "a" });
+      expect(ledger.verifyChain().ok).toBe(true);
+    });
+
+    it("rebuilds the per-model key from the ledger", async () => {
+      script = { google: [{ code: 75 }] };
+      await makeTwo().run(task());
+      await state.set(LADDER_STATE_KEY, { activeTierIndex: 0, cooldownUntil: {} });
+      calls = [];
+      const ladder = makeTwo();
+      expect((await ladder.status()).cooldownUntil).toEqual({ "google:a": clock + 3_600_000 });
+      await ladder.run(task("u2"));
+      expect(models()).toEqual(["b"]);
+    });
+
+    it("tries the other model after a denial, without a cooldown", async () => {
+      script = { google: [{ code: 1, result: { exit_classification: "permission_fail" } }] };
+      const ladder = makeTwo();
+      expect(await ladder.run(task())).toMatchObject({ kind: "ok", model: "b" });
+      expect((await ladder.status()).cooldownUntil).toEqual({});
+    });
+
+    it("resumes a pinned profile at its earliest model and escalates exhaustion once", async () => {
+      script = { google: [{ code: 75 }, { code: 75 }] };
+      const ladder = makeTwo();
+      const paused = { kind: "paused", resumeAt: clock + 3_600_000 };
+      expect(await ladder.run(task())).toEqual(paused);
+      expect(await ladder.run(task("u2"))).toEqual(paused);
+      expect(await ladder.run({ ...task(), only: "google" })).toEqual(paused);
+      expect(await ladder.available("google")).toBe(false);
+      expect(ledger.list({ type: "ESCALATED_PROVIDER_EXHAUSTED" })).toHaveLength(1);
+    });
+
+    it.each([
+      ["stored cooldown", () => state.set(LADDER_STATE_KEY, { activeTierIndex: 0, cooldownUntil: { google: clock + 1000 } })],
+      [
+        "fallback event without a model",
+        async () => {
+          const at = new Date(clock).toISOString();
+          ledger.append({ type: "PROVIDER_FALLBACK", at, unitId: "u0", from: "google", to: null, reason: "x" });
+        },
+      ],
+    ])("blocks every model of the profile on a legacy %s", async (_name, seed) => {
+      await seed();
+      const ladder = makeTwo();
+      expect((await ladder.run(task())).kind).toBe("paused");
+      expect(await ladder.available("google")).toBe(false);
+      expect(calls).toEqual([]);
+      expect((await ladder.status()).cooldownUntil).toHaveProperty("google");
+      clock += 3_600_000;
+      expect((await ladder.run(task("u2"))).kind).toBe("ok");
+    });
+  });
+
+  it("keeps a google-<N> alias as the tier's name and asks for its key variable on an auth failure", async () => {
+    script = { "google-2": [{ code: 1, result: { error: "no API key found" } }] };
+    const tiers = parseTiers("google-2:gemini-3.5-flash,google-3:gemini-3.5-flash-lite");
+    const ladder = createLadder({ ledger, state, now: () => clock, spawnTirion, cooldownMs: 3_600_000, tiers });
+    expect(await ladder.run(task())).toMatchObject({ kind: "ok", profile: "google-3" });
+    expect((await ladder.status()).cooldownUntil).toEqual({ "google-2:gemini-3.5-flash": clock + 3_600_000 });
+    const events = ledger.list().map((e) => e.event);
+    expect(events).toContainEqual(expect.objectContaining({ type: "PROVIDER_SESSION", profile: "google-2" }));
+    expect(events).toContainEqual(expect.objectContaining({ type: "PROVIDER_FALLBACK", from: "google-2" }));
+    expect(events).toContainEqual(
+      expect.objectContaining({ type: "NEEDS_YOU", reason: "Sign in again: export GEMINI_API_KEY_2" }),
+    );
+  });
+
   it("exports the default tiers", () => {
     expect(TIERS.map((t) => t.profile)).toEqual(["claude_code", "github-copilot", "google"]);
     expect(TIERS_BY_KIND.fix).toBe(TIERS);
@@ -295,8 +379,8 @@ describe("ladder", () => {
     const st = await ladder.status();
     expect(st.activeTierIndex).toBe(2);
     expect(st.cooldownUntil).toEqual({
-      claude_code: clock + 3_600_000,
-      "github-copilot": clock + 3_600_000,
+      "claude_code:claude-sonnet-5-5": clock + 3_600_000,
+      "github-copilot:gpt-4.1": clock + 3_600_000,
     });
   });
 
@@ -340,12 +424,12 @@ describe("ladder", () => {
     await state.set(LADDER_STATE_KEY, { activeTierIndex: 0, cooldownUntil: {} });
     calls = [];
     const ladder = make();
-    expect((await ladder.status()).cooldownUntil.claude_code).toBe(clock + 3_600_000);
+    expect((await ladder.status()).cooldownUntil["claude_code:claude-sonnet-5-5"]).toBe(clock + 3_600_000);
     const out = await ladder.run(task("u2"));
     expect(out).toMatchObject({ kind: "ok", profile: "github-copilot" });
     expect(profiles()).toEqual(["github-copilot"]);
     const saved = await state.get<LadderState>(LADDER_STATE_KEY);
-    expect(saved?.cooldownUntil.claude_code).toBe(clock + 3_600_000);
+    expect(saved?.cooldownUntil["claude_code:claude-sonnet-5-5"]).toBe(clock + 3_600_000);
   });
 
   it("repairs when the state row is missing entirely", async () => {

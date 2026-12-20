@@ -35,6 +35,8 @@ export type LedgerEvent =
       at: string;
       unitId: string;
       from: string;
+      /** The model of the tier it fell back from; absent in old events, whose cooldown covers the whole profile. */
+      model?: string;
       to: string | null;
       reason: string;
     }

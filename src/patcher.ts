@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { LocalSandbox, SubagentSupervisor, createShellSubagentProfile } from "@future-agi/omega-core";
-import { buildSandboxEnv, SECRET_ENV } from "./child-env.js";
+import { aliasKeyName, buildSandboxEnv, SECRET_ENV } from "./child-env.js";
 import { compareCodePoints } from "./compare.js";
 import type { TestRunSummary } from "./integrator.js";
 import type { Ladder, SpawnResult, SpawnTirion } from "./ladder.js";
@@ -196,6 +196,13 @@ function argValue(args: readonly string[], flag: string): string | undefined {
 }
 
 /**
+ * Renames an alias tier's key inside the child, because `secretEnv` can only forward a host variable under its
+ * own name. Only the variable NAME is in the script (`aliasKeyName` admits digits alone), never the key.
+ */
+const renameKeyScript = (name: string): string =>
+  `if [ -n "$${name}" ]; then export ${SECRET_ENV}="$${name}"; fi; unset ${name}; exec "$0" "$@"`;
+
+/**
  * `spawnTirion` that runs the `tirion` command through Omega: `SubagentSupervisor` + a shell subagent
  * profile, in a `LocalSandbox` rooted at the worktree with `inheritEnv: false`. The Gemini key reaches
  * the child only through `secretEnv`, never through the profile/run env (which Omega records).
@@ -208,12 +215,15 @@ export function createSandboxedSpawn(options: SandboxedSpawnOptions): SpawnTirio
   return async (args, env): Promise<SpawnResult> => {
     const sandboxEnv = buildSandboxEnv(env, hostEnv);
     delete sandboxEnv[SECRET_ENV];
+    const keyName = aliasKeyName(env["TIRION_BUILD_PROVIDER_PROFILE"]);
+    const launch =
+      keyName === undefined ? { command, args } : { command: "/bin/sh", args: ["-c", renameKeyScript(keyName), command, ...args] };
     const sandbox = new LocalSandbox({
       mode: "local",
       root: options.worktree,
       inheritEnv: false,
       env: sandboxEnv,
-      secretEnv: [SECRET_ENV],
+      secretEnv: [keyName ?? SECRET_ENV],
       network: "full",
     });
     const resultFile = argValue(args, "--result-file") ?? "";
@@ -222,8 +232,7 @@ export function createSandboxedSpawn(options: SandboxedSpawnOptions): SpawnTirio
     const profile = createShellSubagentProfile({
       id: "crosscheck-tirion",
       name: "crosscheck-tirion",
-      command,
-      args,
+      ...launch,
       ...(timeoutMs !== undefined ? { timeoutMs } : {}),
     });
     try {

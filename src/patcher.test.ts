@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, unlinkSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { SubagentSupervisor } from "@future-agi/omega-core";
+import { SubagentSupervisor, type LocalSandbox } from "@future-agi/omega-core";
 import { createLadder, type Ladder, type LadderOutcome, type LadderTask, type SpawnTirion } from "./ladder.js";
 import { openLedger, type Ledger } from "./ledger.js";
 import { openState, type State } from "./state.js";
@@ -369,6 +369,91 @@ describe("buildSandboxEnv", () => {
     expect(buildSandboxEnv({}, { ...host, GEMINI_API_KEY: "k" })).toHaveProperty("GEMINI_API_KEY", "k");
     expect(buildSandboxEnv({}, host)).not.toHaveProperty("GEMINI_API_KEY");
     expect(buildSandboxEnv({}, { ...host, GEMINI_API_KEY: "" })).not.toHaveProperty("GEMINI_API_KEY");
+  });
+  it("gives a google-<N> alias the google profile and only its own key", () => {
+    const keys = { GEMINI_API_KEY: "k1", GEMINI_API_KEY_2: "k2", GEMINI_API_KEY_3: "k3" };
+    expect(buildSandboxEnv({ TIRION_BUILD_PROVIDER_PROFILE: "google-2" }, { ...host, ...keys })).toEqual({
+      PATH: "/host/bin",
+      HOME: "/host/home",
+      TIRION_BUILD_PROVIDER_PROFILE: "google",
+      GEMINI_API_KEY: "k2",
+    });
+    for (const unset of [undefined, ""]) {
+      const env = buildSandboxEnv(
+        { TIRION_BUILD_PROVIDER_PROFILE: "google-2" },
+        { ...host, ...keys, GEMINI_API_KEY_2: unset },
+      );
+      expect(env).not.toHaveProperty("GEMINI_API_KEY");
+    }
+    // Not aliases: the profile passes through with the first key.
+    for (const profile of ["google", "google-1", "google-02", "google-2x"]) {
+      const env = buildSandboxEnv({ TIRION_BUILD_PROVIDER_PROFILE: profile }, { ...host, ...keys });
+      expect(env).toMatchObject({ TIRION_BUILD_PROVIDER_PROFILE: profile, GEMINI_API_KEY: "k1" });
+    }
+  });
+});
+
+describe("createSandboxedSpawn with a google-<N> alias", () => {
+  const KEYS = {
+    GEMINI_API_KEY: "sentinel-key-one",
+    GEMINI_API_KEY_2: "sentinel-key-two",
+    GEMINI_API_KEY_3: "sentinel-key-three",
+  };
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  /** Runs one ladder unit on `google-2` through real Omega with a fake `tirion` that dumps its env and args. */
+  async function runAlias(key2: string) {
+    for (const [name, value] of Object.entries({ ...KEYS, GEMINI_API_KEY_2: key2 })) vi.stubEnv(name, value);
+    const envFile = join(dir, "child-env.txt");
+    const argsFile = join(dir, "child-args.txt");
+    const command = join(dir, "fake-tirion");
+    writeFileSync(command, `#!/bin/sh\nenv > '${envFile}'\nprintf '%s\\n' "$@" > '${argsFile}'\n`, { mode: 0o755 });
+    const real = new SubagentSupervisor();
+    const recorded: unknown[] = [];
+    const supervisor = {
+      start: (request: Parameters<SubagentSupervisor["start"]>[0]) => {
+        recorded.push({ profile: request.profile, policy: (request.sandbox as LocalSandbox).policy });
+        return real.start(request);
+      },
+      wait: (id: string) => real.wait(id),
+    } as unknown as SubagentSupervisor;
+    const ledger = openLedger(join(dir, "alias.db"));
+    const state = openState(join(dir, "alias.db"));
+    try {
+      const ladder = createLadder({
+        ledger,
+        state,
+        tiers: [{ profile: "google-2", model: "m" }],
+        spawnTirion: createSandboxedSpawn({ worktree: dir, command, supervisor }),
+      });
+      const out = await ladder.run({ unitId: "u1", prompt: "fix it", cwd: dir, timeoutSec: 30, resultDir: dir });
+      expect(out).toMatchObject({ kind: "ok", profile: "google-2" });
+      const lines = readFileSync(envFile, "utf8").split("\n");
+      const childArgs = readFileSync(argsFile, "utf8");
+      const records = JSON.stringify([recorded, ledger.list()]) + childArgs;
+      return { lines, childArgs, records };
+    } finally {
+      ledger.close();
+      state.close();
+    }
+  }
+
+  it("hands the child key N as GEMINI_API_KEY and records no key value", async () => {
+    const { lines, childArgs, records } = await runAlias(KEYS.GEMINI_API_KEY_2);
+    expect(lines).toContain("TIRION_BUILD_PROVIDER_PROFILE=google");
+    expect(lines.filter((l) => l.startsWith("GEMINI_"))).toEqual([`GEMINI_API_KEY=${KEYS.GEMINI_API_KEY_2}`]);
+    expect(childArgs.startsWith("--prompt\nfix it\n")).toBe(true);
+    expect(records).toContain("GEMINI_API_KEY_2");
+    expect(records).not.toContain("sentinel-key");
+  });
+
+  it("gives the child no key at all when key N is unset", async () => {
+    const { lines, records } = await runAlias("");
+    expect(lines).toContain("TIRION_BUILD_PROVIDER_PROFILE=google");
+    expect(lines.filter((l) => l.startsWith("GEMINI_"))).toEqual([]);
+    expect(records).not.toContain("sentinel-key");
   });
 });
 
