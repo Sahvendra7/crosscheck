@@ -8,6 +8,7 @@ import {
   makeCertificate,
   mergeIfProven,
   openOrReuse,
+  renderAttackReplayCard,
   type GitHubClient,
   type PrState,
 } from "./integrator.js";
@@ -71,6 +72,64 @@ const receipt = (over: Partial<SonarReceipt> = {}): SonarReceipt => ({
 });
 
 const testRun = { command: "c", newTests: ["t"], verdict: "pass" as const };
+
+describe("renderAttackReplayCard", () => {
+  const path = "/api/websites/{websiteId}/goals/{goalId}";
+  const rows = (card: string): string[] => card.split("\n").slice(4);
+
+  it("shows each identity's scope, expectation, observation and verdict", () => {
+    const card = renderAttackReplayCard({
+      method: "delete",
+      path,
+      evidence: [
+        { identity: "hostile", expect: "deny", status: 401, verdict: "pass" },
+        { identity: "hostile-swap", status: 200, verdict: "breach", reason: "victim_mutated" },
+        { identity: "collaborator", expect: "allow", status: 200, verdict: "pass" },
+        { identity: "owner", expect: "allow", status: 400, verdict: "broken", reason: "owner_rejected_valid_request" },
+      ],
+    });
+    expect(card.split("\n").slice(0, 4)).toEqual([
+      `Rule: \`DELETE ${path}\``,
+      "",
+      "| Identity | Request Scope | Expected | Observed | Verdict |",
+      "| --- | --- | --- | --- | --- |",
+    ]);
+    expect(rows(card)).toEqual([
+      "| Owner | own website | allow | HTTP 400 | broken |",
+      "| Collaborator | team website | allow | HTTP 200 | pass |",
+      "| Hostile | victim's object | deny | HTTP 401 | pass |",
+      "| Hostile / Parent-Swap | attacker's parent + victim's child | deny | HTTP 200, victim_mutated | breach |",
+    ]);
+  });
+
+  it.each([
+    ["victim_data_returned", "victim_data_returned"],
+    ["scoped_noop", "unchanged"],
+  ])("states the read-back outcome %s", (reason, shown) => {
+    const evidence = [{ identity: "hostile-swap" as const, status: 200, verdict: "pass" as const, reason }];
+    expect(renderAttackReplayCard({ method: "GET", path, evidence })).toContain(`| HTTP 200, ${shown} |`);
+  });
+
+  it("says which identities were not probed, and fills a missing expectation from the rule", () => {
+    const card = renderAttackReplayCard({
+      method: "GET",
+      path: "/api/teams/{teamId}",
+      evidence: [{ identity: "owner", status: 200, verdict: "pass" }],
+      expect: { owner: "allow", collaborator: "allow", hostile: "deny" },
+    });
+    expect(rows(card)).toEqual([
+      "| Owner | own team | allow | HTTP 200 | pass |",
+      "| Collaborator | — | — | not probed | — |",
+      "| Hostile | — | — | not probed | — |",
+    ]);
+  });
+
+  it("escapes pipes and newlines in cells", () => {
+    const evidence = [{ identity: "owner" as const, status: 200, verdict: "a|b\r\nc\\" as "pass" }];
+    const card = renderAttackReplayCard({ method: "GET", path: "/api/me", evidence });
+    expect(rows(card)[0]).toBe("| Owner | own object | — | HTTP 200 | a\\|b c\\\\ |");
+  });
+});
 
 describe("makeCertificate", () => {
   it("is ok for a passing test unit with no before verdict", () => {

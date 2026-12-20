@@ -150,6 +150,8 @@ export interface PlaywrightTestRunnerOptions {
   hostEnv?: Record<string, string | undefined>;
   now?: () => Date;
   timeoutMs?: number;
+  /** Consecutive passing branch runs a unit needs (integer >= 1, default 1). */
+  soak?: number;
 }
 
 /**
@@ -159,6 +161,8 @@ export interface PlaywrightTestRunnerOptions {
 export function createPlaywrightTestRunner(options: PlaywrightTestRunnerOptions): TestRunner {
   const { exec, state, ledger } = options;
   const now = options.now ?? (() => new Date());
+  const required = options.soak ?? 1;
+  if (!Number.isInteger(required) || required < 1) throw new Error("soak must be an integer >= 1");
 
   const env = (): Record<string, string> => {
     const out = buildSandboxEnv({}, options.hostEnv ?? process.env);
@@ -233,6 +237,100 @@ export function createPlaywrightTestRunner(options: PlaywrightTestRunnerOptions)
     }
   };
 
+  /** Why a repeated run does not count, naming the first failed or flaky test. */
+  const soakFailure = (run: Execution, first: Execution): string | undefined => {
+    if (!run.readable) return `no JSON report (exit ${run.code})`;
+    const before = passedByLabel(first.tests);
+    const results = passedByLabel(run.tests);
+    // A test that already failed the first time was judged against the base; it may keep failing.
+    const failed = [...results].find(([key, ok]) => !ok && before.get(key) !== false)?.[0];
+    const gone = [...before].find(([key, ok]) => ok && !results.has(key))?.[0];
+    const flaky = run.tests.find((t) => t.status === "flaky");
+    const why = failed ?? gone ?? (flaky ? label(flaky) : run.errors[0]);
+    if (why !== undefined) return why;
+    const anyFailed = [...results.values()].includes(false);
+    return run.code !== 0 && !anyFailed ? `playwright exited ${run.code} without a failed test` : undefined;
+  };
+
+  /** Repeats the branch run until `required` runs in a row passed (the first one already did). */
+  const soakRuns = async (
+    worktree: string,
+    files: readonly string[],
+    first: Execution,
+  ): Promise<{ runs: number; reason?: string }> => {
+    if (required === 1) return { runs: 1 };
+    const failedAt = (k: number, why: string): { runs: number; reason: string } => ({
+      runs: k - 1,
+      reason: `soak_failed: run ${k}/${required}: ${why}`,
+    });
+    const flaky = first.tests.find((t) => t.status === "flaky");
+    if (flaky) return failedAt(1, label(flaky));
+    for (let k = 2; k <= required; k++) {
+      const why = soakFailure(await playwright(worktree, files), first);
+      if (why !== undefined) return failedAt(k, why);
+    }
+    return { runs: required };
+  };
+
+  /** Runs the branch and the base, then the soak. The caller keeps the dependency link in place. */
+  const judge = async (input: TestRunInput, files: string[], present: string[]): Promise<TestRunResult> => {
+    const { unitId, kind, worktree } = input;
+    let branch: Execution = { tests: [], errors: [], code: 0, stderr: "", readable: true };
+    // With no file argument Playwright would run the whole suite, so skip when all were deleted.
+    if (present.length > 0) branch = await playwright(worktree, present);
+    const base = await baseResults(input, files);
+    if (typeof base === "string") return { kind: "failed", reason: base };
+
+    const onBase = passedByLabel(base);
+    const onBranch = passedByLabel(branch.tests);
+    const newTests = [...onBranch.keys()].filter((key) => !onBase.has(key));
+    const passed = [...onBranch].filter(([, ok]) => ok).map(([key]) => key);
+    const failed = [...onBranch].filter(([, ok]) => !ok).map(([key]) => key);
+    const broken = [
+      ...newTests.filter((key) => onBranch.get(key) !== true),
+      // A test that passed on the base must still run and pass: deleting or skipping it counts.
+      ...[...onBase].filter(([key, ok]) => ok && onBranch.get(key) !== true).map(([key]) => key),
+    ];
+
+    let reason: string | undefined;
+    if (!branch.readable) {
+      const detail = (branch.stderr.trim().split("\n")[0] ?? "").slice(0, 200);
+      reason = `generated_test_failed: no JSON report (exit ${branch.code}) ${detail}`.trim();
+    } else if (broken.length > 0 || branch.errors.length > 0) {
+      reason = `generated_test_failed: ${[...broken, ...branch.errors].join(", ")}`;
+    } else if (branch.code !== 0 && failed.length === 0) {
+      reason = `generated_test_failed: playwright exited ${branch.code} without a failed test`;
+    } else if (kind === "test" && newTests.length === 0) {
+      reason = "no_test_added";
+    }
+
+    let soak: { runs: number; required: number } | undefined;
+    if (present.length > 0) {
+      // A first run that already failed counts no passing run and is not repeated.
+      const soaked: { runs: number; reason?: string } =
+        reason === undefined ? await soakRuns(worktree, present, branch) : { runs: 0 };
+      reason ??= soaked.reason;
+      soak = { runs: soaked.runs, required };
+    }
+
+    const verdict = reason === undefined ? "pass" : "fail";
+    const command = [PLAYWRIGHT_BIN, ...playwrightArgs(present)].join(" ");
+    ledger?.append({
+      type: "TEST_RUN",
+      at: now().toISOString(),
+      unitId,
+      command,
+      files,
+      newTests,
+      passed,
+      failed,
+      verdict,
+      ...(soak ? { soak } : {}),
+    });
+    if (reason !== undefined) return { kind: "failed", reason };
+    return { kind: "pass", testRun: { command, newTests, verdict, ...(soak ? { soak } : {}) } };
+  };
+
   return {
     async run(input) {
       const { unitId, kind, worktree } = input;
@@ -245,55 +343,11 @@ export function createPlaywrightTestRunner(options: PlaywrightTestRunnerOptions)
 
       const unlink = linkDeps(input.repoDir, worktree);
       if (!unlink) return { kind: "failed", reason: "deps_missing" };
-      let branch: Execution = { tests: [], errors: [], code: 0, stderr: "", readable: true };
-      let base: TestCaseResult[] | string;
       try {
-        // With no file argument Playwright would run the whole suite, so skip when all were deleted.
-        if (present.length > 0) branch = await playwright(worktree, present);
-        base = await baseResults(input, files);
+        return await judge(input, files, present);
       } finally {
         unlink();
       }
-      if (typeof base === "string") return { kind: "failed", reason: base };
-
-      const onBase = passedByLabel(base);
-      const onBranch = passedByLabel(branch.tests);
-      const newTests = [...onBranch.keys()].filter((key) => !onBase.has(key));
-      const passed = [...onBranch].filter(([, ok]) => ok).map(([key]) => key);
-      const failed = [...onBranch].filter(([, ok]) => !ok).map(([key]) => key);
-      const broken = [
-        ...newTests.filter((key) => onBranch.get(key) !== true),
-        // A test that passed on the base must still run and pass: deleting or skipping it counts.
-        ...[...onBase].filter(([key, ok]) => ok && onBranch.get(key) !== true).map(([key]) => key),
-      ];
-
-      let reason: string | undefined;
-      if (!branch.readable) {
-        const detail = (branch.stderr.trim().split("\n")[0] ?? "").slice(0, 200);
-        reason = `generated_test_failed: no JSON report (exit ${branch.code}) ${detail}`.trim();
-      } else if (broken.length > 0 || branch.errors.length > 0) {
-        reason = `generated_test_failed: ${[...broken, ...branch.errors].join(", ")}`;
-      } else if (branch.code !== 0 && failed.length === 0) {
-        reason = `generated_test_failed: playwright exited ${branch.code} without a failed test`;
-      } else if (kind === "test" && newTests.length === 0) {
-        reason = "no_test_added";
-      }
-
-      const verdict = reason === undefined ? "pass" : "fail";
-      const command = [PLAYWRIGHT_BIN, ...playwrightArgs(present)].join(" ");
-      ledger?.append({
-        type: "TEST_RUN",
-        at: now().toISOString(),
-        unitId,
-        command,
-        files,
-        newTests,
-        passed,
-        failed,
-        verdict,
-      });
-      if (reason !== undefined) return { kind: "failed", reason };
-      return { kind: "pass", testRun: { command, newTests, verdict } };
     },
   };
 }

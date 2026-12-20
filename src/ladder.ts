@@ -18,6 +18,21 @@ const GOOGLE: Tier = { profile: "google", model: "gemini-3.5-flash-lite" };
 /** The order for `fix` units, and for callers that name no unit kind. */
 export const TIERS: readonly Tier[] = [CLAUDE, COPILOT, GOOGLE];
 
+/** Parses `<profile:model>[,<profile:model>...]`; only the first `:` splits, so model names may hold more. */
+export function parseTiers(text: string): Tier[] {
+  return text.split(",").map((raw) => {
+    const entry = raw.trim();
+    const at = entry.indexOf(":");
+    const profile = entry.slice(0, Math.max(at, 0)).trim();
+    const model = at < 0 ? "" : entry.slice(at + 1).trim();
+    // The profile names a result file and a session, so it must not carry path characters.
+    if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(profile) || model === "") {
+      throw new Error(`--tiers entry "${entry}" must be <profile:model>`);
+    }
+    return { profile, model };
+  });
+}
+
 /** Cost-aware orders per unit kind. Cooldowns are keyed by profile, so both orders share them. */
 export const TIERS_BY_KIND: Readonly<Record<"test" | "fix", readonly Tier[]>> = {
   test: [COPILOT, CLAUDE, GOOGLE],
@@ -169,6 +184,8 @@ export interface LadderOptions {
   spawnTirion: SpawnTirion;
   /** One order for every unit kind; by default each kind has its own (`TIERS_BY_KIND`). */
   tiers?: readonly Tier[];
+  /** A hooks JSON file every Tirion launch loads through `--hooks-config`. */
+  hooksConfig?: string;
   cooldownMs?: number;
   /** Reads Tirion's result JSON; returns undefined when missing or invalid. */
   readResult?: (path: string) => TirionResultFile | undefined;
@@ -274,7 +291,12 @@ export function createLadder(options: LadderOptions): Ladder {
     },
 
     async run(task) {
-      const tiers = tiersFor(task.kind);
+      const ordered = tiersFor(task.kind);
+      // A pinned profile (the escalation) still runs when an override order leaves it out.
+      const tiers =
+        task.only === undefined || ordered.some((t) => t.profile === task.only)
+          ? ordered
+          : TIERS.filter((t) => t.profile === task.only);
       const usable = (t: Tier): boolean => task.only === undefined || t.profile === task.only;
       const loaded = await load();
       const current = loaded.current;
@@ -314,6 +336,7 @@ export function createLadder(options: LadderOptions): Ladder {
           "--resume-existing",
           "--timeout",
           String(task.timeoutSec),
+          ...(options.hooksConfig !== undefined ? ["--hooks-config", options.hooksConfig] : []),
         ];
         const env = {
           TIRION_BUILD_PROVIDER_PROFILE: tier.profile,

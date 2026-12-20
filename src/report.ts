@@ -27,6 +27,15 @@ export function findStubs(events: readonly LedgerEvent[]): { runs: Set<string>; 
   return { runs, units };
 }
 
+/** What `run --tiers` and `run --no-escalate` changed, one line per run that used either. */
+export function ladderOverrides(events: readonly LedgerEvent[]): { runId: string; tiers: string; escalate: boolean }[] {
+  return events.flatMap((e) => {
+    if (e.type !== "RUN_STARTED" || (e.tiers === undefined && e.escalate !== false)) return [];
+    const tiers = e.tiers?.map((t) => `${t.profile}:${t.model}`).join(" -> ") ?? "default";
+    return [{ runId: e.runId, tiers, escalate: e.escalate !== false }];
+  });
+}
+
 /** One line per distinct breach; a repeated probe with the same result is counted once. */
 export function distinctBreaches(events: readonly LedgerEvent[], stubUnits: ReadonlySet<string>): string[] {
   const lines = new Set<string>();
@@ -246,6 +255,10 @@ export function renderMorningReport(dbPath: string): string {
             ...bullets(fixupLines, ""),
           ],
     );
+    const overrides = ladderOverrides(events).map(
+      (o) => `${code(o.runId)}: tiers ${code(o.tiers)}, escalation to Claude ${o.escalate ? "on" : "off"}`,
+    );
+    if (overrides.length > 0) section("Provider ladder overrides", bullets(overrides, ""));
     section(`Provider fallbacks (${fallbacks.length})`, bullets(fallbacks, "None."));
     section(`Escalations: providers exhausted (${escalations.length})`, bullets(escalations, "None."));
     section(`Escalated to Claude (${toClaude.length})`, bullets(toClaude, "None."));

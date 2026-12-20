@@ -21,6 +21,7 @@ import {
   type RunCrewOptions,
 } from "./run.js";
 import { renderMorningReport } from "./report.js";
+import { renderHtmlReport } from "./report-html.js";
 import { openState } from "./state.js";
 import { openUnitQueue, queueUnits, writePolicy, type Policy, type PolicyRule } from "./surveyor.js";
 import { createCrewIntegrator } from "./wiring.js";
@@ -248,6 +249,56 @@ describe("runCrew", () => {
     seed([RULE_A]);
     await runCrew(options());
     expect(gh.bodies[0]).toContain("Before: breach\nAfter: pass\nTest run: none\n");
+  });
+
+  it("puts the replay card above the pre-merge certificate in the PR body", async () => {
+    verdicts[RULE_A.id] = "breach";
+    const testRun = { ...TEST_RUN, soak: { runs: 2, required: 2 } };
+    patchScript = () => ({ kind: "ok", branch: "b", headSha: "h", committed: true, testRun });
+    seed([RULE_A]);
+    await runCrew(options());
+    const body = gh.bodies[0] ?? "";
+    const card = body.indexOf("### Attack Replay Card");
+    const certificate = body.indexOf("### DifferentialAuthCertificate (pre-merge)");
+    expect(body.indexOf(`Unit test:${RULE_A.id}`)).toBe(0);
+    expect(card).toBeGreaterThan(body.indexOf("Test run: pass"));
+    expect(certificate).toBeGreaterThan(card);
+    expect(body).toContain("| Hostile | victim's object | deny | HTTP 200 | breach |");
+    expect(body).toContain("| Owner | — | — | not probed | — |");
+    const json = body.slice(certificate).split("```json\n")[1]?.split("\n```")[0] ?? "";
+    expect(JSON.parse(json)).toEqual({
+      unitId: `test:${RULE_A.id}`,
+      ruleId: RULE_A.id,
+      kind: "fix",
+      before: "breach",
+      after: "pass",
+      testRun: { verdict: "pass", soak: { runs: 2, required: 2 } },
+      ok: true,
+    });
+    // The certificate decided on at merge time keeps the whole test run.
+    expect(events("CERTIFICATE")[0]).toMatchObject({ certificate: { testRun } });
+  });
+
+  it("records the tier override and the escalation switch on RUN_STARTED, and reports them", async () => {
+    seed([RULE_A]);
+    const tiers = [{ profile: "ollama", model: "qwen3.5:9b" }];
+    await runCrew(options({ tiers, escalate: false }));
+    expect(events("RUN_STARTED")[0]).toMatchObject({ tiers, escalate: false });
+    const report = renderMorningReport(db);
+    expect(report).toContain("## Provider ladder overrides");
+    expect(report).toContain("tiers `ollama:qwen3.5:9b`, escalation to Claude off");
+    const html = renderHtmlReport(db);
+    const ladderSection = html.split("<h2>Provider ladder</h2>")[1]?.split("</section>")[0] ?? "";
+    expect(ladderSection).toContain("<td>ollama:qwen3.5:9b</td><td>off</td>");
+  });
+
+  it("records escalation on and no override by default", async () => {
+    seed([RULE_A]);
+    await runCrew(options());
+    expect(events("RUN_STARTED")[0]).toMatchObject({ escalate: true });
+    expect(events("RUN_STARTED")[0]).not.toHaveProperty("tiers");
+    expect(renderMorningReport(db)).not.toContain("Provider ladder overrides");
+    expect(renderHtmlReport(db)).not.toContain("<h3>Overrides</h3>");
   });
 
   it("records mode stub on RUN_STARTED when the run is simulated", async () => {

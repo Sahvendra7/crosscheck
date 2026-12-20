@@ -9,6 +9,7 @@ import {
   collectLessons,
   distinctBreaches,
   findStubs,
+  ladderOverrides,
   NO_FIXUPS,
   SEEDED_LABEL,
   seededUnits,
@@ -239,6 +240,9 @@ export function renderHtmlReport(dbPath: string): string {
     tiers.set(key, tier);
   }
   const tierRows = [...tiers.values()].map((t) => [text(t.profile), text(t.model), String(t.units.size), String(t.starts)]);
+  const overrideRows = ladderOverrides(events).map((o) => [text(o.runId), text(o.tiers), o.escalate ? "on" : "off"]);
+  const overrides =
+    overrideRows.length === 0 ? [] : ["<h3>Overrides</h3>", table(["Run", "Tiers", "Escalation to Claude"], overrideRows, DASH)];
   const fallbackRows = of("PROVIDER_FALLBACK").map((e) => [
     `${text(e.from)} → ${e.to === null ? "none" : text(e.to)}`,
     text(e.reason),
@@ -324,6 +328,7 @@ ${section(
 ${section(
   "Provider ladder",
   table(["Profile", "Model", "Units", "Session starts"], tierRows, `${DASH} (no provider sessions recorded)`),
+  ...overrides,
   "<h3>Fallbacks</h3>",
   table(["From → to", "Reason", "Unit", "Time"], fallbackRows, "None recorded."),
   "<h3>Escalated to Claude</h3>",

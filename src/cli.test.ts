@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -51,6 +51,60 @@ describe("crosscheck survey --only", () => {
     await import("./cli.js");
     await vi.waitFor(() => expect(process.exitCode).toBeDefined());
     expect(lines).toEqual(["--seed-sonar-red needs a live run: the stub gate never goes red"]);
+  });
+
+  /** Runs the CLI with `args` and returns its exit code and what it printed. */
+  async function cli(...args: string[]) {
+    const lines: string[] = [];
+    vi.spyOn(console, "log").mockImplementation((line: string) => void lines.push(line));
+    vi.spyOn(console, "error").mockImplementation((line: string) => void lines.push(line));
+    process.argv = ["node", "crosscheck", ...args];
+    process.exitCode = undefined;
+    vi.resetModules();
+    await import("./cli.js");
+    await vi.waitFor(() => expect(process.exitCode).toBeDefined(), { timeout: 10_000 });
+    return { code: process.exitCode, lines };
+  }
+
+  it.each([
+    [["--soak", "0"], "--soak must be a positive integer"],
+    [["--tiers", "ollama"], '--tiers entry "ollama" must be <profile:model>'],
+  ])("refuses run %j", async (flags, message) => {
+    const file = join(dir, "x");
+    const res = await cli("run", "--db", file, "--policy", file, "--stub-tirion", ...flags);
+    expect(res).toEqual({ code: 1, lines: [message] });
+  });
+
+  it("refuses to start a run without the guard script, recording nothing", async () => {
+    vi.doMock("./guard.js", async (original) => {
+      const actual = await original<typeof import("./guard.js")>();
+      return { ...actual, writeGuardHooks: (out: string) => actual.writeGuardHooks(out, join(dir, "no-install")) };
+    });
+    try {
+      const file = join(dir, "x.db");
+      const res = await cli("run", "--db", file, "--policy", file, "--policy-sha", "0", "--stub-tirion");
+      expect(res.code).toBe(1);
+      expect(res.lines.join("\n")).toContain("refusing to run: the Tirion PreToolUse guard is missing");
+      expect(existsSync(file)).toBe(false);
+    } finally {
+      vi.doUnmock("./guard.js");
+    }
+  });
+
+  it("runs doctor with --json as a switch", async () => {
+    vi.doMock("./doctor.js", () => ({
+      realDoctorFs: {},
+      runDoctorCommand: async (deps: { repo: string; umamiUrl?: string }, opts: { json: boolean }) => {
+        console.log(JSON.stringify([deps.repo === process.cwd(), deps.umamiUrl, opts.json]));
+        return 1;
+      },
+    }));
+    try {
+      const res = await cli("doctor", "--json", "--umami-url", "http://localhost:3100");
+      expect(res).toEqual({ code: 1, lines: ['[true,"http://localhost:3100",true]'] });
+    } finally {
+      vi.doUnmock("./doctor.js");
+    }
   });
 
   it("fails on an id that matches no unit, and says nothing about skips without --only", async () => {

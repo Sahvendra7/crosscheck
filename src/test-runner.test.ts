@@ -81,6 +81,8 @@ describe("Playwright test runner", () => {
   let calls: PlayCall[];
   let onBase: { code: number; stdout: string };
   let onBranch: { code: number; stdout: string };
+  /** Answers for the first branch runs, in order; later runs get `onBranch`. */
+  let branchRuns: { code: number; stdout: string }[];
 
   async function git(cwd: string, ...args: string[]): Promise<string> {
     const r = await execReal("git", args, { cwd });
@@ -95,11 +97,12 @@ describe("Playwright test runner", () => {
     calls.push({ cmd, args, opts, onBase: isBase });
     expect(existsSync(join(opts.cwd, "node_modules", ".bin", "playwright"))).toBe(true);
     writeFileSync(join(opts.cwd, "run-artifact.txt"), "written by the test run\n");
-    return { stderr: "boom\nstack", ...(isBase ? onBase : onBranch) };
+    return { stderr: "boom\nstack", ...(isBase ? onBase : (branchRuns.shift() ?? onBranch)) };
   };
 
-  const runner = (): TestRunner =>
+  const runner = (soak?: number): TestRunner =>
     createPlaywrightTestRunner({
+      ...(soak !== undefined ? { soak } : {}),
       exec,
       state,
       ledger,
@@ -155,6 +158,7 @@ describe("Playwright test runner", () => {
     ledger = openLedger(join(dir, "l.db"));
     state = openState(join(dir, "l.db"));
     calls = [];
+    branchRuns = [];
     onBase = { code: 0, stdout: report("expected", null) };
     onBranch = { code: 0, stdout: report() };
   });
@@ -183,6 +187,7 @@ describe("Playwright test runner", () => {
         passed: [OLD, NEW],
         failed: [],
         verdict: "pass",
+        soak: { runs: 1, required: 1 },
       },
     ]);
     expect(calls.map((c) => c.onBase)).toEqual([false, true]);
@@ -230,6 +235,49 @@ describe("Playwright test runner", () => {
     onBranch = { code: 1, stdout: report() };
     expect(reasonOf(await patch(addTest))).toBe("generated_test_failed: playwright exited 1 without a failed test");
     expect(await commits()).toBe("0");
+  });
+
+  it("passes a soak only after N passing runs in a row, running the base once", async () => {
+    const out = await patch(addTest, "test", runner(3));
+    expect(out).toMatchObject({ kind: "ok", testRun: { verdict: "pass", soak: { runs: 3, required: 3 } } });
+    expect(calls.map((c) => c.onBase)).toEqual([false, true, false, false]);
+    expect(calls[2]?.args).toEqual(calls[0]?.args);
+    expect(testRuns()).toMatchObject([{ verdict: "pass", soak: { runs: 3, required: 3 } }]);
+  });
+
+  it.each([
+    ["fails", { code: 1, stdout: report("expected", "unexpected") }, NEW],
+    ["is flaky", { code: 0, stdout: report("expected", "flaky") }, NEW],
+    ["loses a test", { code: 0, stdout: report("expected", null) }, NEW],
+    ["has no report", { code: 1, stdout: "" }, "no JSON report (exit 1)"],
+    ["exits non-zero", { code: 1, stdout: report() }, "playwright exited 1 without a failed test"],
+  ])("stops the soak when run 2 %s", async (_what, second, why) => {
+    branchRuns = [onBranch, second];
+    expect(reasonOf(await patch(addTest, "test", runner(3)))).toBe(`soak_failed: run 2/3: ${why}`);
+    expect(calls.filter((c) => !c.onBase)).toHaveLength(2);
+    expect(testRuns()).toMatchObject([{ verdict: "fail", soak: { runs: 1, required: 3 } }]);
+    expect(await commits()).toBe("0");
+  });
+
+  it("tolerates a base failure in every soak run, but not a flaky first run", async () => {
+    onBase = { code: 1, stdout: report("unexpected", null) };
+    onBranch = { code: 1, stdout: report("unexpected", "expected") };
+    expect(await patch(addTest, "test", runner(2))).toMatchObject({ kind: "ok" });
+
+    onBase = { code: 1, stdout: report("unexpected", null) };
+    onBranch = { code: 0, stdout: report("flaky", "expected") };
+    expect(reasonOf(await patch(addTest, "test", runner(2)))).toBe(`soak_failed: run 1/2: ${OLD}`);
+  });
+
+  it("does not repeat a first run that already failed", async () => {
+    onBranch = { code: 1, stdout: report("expected", "unexpected") };
+    expect(reasonOf(await patch(addTest, "test", runner(2)))).toBe(`generated_test_failed: ${NEW}`);
+    expect(calls.filter((c) => !c.onBase)).toHaveLength(1);
+    expect(testRuns()).toMatchObject([{ soak: { runs: 0, required: 2 } }]);
+  });
+
+  it.each([0, 1.5, Number.NaN])("refuses a soak of %j", (soak) => {
+    expect(() => runner(soak)).toThrow("soak must be an integer >= 1");
   });
 
   it("runs the base once per base commit and file", async () => {

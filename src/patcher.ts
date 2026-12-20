@@ -307,6 +307,8 @@ export interface RunPatchUnitOptions {
   now?: () => Date;
   /** Runs the touched spec files before anything is committed. Without it a test unit cannot merge. */
   testRunner?: TestRunner;
+  /** `false` (`run --no-escalate`) never retries a failed test unit on Claude. */
+  escalate?: boolean;
   /** `false` leaves a failure out of the ledger: a failed Sonar fix-up holds the unit instead of failing it. */
   recordFailure?: boolean;
 }
@@ -363,7 +365,7 @@ export async function runPatchUnit(options: RunPatchUnitOptions): Promise<PatchO
         const tip = await exec("git", ["-C", wt.path, "rev-parse", "HEAD"], { cwd: wt.path });
         if (tip.code === 0) start = tip.stdout.trim();
       }
-      return await patchInWorktree(options, wt, fail, start !== undefined, retryOf);
+      return await patchInWorktree(options, wt, fail, start !== undefined && options.escalate !== false, retryOf);
     } finally {
       await removeWorktree(repoDir, wt.path, exec);
     }

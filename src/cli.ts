@@ -5,10 +5,12 @@ import { dirname, join } from "node:path";
 import { parseArgs } from "node:util";
 import { setTimeout as sleep } from "node:timers/promises";
 import { buildDrillArgs, safePath } from "./cli-args.js";
+import { realDoctorFs, runDoctorCommand } from "./doctor.js";
 import { runEvalCommand } from "./eval.js";
 import { createSonarClient } from "./gatekeeper.js";
+import { INSTALL_DIR, writeGuardHooks } from "./guard.js";
 import { createGhClient, FORK_REPO } from "./integrator.js";
-import { createLadder, type SpawnTirion } from "./ladder.js";
+import { createLadder, parseTiers, type SpawnTirion } from "./ladder.js";
 import { openLedger } from "./ledger.js";
 import { LessonsMemory } from "./lessons.js";
 import { createSandboxedSpawn, execReal } from "./patcher.js";
@@ -19,7 +21,6 @@ import { renderMorningReport } from "./report.js";
 import { runCrew } from "./run.js";
 import { loadOverrides, seedChildren } from "./seed-children.js";
 import { openState } from "./state.js";
-import { createPlaywrightTestRunner } from "./test-runner.js";
 import {
   createStubGate,
   createStubIntegrator,
@@ -31,11 +32,13 @@ import {
 import { openUnitQueue, queueUnits, surveyFiles, writePolicy, type OpenApiSpec } from "./surveyor.js";
 import { verifyRun } from "./verify.js";
 import {
+  DEFAULT_REPO_DIR,
   DEFAULT_SONAR_PROJECT,
   createCrewGate,
   createCrewIntegrator,
   createCrewPatcher,
   createCrewProber,
+  createCrewTestRunner,
 } from "./wiring.js";
 
 const USAGE = `crosscheck <command>
@@ -46,6 +49,10 @@ const USAGE = `crosscheck <command>
          [--spec <openapi.json>] (live probes build valid requests from the spec)
          (default sonar project: Sahvendra7_umami; SONAR_TOKEN, if set, authenticates the Sonar reads)
          [--seed-sonar-red] (live demo: adds a known Sonar bug to the first patched unit, then fixes it)
+         [--soak N] (passing test runs in a row a live unit needs; default 2, ignored by --stub-tirion)
+         [--tiers <profile:model>[,...]] (replaces the ladder's order for every unit kind)
+         [--no-escalate] (never retry a failed test unit on Claude)
+  doctor [--repo <fork checkout>] [--umami-url <url>] [--json] (checks this machine before a run)
   probe  --policy <file> --policy-sha <sha> --spec <openapi.json> --umami-url <url> [--admin-user admin] [--limit N] [--rule <id>]...
          [--json <file>] (writes every probe outcome as evidence)
          (local only: localhost, 127.0.0.1 or [::1]; admin password from CROSSCHECK_ADMIN_PASSWORD)
@@ -67,6 +74,9 @@ const OPTIONS = {
   "max-units": { type: "string" },
   "stop-at": { type: "string" },
   "seed-sonar-red": { type: "boolean" },
+  soak: { type: "string" },
+  tiers: { type: "string" },
+  "no-escalate": { type: "boolean" },
   repo: { type: "string" },
   lock: { type: "string", multiple: true },
   rule: { type: "string", multiple: true },
@@ -97,6 +107,14 @@ function parseMaxUnits(values: Values): number | undefined {
   if (raw === undefined) return undefined;
   const n = Number(raw);
   if (!Number.isInteger(n) || n < 1) throw new Error("--max-units must be a positive integer");
+  return n;
+}
+
+function parseSoak(values: Values): number | undefined {
+  const raw = values.soak;
+  if (raw === undefined) return undefined;
+  const n = Number(raw);
+  if (!Number.isInteger(n) || n < 1) throw new Error("--soak must be a positive integer");
   return n;
 }
 
@@ -144,6 +162,11 @@ async function run(values: Values): Promise<number> {
   if (stopAt !== undefined && Number.isNaN(stopAt)) throw new Error("--stop-at is not a valid time");
   const seedSonarRed = values["seed-sonar-red"] === true;
   if (seedSonarRed && stub) throw new Error("--seed-sonar-red needs a live run: the stub gate never goes red");
+  const soak = parseSoak(values);
+  const tiers = values.tiers === undefined ? undefined : parseTiers(values.tiers);
+  const escalate = values["no-escalate"] !== true;
+  // Before anything is opened or recorded: no run starts without Tirion's guard.
+  const hooksConfig = writeGuardHooks(dirname(db));
 
   const ledger = openLedger(db);
   const state = openState(db);
@@ -156,6 +179,8 @@ async function run(values: Values): Promise<number> {
       ledger,
       state,
       spawnTirion: stub ? createStubSpawn(stubDelay) : spawnSandboxed,
+      hooksConfig,
+      ...(tiers ? { tiers } : {}),
     });
 
     let deps;
@@ -171,7 +196,7 @@ async function run(values: Values): Promise<number> {
         integrator: createStubIntegrator(state, ledger),
       };
     } else {
-      const repo = safePath(values.repo ?? ".");
+      const repo = safePath(values.repo ?? DEFAULT_REPO_DIR);
       const adminUser = process.env["UMAMI_ADMIN_USER"];
       const adminPassword = process.env["UMAMI_ADMIN_PASSWORD"];
       if (!adminUser || !adminPassword) throw new Error("set UMAMI_ADMIN_USER and UMAMI_ADMIN_PASSWORD");
@@ -205,7 +230,14 @@ async function run(values: Values): Promise<number> {
           lockedPaths: values.lock ?? [],
           timeoutSec: 1800,
           ledger,
-          testRunner: createPlaywrightTestRunner({ exec: execReal, baseUrl: umamiUrl, state, ledger }),
+          testRunner: createCrewTestRunner({
+            exec: execReal,
+            baseUrl: umamiUrl,
+            state,
+            ledger,
+            ...(soak !== undefined ? { soak } : {}),
+          }),
+          escalate,
         }),
         gate: createCrewGate({
           sonar: createSonarClient(undefined, fetch, process.env["SONAR_TOKEN"]),
@@ -229,6 +261,8 @@ async function run(values: Values): Promise<number> {
       now,
       ...deps,
       mode: stub ? "stub" : "live",
+      ...(tiers ? { tiers } : {}),
+      escalate,
       ...(stub ? {} : { lessons: new LessonsMemory(join(dirname(db), "lessons")) }),
       ...(maxUnits !== undefined ? { maxUnits } : {}),
       ...(stopAt !== undefined ? { stopAt } : {}),
@@ -241,6 +275,29 @@ async function run(values: Values): Promise<number> {
     state.close();
     ledger.close();
   }
+}
+
+/** Parsed apart from the other commands: here `--json` is a switch, not a file. */
+function doctor(argv: string[]): Promise<number> {
+  const { values } = parseArgs({
+    args: argv,
+    options: { repo: { type: "string" }, "umami-url": { type: "string" }, json: { type: "boolean" } },
+    allowPositionals: false,
+  });
+  const umamiUrl = values["umami-url"];
+  return runDoctorCommand(
+    {
+      exec: execReal,
+      fetch,
+      env: process.env,
+      fs: realDoctorFs,
+      nodeVersion: process.versions.node,
+      installDir: INSTALL_DIR,
+      repo: safePath(values.repo ?? DEFAULT_REPO_DIR),
+      ...(umamiUrl !== undefined ? { umamiUrl } : {}),
+    },
+    { json: values.json === true, log: (text) => console.log(text) },
+  );
 }
 
 async function probe(values: Values): Promise<number> {
@@ -359,6 +416,7 @@ async function main(argv: string[]): Promise<number> {
     console.log(USAGE);
     return command === undefined ? 1 : 0;
   }
+  if (command === "doctor") return doctor(rest);
   const { values } = parse(rest);
   switch (command) {
     case "survey":

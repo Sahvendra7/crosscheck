@@ -3,12 +3,13 @@ import type { WorkQueue, LeasedWork } from "@future-agi/omega-core";
 import type { SonarReceipt } from "./gatekeeper.js";
 import {
   makeCertificate,
+  renderAttackReplayCard,
   type DifferentialAuthCertificate,
   type MergeOutcome,
   type PrRef,
   type TestRunSummary,
 } from "./integrator.js";
-import type { Ladder } from "./ladder.js";
+import type { Ladder, Tier } from "./ladder.js";
 import type { Ledger, LedgerEvent } from "./ledger.js";
 import {
   failureOutcome,
@@ -89,6 +90,10 @@ export interface RunCrewOptions {
   runId?: string;
   /** `stub` marks a simulated run in the ledger; defaults to `live`. */
   mode?: "live" | "stub";
+  /** The `--tiers` override the ladder was built with; only recorded here. */
+  tiers?: readonly Tier[];
+  /** Whether the patcher may escalate to Claude (default true); only recorded here. */
+  escalate?: boolean;
   /** Test seam: defaults to the durable state in `dbPath`. */
   state?: State;
   /** Cross-unit lessons memory; without it nothing is recorded or recalled. */
@@ -255,6 +260,57 @@ function describeTestRun(testRun: TestRunSummary | undefined): string {
   const { verdict, newTests, command } = testRun;
   const names = newTests.map((n) => n.replace(/\s+/g, " ").trim()).join(", ") || "none";
   return `Test run: ${verdict} (${newTests.length} new test(s): ${names}) — ${command}`;
+}
+
+/**
+ * The PR body: the header lines, the attack replay card and the certificate as it would be issued now,
+ * before the gate. The certificate the integrator decides on is made again at merge time.
+ */
+function buildPrBody(input: {
+  unitId: string;
+  rule: PolicyRule;
+  kind: UnitKind;
+  before: RuleVerdict;
+  after: ProbeVerdict;
+  evidence: readonly ProbeEvidence[];
+  testRun: TestRunSummary | undefined;
+}): string {
+  const { unitId, rule, kind, before, after, evidence, testRun } = input;
+  const { ok } = makeCertificate({
+    unitId,
+    ruleId: rule.id,
+    kind,
+    ...(kind === "fix" ? { before: asProbeVerdict(before) } : {}),
+    after,
+    ...(testRun ? { testRun } : {}),
+  });
+  const certificate = {
+    unitId,
+    ruleId: rule.id,
+    kind,
+    before,
+    after,
+    testRun: testRun ? { verdict: testRun.verdict, ...(testRun.soak ? { soak: testRun.soak } : {}) } : null,
+    ok,
+  };
+  return [
+    `Unit ${unitId}`,
+    `Rule ${rule.id}`,
+    `Before: ${before}`,
+    `After: ${after}`,
+    describeTestRun(testRun),
+    "",
+    "### Attack Replay Card",
+    "",
+    renderAttackReplayCard({ method: rule.method, path: rule.path, evidence, expect: rule.expect }),
+    "",
+    "### DifferentialAuthCertificate (pre-merge)",
+    "",
+    "```json",
+    JSON.stringify(certificate, null, 2),
+    "```",
+    "",
+  ].join("\n");
 }
 
 function lastOf<T extends LedgerEvent["type"]>(
@@ -478,7 +534,15 @@ export async function runCrew(opts: RunCrewOptions): Promise<CrewResult> {
     return { kind: "passed", receipt, after: "pass", testRun };
   };
 
-  ledger.append({ type: "RUN_STARTED", at: iso(), runId, policySha: opts.policySha, mode: opts.mode ?? "live" });
+  ledger.append({
+    type: "RUN_STARTED",
+    at: iso(),
+    runId,
+    policySha: opts.policySha,
+    mode: opts.mode ?? "live",
+    ...(opts.tiers ? { tiers: opts.tiers.map(({ profile, model }) => ({ profile, model })) } : {}),
+    escalate: opts.escalate ?? true,
+  });
 
   try {
     const pruned = (await patcher.prune?.()) ?? [];
@@ -640,7 +704,15 @@ export async function runCrew(opts: RunCrewOptions): Promise<CrewResult> {
               unitId,
               branch: patch.branch,
               title: `crosscheck(${kind}): ${rule.id}`,
-              body: `Unit ${unitId}\nRule ${rule.id}\nBefore: ${progress.before}\nAfter: ${after}\n${describeTestRun(patch.testRun)}\n`,
+              body: buildPrBody({
+                unitId,
+                rule,
+                kind,
+                before: progress.before,
+                after,
+                evidence: progress.evidence ?? [],
+                testRun: patch.testRun,
+              }),
             });
         await save();
       }

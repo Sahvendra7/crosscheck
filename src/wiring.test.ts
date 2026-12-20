@@ -26,6 +26,8 @@ import {
   createCrewIntegrator,
   createCrewPatcher,
   createCrewProber,
+  createCrewTestRunner,
+  DEFAULT_SOAK,
 } from "./wiring.js";
 import { makeCertificate } from "./integrator.js";
 
@@ -52,6 +54,13 @@ describe("wiring and stubs", () => {
     state.close();
     ledger.close();
     rmSync(dir, { recursive: true, force: true });
+  });
+
+  it("createCrewTestRunner soaks twice unless told otherwise", async () => {
+    expect(DEFAULT_SOAK).toBe(2);
+    const exec: Exec = async () => ({ code: 0, stdout: "", stderr: "" });
+    expect(() => createCrewTestRunner({ exec, state, baseUrl: "u" })).not.toThrow();
+    expect(() => createCrewTestRunner({ exec, state, baseUrl: "u", soak: 0 })).toThrow("soak");
   });
 
   it("createCrewIntegrator opens a PR once and merges only with both proofs", async () => {

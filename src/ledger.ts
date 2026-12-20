@@ -14,6 +14,10 @@ export type LedgerEvent =
       policySha?: string;
       /** `stub` for simulated runs; absent (old events) means `live`. */
       mode?: "live" | "stub";
+      /** Set by `run --tiers`: the order that replaced the ladder's for every unit kind. */
+      tiers?: { profile: string; model: string }[];
+      /** Whether a failed test unit may be retried once on Claude; absent in old events. */
+      escalate?: boolean;
     }
   | { type: "UNIT_QUEUED"; at: string; unitId: string; detail?: Record<string, unknown> }
   | { type: "UNIT_STARTED"; at: string; unitId: string; runId?: string; attempt?: number }
@@ -56,6 +60,7 @@ export type LedgerEvent =
       passed: string[];
       failed: string[];
       verdict: "pass" | "fail";
+      soak?: { runs: number; required: number };
     }
   | { type: "WORKTREES_PRUNED"; at: string; removed: string[] }
   | { type: "PR_OPENED"; at: string; unitId: string; number: number; headSha: string }

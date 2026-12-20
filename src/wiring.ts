@@ -6,10 +6,21 @@ import type { ProbeOverrides } from "./probe-request.js";
 import { probeRule, type HttpClient, type SeedResult } from "./prober.js";
 import type { CrewGate, CrewIntegrator, CrewPatcher, CrewProber } from "./run.js";
 import type { OpenApiSpec } from "./surveyor.js";
-import type { TestRunner } from "./test-runner.js";
+import { createPlaywrightTestRunner, type PlaywrightTestRunnerOptions, type TestRunner } from "./test-runner.js";
 
 /** PRs go to the fork, so the quality gate reads the fork's SonarQube project. */
 export const DEFAULT_SONAR_PROJECT = "Sahvendra7_umami";
+
+/** Passing test runs in a row a live run asks of a unit (`run --soak`). */
+export const DEFAULT_SOAK = 2;
+
+/** The fork checkout `run` and `doctor` use without `--repo`. */
+export const DEFAULT_REPO_DIR = ".";
+
+/** The test runner of a live run: every unit is soaked unless `--soak 1` says otherwise. */
+export function createCrewTestRunner(opts: PlaywrightTestRunnerOptions): TestRunner {
+  return createPlaywrightTestRunner({ ...opts, soak: opts.soak ?? DEFAULT_SOAK });
+}
 
 /** Units start from the fork's latest base: the clone's local branch never moves. */
 export const CREW_BASE_REF = `origin/${BASE_BRANCH}`;
@@ -76,6 +87,7 @@ export function createCrewPatcher(opts: {
   resultDir?: string;
   now?: () => Date;
   testRunner?: TestRunner;
+  escalate?: boolean;
 }): CrewPatcher {
   return {
     prune: () => pruneWorktrees(opts.repoDir, opts.exec),
@@ -97,6 +109,7 @@ export function createCrewPatcher(opts: {
         ...(opts.resultDir !== undefined ? { resultDir: opts.resultDir } : {}),
         ...(opts.now ? { now: opts.now } : {}),
         ...(opts.testRunner ? { testRunner: opts.testRunner } : {}),
+        ...(opts.escalate !== undefined ? { escalate: opts.escalate } : {}),
       }),
   };
 }

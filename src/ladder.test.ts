@@ -7,6 +7,7 @@ import {
   classifyTirionExit,
   createLadder,
   LADDER_STATE_KEY,
+  parseTiers,
   spawnTirionProcess,
   TIERS,
   TIERS_BY_KIND,
@@ -102,6 +103,19 @@ describe("classifyTirionExit", () => {
     const v = classifyTirionExit(1, undefined, `\n${"x".repeat(500)}`);
     expect(v.kind).toBe("unit_failed");
     if (v.kind === "unit_failed") expect(v.reason.length).toBeLessThan(260);
+  });
+});
+
+describe("parseTiers", () => {
+  it("splits each entry on the first colon only", () => {
+    expect(parseTiers("ollama:qwen3.5:9b, claude_code:claude-sonnet-5-5")).toEqual([
+      { profile: "ollama", model: "qwen3.5:9b" },
+      { profile: "claude_code", model: "claude-sonnet-5-5" },
+    ]);
+  });
+
+  it.each(["", "ollama", ":m", "p:", "p: ", "a:b,", "a:b,,c:d", "../x:m"])("rejects %j", (text) => {
+    expect(() => parseTiers(text)).toThrow("must be <profile:model>");
   });
 });
 
@@ -556,6 +570,55 @@ describe("ladder", () => {
     // both tiers return rate_limited -> exhausted
     expect((await ladder.run(task())).kind).toBe("paused");
     expect(ledger.list({ type: "PROVIDER_FALLBACK" })).toHaveLength(2);
+  });
+});
+
+describe("ladder options", () => {
+  let dir: string;
+  let ledger: Ledger;
+  let state: State;
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), "cc-ladder-opt-"));
+    ledger = openLedger(join(dir, "l.db"));
+    state = openState(join(dir, "l.db"));
+  });
+  afterEach(() => {
+    state.close();
+    ledger.close();
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  /** Runs one unit on an override order and returns what each spawn was given. */
+  async function spawned(task: { kind?: "test" | "fix"; only?: string }, hooksConfig?: string) {
+    const calls: { args: string[]; env: Record<string, string> }[] = [];
+    const ladder = createLadder({
+      ledger,
+      state,
+      tiers: parseTiers("ollama:qwen3.5:9b"),
+      ...(hooksConfig !== undefined ? { hooksConfig } : {}),
+      spawnTirion: async (args, env) => {
+        calls.push({ args, env });
+        return { code: 0, stderr: "", resultFile: "" };
+      },
+    });
+    await ladder.run({ unitId: "u", prompt: "p", cwd: "/w", timeoutSec: 1, resultDir: dir, ...task });
+    return calls;
+  }
+
+  it.each(["test", "fix"] as const)("uses the override order for %s units", async (kind) => {
+    const [call] = await spawned({ kind });
+    expect(call?.env).toEqual({ TIRION_BUILD_PROVIDER_PROFILE: "ollama", TIRION_BUILD_BASE_MODEL: "qwen3.5:9b" });
+    expect(call?.args).not.toContain("--hooks-config");
+  });
+
+  it("still runs a pinned profile the override leaves out", async () => {
+    const [call] = await spawned({ only: "claude_code" });
+    expect(call?.env.TIRION_BUILD_PROVIDER_PROFILE).toBe("claude_code");
+  });
+
+  it("passes the hooks file to every launch", async () => {
+    const [call] = await spawned({}, "/run dir/crosscheck-hooks.json");
+    expect(call?.args.slice(-2)).toEqual(["--hooks-config", "/run dir/crosscheck-hooks.json"]);
   });
 });
 

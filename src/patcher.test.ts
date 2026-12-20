@@ -477,8 +477,9 @@ describe("runPatchUnit escalation to Claude", () => {
     },
   };
 
-  const run = (kind: "test" | "fix" = "test", exec: Exec = execReal) =>
+  const run = (kind: "test" | "fix" = "test", exec: Exec = execReal, escalate?: boolean) =>
     runPatchUnit({
+      ...(escalate !== undefined ? { escalate } : {}),
       unit: { id: "test:r1", kind },
       repoDir: repo,
       ladder: createLadder({ ledger, state, spawnTirion, now: () => NOW }),
@@ -521,6 +522,15 @@ describe("runPatchUnit escalation to Claude", () => {
       expect(await git(repo, "log", "--format=%s", `master..crosscheck/${R1}`)).toBe("crosscheck(test:r1): patch test");
     },
   );
+
+  it("never escalates to Claude when escalation is off", async () => {
+    verdicts = ["no_test_added"];
+    const res = await run("test", execReal, false);
+    expect(res).toMatchObject({ kind: "failed", reason: "no_test_added" });
+    expect(profiles()).toEqual(["github-copilot"]);
+    expect(events("ESCALATED_TO_CLAUDE")).toEqual([]);
+    expect(events("UNIT_FAILED")).toHaveLength(1);
+  });
 
   it("never escalates twice: the retry's failure is the unit's failure", async () => {
     verdicts = ["no_test_added", "generated_test_failed: still"];

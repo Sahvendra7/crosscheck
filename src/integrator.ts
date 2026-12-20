@@ -2,6 +2,8 @@ import type { SonarReceipt } from "./gatekeeper.js";
 import type { Ledger } from "./ledger.js";
 import type { Exec } from "./patcher.js";
 import type { ProbeVerdict } from "./prober.js";
+import type { ProbeEvidence } from "./run.js";
+import type { PolicyRule } from "./surveyor.js";
 
 /** The only repository CrossCheck may push to or open PRs against. */
 export const FORK_REPO = "Sahvendra7/umami";
@@ -186,6 +188,8 @@ export interface TestRunSummary {
   command: string;
   newTests: string[];
   verdict: "pass" | "fail";
+  /** Consecutive passing runs on the branch, and how many were required. */
+  soak?: { runs: number; required: number };
 }
 
 export interface DifferentialAuthCertificate {
@@ -226,6 +230,72 @@ export function makeCertificate(args: {
     ...(testRun !== undefined ? { testRun } : {}),
     ok: after === "pass" && beforeOk && testOk,
   };
+}
+
+export interface AttackReplayCardInput {
+  method: string;
+  path: string;
+  /** The before-probe's per-identity results. */
+  evidence: readonly ProbeEvidence[];
+  /** The rule's expectations, for older records that did not keep `expect`. */
+  expect?: PolicyRule["expect"];
+}
+
+const CARD_ROWS: readonly { identity: ProbeEvidence["identity"]; label: string }[] = [
+  { identity: "owner", label: "Owner" },
+  { identity: "collaborator", label: "Collaborator" },
+  { identity: "hostile", label: "Hostile" },
+  { identity: "hostile-swap", label: "Hostile / Parent-Swap" },
+];
+
+/** Reasons that state what a read-back saw; `scoped_noop` means the victim's object did not change. */
+const READ_BACK: Readonly<Record<string, string>> = {
+  victim_mutated: "victim_mutated",
+  victim_data_returned: "victim_data_returned",
+  state_changed: "state_changed",
+  silent_mutation: "silent_mutation",
+  scoped_noop: "unchanged",
+  scoped_empty: "scoped_empty",
+  readback_failed: "readback_failed",
+};
+
+const tableCell = (text: string): string => text.replace(/\\/g, "\\\\").replace(/\|/g, "\\|").replace(/[\r\n]+/g, " ");
+
+/** Whose object the probe asked for. */
+function requestScope(identity: ProbeEvidence["identity"], path: string): string {
+  if (identity === "hostile-swap") return "attacker's parent + victim's child";
+  if (identity === "hostile") return "victim's object";
+  // The collaborator only ever shares the team's resources; the owner probes its own.
+  const website = path.includes("{websiteId}");
+  if (identity === "collaborator") return website ? "team website" : "team object";
+  if (website) return "own website";
+  return path.includes("{teamId}") ? "own team" : "own object";
+}
+
+/** The before-probe as a Markdown table: who asked for what, and what the API did. */
+export function renderAttackReplayCard({ method, path, evidence, expect }: AttackReplayCardInput): string {
+  const rows = CARD_ROWS.flatMap(({ identity, label }) => {
+    const found = evidence.filter((e) => e.identity === identity);
+    // The swap probe is a variant of the hostile one: without evidence it has no row at all.
+    if (found.length === 0) {
+      return identity === "hostile-swap" ? [] : [[label, "—", "—", "not probed", "—"]];
+    }
+    return found.map((e) => {
+      // The policy has no `hostile-swap` entry: a swapped child must always be denied.
+      const expected = identity === "hostile-swap" ? "deny" : (e.expect ?? expect?.[identity] ?? "—");
+      const readBack = e.reason === undefined ? undefined : READ_BACK[e.reason];
+      const observed = `HTTP ${e.status}${readBack ? `, ${readBack}` : ""}`;
+      return [label, requestScope(identity, path), expected, observed, e.verdict];
+    });
+  });
+  const line = (cells: readonly string[]): string => `| ${cells.map(tableCell).join(" | ")} |`;
+  return [
+    `Rule: \`${method.toUpperCase()} ${path}\``,
+    "",
+    line(["Identity", "Request Scope", "Expected", "Observed", "Verdict"]),
+    "| --- | --- | --- | --- | --- |",
+    ...rows.map(line),
+  ].join("\n");
 }
 
 function hasEvent(ledger: Ledger, type: string, match: (event: Record<string, unknown>) => boolean): boolean {

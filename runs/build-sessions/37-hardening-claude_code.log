@@ -1,0 +1,55 @@
+tirion: session sess_b816cd9681700a7f
+tool: shell, cat src/cli.ts src/cli-args.ts
+tool: shell, cat src/wiring.ts src/test-runner.ts
+tool: shell, cat src/integrator.ts src/ladder.ts src/child-env.ts .tirion/hooks.json .tirion/pre-tool-guard.sh
+tool: shell, cat src/run.ts
+tool: shell, cat src/patcher.ts
+tool: shell, git status --short; git log --oneline | head -5; ls src .tirion .github/workflows; wc -l src/*.ts
+tool: read_slice, src/cli.ts
+tool: read_slice, src/run.ts
+tool: read_slice, src/ladder.ts
+tool: read_slice, src/patcher.ts
+tool: shell, cat .tirion/hooks.json .tirion/pre-tool-guard.sh src/child-env.ts; ls -l .tirion; cat .gitignore; cat package.json
+tool: shell, tirion --version; tirion exec --help; tirion hooks --help
+tool: shell, tirion exec --help > /dev/null; tirion --help | grep -n -A14 -e '--hooks-config' -e '--no-hooks'
+tool: shell, tirion help hooks; tirion hooks list
+tool: shell, cat src/test-runner.test.ts; sed -n '1,120p' src/integrator.test.ts
+tool: shell, cat src/cli.test.ts; sed -n '1,140p' src/ladder.test.ts; cat src/stubs.ts
+tool: shell, sed -n '1,200p' src/run.test.ts; grep -n 'body\|ESCALAT\|RUN_STARTED' src/run.test.ts
+tool: shell, cat src/ledger.ts; cat src/report.ts; grep -n -i 'ladder\|RUN_STARTED\|TEST_RUN\|tier' src/report-html.ts
+tool: shell, cat src/probe-cmd.ts src/swap-oracle.ts; grep -n 'export \(function\|interface\|type\|const\)\|reason\b\|victim\|unchanged\|reason: \|reason = ' src/prober.ts
+tool: shell, sed -n '200,300p' src/run.test.ts; sed -n '1,90p' src/wiring.test.ts; sed -n '170,339p' src/report-html.ts
+tool: shell, grep -n 'createSandboxedSpawn\|spawnTirionProcess\|--session-id\|args).toEqual\|args.join\|"--prompt"\|PROVIDER_SESSION' src/*.test.ts src/eval.ts src/verify.ts; sed -n '140,260p' src/ladder.test.ts; grep -rn 'report-html\|renderHtmlReport' src/report-html.test.ts | head -3; grep -n 'RUN_STARTED\|Provider\|ladder' src/report.test.ts src/report-html.test.ts
+tool: read_slice, src/prober.ts
+tool: shell, sed -n '60,260p' src/prober.ts
+tool: shell, sed -n '440,560p' src/patcher.test.ts; sed -n '372,440p' src/patcher.test.ts; cat src/version.ts
+tool: apply_patch, src/test-runner.ts
+tool: read_slice, src/test-runner.ts
+tool: shell, cat > /tmp/cc_restructure.py <<'EOF' import re,sys p='src/test-runner.ts' s=open(p).read() start=s.index(' /** The first test that did not simply pass') jstart=s.index(' /** Runs the branch and the base, then the soak') head=s[:start] body=s[jstart:] body=body[body.index(" const { unitId, kind, worktree } = input;"):body.rindex(" }\n}")] body="\n".join(l[2:] if l.startswith(" ") else l for l in body.split("\n")) new=''' /** Why a repeated run does not count, naming the first failed or flaky test. */ const soakFailure = (run: Execution, first: Execution): string | undefined => { if (!run.readable) return `no JSON report (exit ${run.code})`; const before = passedByLabel(first.tests); const results = passedByLabel(run.tests); // A test that already failed the first time was judged agai …[cut]
+tool: grep, scopeFor|function idsFor|function userFor
+tool: tirion_doc_search, PreToolUse hook matcher tool names Edit Write Bash apply_patch payload tool_name compatibility aliases
+tool: tirion_doc_search, apply_patch as Edit MultiEdit view tool_input file_path hook payloads Match tool calls
+tool: tirion_doc_search, `apply_patch` as `Edit`, `MultiEdit`, `Write` one view per file
+tool: shell, tirion help hook-payloads
+tool: apply_patch, src/integrator.ts
+tool: grep, from "./report.js"|collectFixups,|const stubs =
+tool: grep, Authorization|sonarcloud|qualitygates|export function createSonarClient|AbortSignal
+tool: apply_patch, src/report-html.ts
+tool: shell, npx tsc -p tsconfig.json --noEmit
+tool: shell, npx vitest run
+tool: shell, npx vitest run, failed: exit 1
+tool: apply_patch, src/test-runner.test.ts
+tool: shell, npx vitest run --coverage
+tool: shell, npx tsc -p tsconfig.json --noEmit
+tool: apply_patch, src/doctor.ts
+tool: shell, npx vitest run --coverage
+tool: shell, npx tsc -p tsconfig.json --noEmit
+tool: shell, tirion doctor --hooks-config '{"hooks":{"PreToolUse":[{"matcher":"Edit|Write|MultiEdit|Bash","hooks":[{"type":"command","command":"'\''/Users/sahvendraz/Desktop/Night Shift/crosscheck/.tirion/pre-tool-guard.sh'\''","timeout":5}]}]}}' 2>&1 | grep -i -B2 -A4 hook
+tool: shell, git status --short
+tool: shell, tirion --hooks-config '{"hooks":{"PreToolUse":[{"matcher":"Edit|Write|MultiEdit|Bash","hooks":[{"type":"command","command":"/bin/echo","timeout":5}]}]}}' doctor
+warning: Access: The command reported a permission failure, but its exact target or producing directory is unresolved. The attempt may have completed other work. Prepare only the remaining operation and declare its exact required access before running it. The command may already have made partial changes. Prepare only the remaining operation and request its exact access before running it.
+warning: Access: The sandbox may have blocked `tirion --hooks-config '{"hooks":{"PreToolUse":[{"matcher":"Edit|Write|MultiEdit|Bash","hooks":[{"type":"command","command":"/bin/echo","timeout":5}]}]}}' doctor`, and nobody could be asked in this run, so it stayed confined.
+tool: shell, tirion --hooks-config '{"hooks":{"PreToolUse":[{"matcher":"Edit|Write|MultiEdit|Bash","hooks":[{"type":"command","command":"/bin/echo","timeout":5}]}]}}' doctor, failed: exit 1
+tool: shell, tirion --prompt x --hooks-config '{"hooks":{"NoSuchEvent":[]' --access workspace --timeout 1
+tool: shell, tirion --prompt x --hooks-config '{"hooks":{"NoSuchEvent":[]' --access workspace --timeout 1, failed: exit 2
+tirion: completed in 5m 52s, 48 tool calls, 3 failed, 22 files, claude-sonnet-5-5, 2,792,257 input and 54,590 output tokens, $1.62, session sess_b816cd9681700a7f
