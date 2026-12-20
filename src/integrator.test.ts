@@ -26,6 +26,9 @@ class FakeGh implements GitHubClient {
   prs = new Map<number, PrState>();
   byHead = new Map<string, number>();
 
+  async mergeState() {
+    return "MERGEABLE" as const;
+  }
   async push(branch: string) {
     this.pushes.push(branch);
   }
@@ -216,7 +219,7 @@ describe("integrator", () => {
     });
 
     it("holds when the gate is not OK, for every non-OK status", async () => {
-      for (const status of ["ERROR", "WARN", "NONE", "TIMEOUT"] as const) {
+      for (const status of ["ERROR", "WARN", "NONE", "TIMEOUT", "CONFLICT"] as const) {
         const out = await merge({ receipt: receipt({ status }) });
         expect(out).toEqual({ kind: "held", reasons: [`Sonar quality gate status is ${status}, not OK`] });
       }
@@ -314,6 +317,27 @@ describe("createGhClient", () => {
     expect(() => createGhClient({ repo: "Umami-Software/Umami", exec })).toThrow(/upstream/);
     expect(() => createGhClient({ repo: "someone/else", exec })).toThrow(/only Sahvendra7\/umami/);
     expect(() => createGhClient({ repo: "Sahvendra7/umami", exec })).not.toThrow();
+  });
+
+  it("mergeState maps gh output, with anything unexpected as UNKNOWN", async () => {
+    const results = [
+      ok("MERGEABLE\n"),
+      ok("CONFLICTING\n"),
+      ok("UNKNOWN\n"),
+      ok(""),
+      ok("something else"),
+      { code: 1, stdout: "CONFLICTING", stderr: "auth required" },
+    ];
+    const { calls, exec } = setup(() => results[calls.length - 1] ?? ok());
+    const client = createGhClient({ repo: "Sahvendra7/umami", exec, cwd: "/work" });
+    const seen: string[] = [];
+    for (let i = 0; i < results.length; i++) seen.push(await client.mergeState(12));
+    expect(seen).toEqual(["MERGEABLE", "CONFLICTING", "UNKNOWN", "UNKNOWN", "UNKNOWN", "UNKNOWN"]);
+    expect(calls[0]).toEqual({
+      cmd: "gh",
+      args: ["pr", "view", "12", "--repo", "Sahvendra7/umami", "--json", "mergeable", "--jq", ".mergeable"],
+      cwd: "/work",
+    });
   });
 
   it("findOpenPr maps gh output, returning undefined for none", async () => {

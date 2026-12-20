@@ -174,6 +174,78 @@ describe("createWorktree", () => {
   });
 });
 
+describe("fresh base from origin/master", () => {
+  /** A clone whose local `master` is one commit behind its origin's. */
+  async function initStaleClone() {
+    const upstream = await initRepo();
+    const repo = join(dir, "clone");
+    await git(dir, "clone", "-q", upstream, repo);
+    await git(repo, "config", "user.email", "cc@example.test");
+    await git(repo, "config", "user.name", "CrossCheck Test");
+    await git(repo, "config", "commit.gpgsign", "false");
+    writeFileSync(join(upstream, "merged.txt"), "merged on the server\n");
+    await git(upstream, "add", "-A");
+    await git(upstream, "commit", "-q", "-m", "merged PR");
+    const calls: string[][] = [];
+    const exec: Exec = async (cmd, args, opts) => {
+      calls.push(args);
+      return execReal(cmd, args, opts);
+    };
+    const fetches = () => calls.filter((args) => args[0] === "fetch");
+    return { repo, calls, exec, fetches, latest: await git(upstream, "rev-parse", "master") };
+  }
+
+  const options = (repo: string, exec: Exec) => ({
+    unit: { id: "test:r1", kind: "test" as const },
+    repoDir: repo,
+    ladder: fakeLadder({ kind: "ok", profile: "p", resultFile: "r" }),
+    exec,
+    prompt: "do it",
+    lockedPaths: [],
+    timeoutSec: 30,
+    baseRef: "origin/master",
+  });
+
+  it("fetches, then creates the unit from origin/master and measures it against that ref", async () => {
+    const { repo, calls, exec, fetches, latest } = await initStaleClone();
+    const baseShas: string[] = [];
+    const testRunner: TestRunner = {
+      run: async ({ baseSha }) => {
+        baseShas.push(baseSha);
+        return { kind: "pass" };
+      },
+    };
+    const res = await runPatchUnit({ ...options(repo, exec), testRunner });
+    // Against the stale local master this unit would count as one commit ahead.
+    expect(res).toMatchObject({ kind: "ok", headSha: latest, committed: false });
+    expect(baseShas).toEqual([latest]);
+    expect(fetches()).toEqual([["fetch", "--quiet", "origin", "master"]]);
+    expect(calls).toContainEqual(expect.arrayContaining(["rev-list", "origin/master..HEAD"]));
+    expect(await git(repo, "config", "--get-regexp", "^branch\\.")).not.toContain("crosscheck/");
+  });
+
+  it("does not fetch when the unit branch or worktree is reused", async () => {
+    const { repo, exec, fetches } = await initStaleClone();
+    const create = () => createWorktree({ repoDir: repo, unitId: "test:r1", baseRef: "origin/master", exec });
+    const first = await create();
+    expect((await create()).reused).toBe(true);
+    await removeWorktree(repo, first.path, exec);
+    expect((await create()).reused).toBe(false);
+    expect(fetches()).toHaveLength(1);
+  });
+
+  it("fails the unit without a worktree when the fetch fails", async () => {
+    const { repo, exec } = await initStaleClone();
+    await git(repo, "remote", "set-url", "origin", join(dir, "gone"));
+    const ladder = fakeLadder({ kind: "ok", profile: "p", resultFile: "r" });
+    const res = await runPatchUnit({ ...options(repo, exec), ladder });
+    expect(res.kind === "failed" && res.reason).toMatch(/^fetch_base_failed: .*gone/s);
+    expect(ladder.tasks).toEqual([]);
+    expect(existsSync(join(repo, ".crosscheck", "worktrees", R1))).toBe(false);
+    expect(await git(repo, "branch", "--list", "crosscheck/*")).toBe("");
+  });
+});
+
 describe("worktree hygiene", () => {
   it("prunes leftover worktrees so their branches can be checked out again", async () => {
     const repo = await initRepo();

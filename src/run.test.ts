@@ -69,6 +69,9 @@ function fakeGitHub(): GitHubClient & { created: string[]; bodies: string[]; mer
     merges,
     prs,
     async push() {},
+    async mergeState() {
+      return "MERGEABLE";
+    },
     async findOpenPr(head) {
       const n = byHead.get(head);
       const pr = n === undefined ? undefined : prs.get(n);

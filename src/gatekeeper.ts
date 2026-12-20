@@ -18,7 +18,7 @@ export function createSonarClient(
   };
 }
 
-export type GateStatus = "OK" | "ERROR" | "WARN" | "NONE" | "TIMEOUT";
+export type GateStatus = "OK" | "ERROR" | "WARN" | "NONE" | "TIMEOUT" | "CONFLICT";
 
 export interface SonarCondition {
   status: string;
@@ -40,7 +40,7 @@ export interface SonarIssue {
 export interface SonarReceipt {
   pr: number;
   headSha: string;
-  /** The commit SHA Sonar says it analyzed; empty on TIMEOUT (nothing was analyzed for headSha). */
+  /** The commit SHA Sonar says it analyzed; empty on TIMEOUT and CONFLICT (no verdict was read for headSha). */
   analyzedSha: string;
   status: GateStatus;
   conditions: SonarCondition[];
@@ -83,7 +83,7 @@ function parseConditions(raw: unknown): SonarCondition[] {
   return out;
 }
 
-function parseGateStatus(raw: unknown): Exclude<GateStatus, "TIMEOUT"> {
+function parseGateStatus(raw: unknown): Exclude<GateStatus, "TIMEOUT" | "CONFLICT"> {
   return raw === "OK" || raw === "ERROR" || raw === "WARN" ? raw : "NONE";
 }
 
@@ -122,13 +122,16 @@ export interface WaitForGateOptions {
   ledger: Ledger;
   /** Unit that owns the PR; only used to attribute a NEEDS_YOU event. Defaults to `pr-<pr>`. */
   unitId?: string;
+  /** Asked once per poll; a conflicting PR runs no CI, so Sonar would never analyze it. */
+  isConflicting?: () => Promise<boolean>;
 }
 
 /**
  * Wait until Sonar has analyzed exactly `headSha` for the PR, then read the gate verdict.
  * A verdict is never trusted before the PR's analyzed commit equals `headSha`, and it is
  * re-checked afterwards so a push that lands mid-read cannot leak an older verdict.
- * On timeout the receipt has status `TIMEOUT`, `NEEDS_YOU` is appended and no verdict is recorded.
+ * On timeout the receipt has status `TIMEOUT`, and on a conflicting PR `CONFLICT`; either way
+ * `NEEDS_YOU` is appended and no verdict is recorded.
  */
 export async function waitForGate(opts: WaitForGateOptions): Promise<SonarReceipt> {
   const { sonar, projectKey, pr, headSha, now, sleep, ledger } = opts;
@@ -137,7 +140,23 @@ export async function waitForGate(opts: WaitForGateOptions): Promise<SonarReceip
   const deadline = now().getTime() + timeoutMs;
   let lastSeen = "no analysis yet";
 
+  const giveUp = (status: "TIMEOUT" | "CONFLICT", reason: string): SonarReceipt => {
+    const at = now().toISOString();
+    ledger.append({ type: "NEEDS_YOU", at, unitId: opts.unitId ?? `pr-${pr}`, reason });
+    return { pr, headSha, analyzedSha: "", status, conditions: [], at };
+  };
+
   for (;;) {
+    let conflicting = false;
+    try {
+      conflicting = (await opts.isConflicting?.()) ?? false;
+    } catch {
+      // Unknown for this poll: keep waiting for Sonar.
+    }
+    if (conflicting) {
+      return giveUp("CONFLICT", `PR #${pr} at ${headSha} conflicts with master; Sonar will not analyze it`);
+    }
+
     try {
       const analyzed = await analyzedShaOf(sonar, projectKey, pr);
       if (analyzed === headSha) {
@@ -187,12 +206,5 @@ export async function waitForGate(opts: WaitForGateOptions): Promise<SonarReceip
     await sleep(pollMs);
   }
 
-  const at = now().toISOString();
-  ledger.append({
-    type: "NEEDS_YOU",
-    at,
-    unitId: opts.unitId ?? `pr-${pr}`,
-    reason: `SonarQube gate for PR #${pr} at ${headSha} timed out after ${timeoutMs} ms (${lastSeen})`,
-  });
-  return { pr, headSha, analyzedSha: "", status: "TIMEOUT", conditions: [], at };
+  return giveUp("TIMEOUT", `SonarQube gate for PR #${pr} at ${headSha} timed out after ${timeoutMs} ms (${lastSeen})`);
 }

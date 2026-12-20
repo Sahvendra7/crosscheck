@@ -133,6 +133,9 @@ export function createStubGitHub(state: State): GitHubClient {
   const byNumber = (n: number): string => `stubgh:pr:${n}`;
   return {
     async push() {},
+    async mergeState() {
+      return "MERGEABLE" as const;
+    },
     async findOpenPr(head): Promise<PrRef | undefined> {
       const number = await state.get<number>(byHead(head));
       if (number === undefined) return undefined;

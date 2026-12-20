@@ -78,9 +78,15 @@ export interface WorktreeInfo {
 export interface CreateWorktreeOptions {
   repoDir: string;
   unitId: string;
+  /** An `origin/<branch>` ref is fetched before a new branch is created from it. */
   baseRef?: string;
   exec: Exec;
 }
+
+const REMOTE_BASE = /^origin\/(.+)$/;
+
+/** The base could not be refreshed; its message is the unit's failure reason. */
+class FetchBaseError extends Error {}
 
 export async function createWorktree({
   repoDir,
@@ -97,7 +103,18 @@ export async function createWorktree({
   mkdirSync(join(repoDir, ".crosscheck", "worktrees"), { recursive: true });
   // An existing branch may hold a committed patch: check it out as it is, never reset it.
   const known = await exec("git", ["show-ref", "--verify", "--quiet", `refs/heads/${branch}`], { cwd: repoDir });
-  const target = known.code === 0 ? [path, branch] : ["-B", branch, path, baseRef];
+  let target = [path, branch];
+  if (known.code !== 0) {
+    const remoteBranch = REMOTE_BASE.exec(baseRef)?.[1];
+    target = ["-B", branch, path, baseRef];
+    if (remoteBranch !== undefined) {
+      // The clone's own refs only move on fetch: merges happen on GitHub.
+      const fetched = await exec("git", ["fetch", "--quiet", "origin", remoteBranch], { cwd: repoDir });
+      if (fetched.code !== 0) throw new FetchBaseError(`fetch_base_failed: ${fetched.stderr.trim()}`);
+      // A unit branch must not track the base branch.
+      target.unshift("--no-track");
+    }
+  }
   const res = await exec("git", ["worktree", "add", ...target], { cwd: repoDir });
   if (res.code !== 0) {
     throw new Error(`git worktree add failed (exit ${res.code}): ${res.stderr.trim()}`);
@@ -292,7 +309,8 @@ export async function runPatchUnit(options: RunPatchUnitOptions): Promise<PatchO
     try {
       wt = await createWorktree({ repoDir, unitId: unit.id, exec, ...base });
     } catch (err) {
-      return fail(`worktree_failed: ${err instanceof Error ? err.message : String(err)}`);
+      const message = err instanceof Error ? err.message : String(err);
+      return fail(err instanceof FetchBaseError ? message : `worktree_failed: ${message}`);
     }
 
     try {

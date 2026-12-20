@@ -428,6 +428,32 @@ describe("queueUnits", () => {
     expect(ledger.verifyChain().ok).toBe(true);
   });
 
+  it("queues only the units named by `only` and counts the rest as skipped", () => {
+    const policy = surveyTarget(specText, constantsText);
+    const queue = openUnitQueue(join(dir, "queue.db"));
+    const only = ["test:GET /api/websites/{websiteId}", "test:GET /api/teams/{teamId}"];
+    expect(queueUnits({ policy, ledger, queue, only })).toEqual({ queued: 2, deduped: 0, escalated: 13, skipped: 132 });
+    expect(queue.size()).toBe(2);
+    const queued = ledger.list({ type: "UNIT_QUEUED" }).map((e) => (e.event as { unitId: string }).unitId);
+    expect(queued.sort()).toEqual([...only].sort());
+    queue.close?.();
+  });
+
+  it("rejects an `only` id that matches no unit, queueing nothing", () => {
+    const policy = buildPolicy(
+      [op({}), op({ path: "/x/{issueId}", resource: "unknown:issueId" })],
+      roles,
+    );
+    const [known, escalated] = policy.rules.map((r) => `test:${r.id}`) as [string, string];
+    const queue = openUnitQueue(join(dir, "queue.db"));
+    for (const bad of ["test:GET /nope", escalated]) {
+      expect(() => queueUnits({ policy, ledger, queue, only: [known, bad] })).toThrow(`--only matches no unit: ${bad}`);
+    }
+    expect(queue.size()).toBe(0);
+    expect(ledger.list({ type: "UNIT_QUEUED" })).toEqual([]);
+    queue.close?.();
+  });
+
   it("counts escalated rules without queueing them, and defaults the clock", () => {
     const policy = buildPolicy(
       [op({}), op({ path: "/x/{issueId}", resource: "unknown:issueId" })],

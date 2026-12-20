@@ -1,5 +1,5 @@
 import { waitForGate, type SonarClient } from "./gatekeeper.js";
-import { mergeIfProven, openOrReuse, type GitHubClient } from "./integrator.js";
+import { BASE_BRANCH, mergeIfProven, openOrReuse, type GitHubClient } from "./integrator.js";
 import type { Ledger } from "./ledger.js";
 import { deleteUnitBranch, pruneWorktrees, runPatchUnit, type Exec } from "./patcher.js";
 import type { ProbeOverrides } from "./probe-request.js";
@@ -10,6 +10,9 @@ import type { TestRunner } from "./test-runner.js";
 
 /** PRs go to the fork, so the quality gate reads the fork's SonarQube project. */
 export const DEFAULT_SONAR_PROJECT = "Sahvendra7_umami";
+
+/** Units start from the fork's latest base: the clone's local branch never moves. */
+export const CREW_BASE_REF = `origin/${BASE_BRANCH}`;
 
 /** Binds the integrator's PR and merge functions to a GitHub client and the ledger. */
 export function createCrewIntegrator(opts: {
@@ -36,8 +39,10 @@ export function createCrewGate(opts: {
   sleep: (ms: number) => Promise<void>;
   pollMs?: number;
   timeoutMs?: number;
+  /** Lets the wait give up at once on a PR that conflicts with its base. */
+  gh?: Pick<GitHubClient, "mergeState">;
 }): CrewGate {
-  const { sonar, projectKey, ledger, now, sleep } = opts;
+  const { sonar, projectKey, ledger, now, sleep, gh } = opts;
   return {
     wait: ({ unitId, pr, headSha }) =>
       waitForGate({
@@ -49,6 +54,7 @@ export function createCrewGate(opts: {
         sleep,
         ledger,
         unitId,
+        ...(gh ? { isConflicting: async () => (await gh.mergeState(pr)) === "CONFLICTING" } : {}),
         ...(opts.pollMs !== undefined ? { pollMs: opts.pollMs } : {}),
         ...(opts.timeoutMs !== undefined ? { timeoutMs: opts.timeoutMs } : {}),
       }),
@@ -80,7 +86,7 @@ export function createCrewPatcher(opts: {
         lockedPaths: opts.lockedPaths ?? [],
         timeoutSec: opts.timeoutSec,
         ...(opts.ledger ? { ledger: opts.ledger } : {}),
-        ...(opts.baseRef !== undefined ? { baseRef: opts.baseRef } : {}),
+        baseRef: opts.baseRef ?? CREW_BASE_REF,
         ...(opts.resultDir !== undefined ? { resultDir: opts.resultDir } : {}),
         ...(opts.now ? { now: opts.now } : {}),
         ...(opts.testRunner ? { testRunner: opts.testRunner } : {}),

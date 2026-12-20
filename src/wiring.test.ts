@@ -58,6 +58,9 @@ describe("wiring and stubs", () => {
     let created = 0;
     const gh: GitHubClient = {
       async push() {},
+      async mergeState() {
+        return "MERGEABLE";
+      },
       async findOpenPr() {
         return undefined;
       },
@@ -124,6 +127,52 @@ describe("wiring and stubs", () => {
       sleep: async () => {},
     });
     expect((await gate.wait({ unitId: "u1", pr: 4, headSha: "abc" })).status).toBe("OK");
+  });
+
+  it("createCrewGate reports a PR that conflicts with master without waiting", async () => {
+    const asked: number[] = [];
+    let slept = 0;
+    const states = ["UNKNOWN", "CONFLICTING"] as const;
+    const gate = createCrewGate({
+      sonar: async () => ({ pullRequests: [] }),
+      projectKey: "p",
+      ledger,
+      now: () => new Date(0),
+      sleep: async () => void slept++,
+      gh: { mergeState: async (pr) => states[asked.push(pr) - 1] ?? "UNKNOWN" },
+    });
+    expect((await gate.wait({ unitId: "u1", pr: 4, headSha: "abc" })).status).toBe("CONFLICT");
+    expect(asked).toEqual([4, 4]);
+    expect(slept).toBe(1);
+  });
+
+  it("createCrewPatcher bases real units on a freshly fetched origin/master", async () => {
+    const calls: string[][] = [];
+    mkdirSync(join(dir, ".git"));
+    let fetchCode = 0;
+    const exec: Exec = async (_cmd, args) => {
+      calls.push(args);
+      if (args[0] === "rev-parse") return { code: 0, stdout: ".git\n", stderr: "" };
+      if (args[0] === "fetch") return { code: fetchCode, stdout: "", stderr: "offline\n" };
+      return { code: 1, stdout: "", stderr: "no git" };
+    };
+    const patcher = createCrewPatcher({ repoDir: dir, exec, timeoutSec: 5 });
+    const ladder: Ladder = {
+      run: async () => ({ kind: "paused", resumeAt: 1 }),
+      status: async () => ({ activeTierIndex: 0, cooldownUntil: {} }),
+      available: async () => false,
+    };
+    const patch = () => patcher.patch({ unit: { id: "test:x" }, rule: RULE, prompt: "p", ladder });
+
+    await patch();
+    expect(calls.map((args) => args[0])).toEqual(["rev-parse", "show-ref", "fetch", "worktree"]);
+    expect(calls[2]).toEqual(["fetch", "--quiet", "origin", "master"]);
+    expect(calls[3]?.at(-1)).toBe("origin/master");
+
+    calls.length = 0;
+    fetchCode = 128;
+    expect(await patch()).toEqual({ kind: "failed", reason: "fetch_base_failed: offline" });
+    expect(calls.map((args) => args[0])).not.toContain("worktree");
   });
 
   it("createCrewPatcher hands the unit to runPatchUnit with the per-call ladder", async () => {
@@ -322,6 +371,7 @@ describe("wiring and stubs", () => {
     expect(pr.headSha).toBe(stubSha("crosscheck/a"));
     expect(await gh.findOpenPr("crosscheck/a")).toEqual(pr);
     expect(await gh.getPr(pr.number)).toMatchObject({ merged: false, state: "OPEN" });
+    expect(await gh.mergeState(pr.number)).toBe("MERGEABLE");
     expect((await gh.merge(pr.number, { sha: pr.headSha })).mergeSha).toBe(stubSha(`merge-${pr.number}`));
     expect(await gh.getPr(pr.number)).toMatchObject({ merged: true });
     expect(await gh.findOpenPr("crosscheck/a")).toBeUndefined();

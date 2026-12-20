@@ -18,7 +18,11 @@ export interface PrState extends PrRef {
   state: string;
 }
 
+/** Whether the PR merges cleanly into its base; `UNKNOWN` while GitHub has not decided. */
+export type MergeState = "MERGEABLE" | "CONFLICTING" | "UNKNOWN";
+
 export interface GitHubClient {
+  mergeState(pr: number): Promise<MergeState>;
   findOpenPr(head: string): Promise<PrRef | undefined>;
   createPr(args: { head: string; base: string; title: string; body: string }): Promise<PrRef>;
   getPr(number: number): Promise<PrState>;
@@ -106,6 +110,16 @@ export function createGhClient({
   };
 
   return {
+    async mergeState(pr) {
+      const res = await exec(
+        "gh",
+        ["pr", "view", String(pr), "--repo", repo, "--json", "mergeable", "--jq", ".mergeable"],
+        { cwd },
+      );
+      const state = res.code === 0 ? res.stdout.trim() : "";
+      return state === "MERGEABLE" || state === "CONFLICTING" ? state : "UNKNOWN";
+    },
+
     async findOpenPr(head) {
       const out = await run("gh", [
         "pr", "list", "--repo", repo, "--head", head, "--base", base, "--state", "open",

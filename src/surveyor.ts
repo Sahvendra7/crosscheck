@@ -402,25 +402,44 @@ export interface QueueUnitsInput {
   ledger: Ledger;
   queue: WorkQueue;
   now?: () => Date;
+  /** Queue only these unit ids. An id that matches no unit is an error and nothing is queued. */
+  only?: readonly string[];
 }
 
 export interface QueueCounts {
   queued: number;
   deduped: number;
   escalated: number;
+  /** Units left out by `only`; set only when it was given. */
+  skipped?: number;
 }
 
+const isEscalated = ({ expect: e }: PolicyRule): boolean =>
+  e.owner === "escalate" || e.collaborator === "escalate" || e.hostile === "escalate";
+
+const testUnitId = (rule: PolicyRule): string => `test:${rule.id}`;
+
 /** Enqueue one test unit per rule. Escalated rules are counted, never queued. */
-export function queueUnits({ policy, ledger, queue, now = () => new Date() }: QueueUnitsInput): QueueCounts {
+export function queueUnits({ policy, ledger, queue, now = () => new Date(), only }: QueueUnitsInput): QueueCounts {
   const counts: QueueCounts = { queued: 0, deduped: 0, escalated: 0 };
+  const wanted = only ? new Set(only) : undefined;
+  if (wanted) {
+    const units = new Set(policy.rules.filter((rule) => !isEscalated(rule)).map(testUnitId));
+    const unknown = [...wanted].filter((id) => !units.has(id));
+    if (unknown.length > 0) throw new Error(`--only matches no unit: ${unknown.join(", ")}`);
+    counts.skipped = 0;
+  }
   for (const rule of policy.rules) {
-    const e = rule.expect;
-    if (e.owner === "escalate" || e.collaborator === "escalate" || e.hostile === "escalate") {
+    if (isEscalated(rule)) {
       counts.escalated++;
       continue;
     }
+    if (wanted && !wanted.has(testUnitId(rule))) {
+      counts.skipped = (counts.skipped ?? 0) + 1;
+      continue;
+    }
     const { item, deduped } = queue.enqueue({
-      idempotencyKey: `test:${rule.id}`,
+      idempotencyKey: testUnitId(rule),
       kind: "test",
       payload: { ruleId: rule.id, resource: rule.resource, action: rule.action },
     });

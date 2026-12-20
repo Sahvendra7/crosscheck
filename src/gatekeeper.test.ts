@@ -177,6 +177,48 @@ describe("gatekeeper", () => {
     expect(ledger.list({ type: "GATE_VERDICT" })).toEqual([]);
   });
 
+  it("returns CONFLICT at once, with NEEDS_YOU and no verdict", async () => {
+    const clock = fakeClock();
+    const sleep = vi.fn(clock.sleep);
+    const sonar = vi.fn(async () => listBody(NEW));
+    const receipt = await waitForGate({
+      sonar, projectKey: KEY, pr: 7, headSha: NEW, now: clock.now, sleep, ledger,
+      unitId: "test:r1", isConflicting: async () => true,
+    });
+    expect(receipt).toEqual({
+      pr: 7, headSha: NEW, analyzedSha: "", status: "CONFLICT", conditions: [], at: "2026-01-01T00:00:00.000Z",
+    });
+    expect(sleep).not.toHaveBeenCalled();
+    expect(sonar).not.toHaveBeenCalled();
+    expect(ledger.list({ type: "GATE_VERDICT" })).toEqual([]);
+    expect(ledger.list({ type: "NEEDS_YOU" }).map((e) => e.event)).toEqual([
+      expect.objectContaining({
+        unitId: "test:r1",
+        reason: `PR #7 at ${NEW} conflicts with master; Sonar will not analyze it`,
+      }),
+    ]);
+  });
+
+  it("ignores a failing conflict check for that poll only", async () => {
+    const clock = fakeClock();
+    const isConflicting = vi.fn(async () => {
+      throw new Error("gh down");
+    });
+    const sonar: SonarClient = async (path) =>
+      path.startsWith("/api/project_pull_requests/list") ? listBody(NEW) : { projectStatus: { status: "OK" } };
+    const ok = await waitForGate({
+      sonar, projectKey: KEY, pr: 7, headSha: NEW, now: clock.now, sleep: clock.sleep, ledger, isConflicting,
+    });
+    expect(ok.status).toBe("OK");
+
+    const timedOut = await waitForGate({
+      sonar: async () => listBody(OLD), projectKey: KEY, pr: 7, headSha: NEW, now: clock.now, sleep: clock.sleep,
+      ledger, isConflicting, pollMs: 500, timeoutMs: 1000,
+    });
+    expect(timedOut.status).toBe("TIMEOUT");
+    expect(isConflicting).toHaveBeenCalledTimes(4);
+  });
+
   it("maps issues, tolerating missing fields", async () => {
     let seen = "";
     const sonar: SonarClient = async (path) => {

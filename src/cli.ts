@@ -38,7 +38,8 @@ import {
 } from "./wiring.js";
 
 const USAGE = `crosscheck <command>
-  survey --spec <openapi.json> --roles <constants.ts> --out <dir> [--db <file>]
+  survey --spec <openapi.json> --roles <constants.ts> --out <dir> [--db <file>] [--only <unitId>]...
+         (--only queues just the named units, e.g. "test:GET /api/websites/{websiteId}")
   run    --db <file> --policy <file> --policy-sha <sha> [--stub-tirion] [--max-units N]
          [--stop-at <iso time>] [--repo <fork checkout>] [--lock <path>]... [--umami-url <url>] [--sonar-project <key>]
          [--spec <openapi.json>] (live probes build valid requests from the spec)
@@ -64,6 +65,7 @@ const OPTIONS = {
   repo: { type: "string" },
   lock: { type: "string", multiple: true },
   rule: { type: "string", multiple: true },
+  only: { type: "string", multiple: true },
   limit: { type: "string" },
   "admin-user": { type: "string" },
   "umami-url": { type: "string" },
@@ -107,11 +109,12 @@ function survey(values: Values): number {
   const ledger = openLedger(db);
   const queue = openUnitQueue(db);
   try {
-    const counts = queueUnits({ policy, ledger, queue });
+    const counts = queueUnits({ policy, ledger, queue, ...(values.only ? { only: values.only } : {}) });
     console.log(`policy: ${join(out, "policy.json")}`);
     console.log(`policy sha256: ${sha}`);
     console.log(`db: ${db}`);
     console.log(`units: ${counts.queued} queued, ${counts.deduped} already queued, ${counts.escalated} escalated`);
+    if (counts.skipped !== undefined) console.log(`skipped by --only: ${counts.skipped}`);
   } finally {
     queue.close?.();
     ledger.close();
@@ -165,6 +168,7 @@ async function run(values: Values): Promise<number> {
       const adminUser = process.env["UMAMI_ADMIN_USER"];
       const adminPassword = process.env["UMAMI_ADMIN_PASSWORD"];
       if (!adminUser || !adminPassword) throw new Error("set UMAMI_ADMIN_USER and UMAMI_ADMIN_PASSWORD");
+      const gh = createGhClient({ repo: FORK_REPO, exec: execReal, cwd: repo });
       const umamiUrl = values["umami-url"] ?? "http://localhost:3100";
       const client = createFetchClient(umamiUrl);
       const resetCmd = process.env["CROSSCHECK_RESET_CMD"];
@@ -202,11 +206,9 @@ async function run(values: Values): Promise<number> {
           ledger,
           now: nowDate,
           sleep: (ms) => sleep(ms),
+          gh,
         }),
-        integrator: createCrewIntegrator({
-          gh: createGhClient({ repo: FORK_REPO, exec: execReal, cwd: repo }),
-          ledger,
-        }),
+        integrator: createCrewIntegrator({ gh, ledger }),
       };
     }
 
