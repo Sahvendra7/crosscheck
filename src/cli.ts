@@ -21,7 +21,7 @@ import { openState } from "./state.js";
 import { createPlaywrightTestRunner } from "./test-runner.js";
 import {
   createStubGate,
-  createStubGitHub,
+  createStubIntegrator,
   createStubPatcher,
   createStubProber,
   createStubSpawn,
@@ -43,7 +43,8 @@ const USAGE = `crosscheck <command>
   run    --db <file> --policy <file> --policy-sha <sha> [--stub-tirion] [--max-units N]
          [--stop-at <iso time>] [--repo <fork checkout>] [--lock <path>]... [--umami-url <url>] [--sonar-project <key>]
          [--spec <openapi.json>] (live probes build valid requests from the spec)
-         (default sonar project: Sahvendra7_umami)
+         (default sonar project: Sahvendra7_umami; SONAR_TOKEN, if set, authenticates the Sonar reads)
+         [--seed-sonar-red] (live demo: adds a known Sonar bug to the first patched unit, then fixes it)
   probe  --policy <file> --policy-sha <sha> --spec <openapi.json> --umami-url <url> [--admin-user admin] [--limit N] [--rule <id>]...
          [--json <file>] (writes every probe outcome as evidence)
          (local only: localhost, 127.0.0.1 or [::1]; admin password from CROSSCHECK_ADMIN_PASSWORD)
@@ -62,6 +63,7 @@ const OPTIONS = {
   "stub-tirion": { type: "boolean" },
   "max-units": { type: "string" },
   "stop-at": { type: "string" },
+  "seed-sonar-red": { type: "boolean" },
   repo: { type: "string" },
   lock: { type: "string", multiple: true },
   rule: { type: "string", multiple: true },
@@ -136,6 +138,8 @@ async function run(values: Values): Promise<number> {
   const maxUnits = parseMaxUnits(values);
   const stopAt = values["stop-at"] !== undefined ? Date.parse(values["stop-at"]) : undefined;
   if (stopAt !== undefined && Number.isNaN(stopAt)) throw new Error("--stop-at is not a valid time");
+  const seedSonarRed = values["seed-sonar-red"] === true;
+  if (seedSonarRed && stub) throw new Error("--seed-sonar-red needs a live run: the stub gate never goes red");
 
   const ledger = openLedger(db);
   const state = openState(db);
@@ -152,7 +156,6 @@ async function run(values: Values): Promise<number> {
 
     let deps;
     if (stub) {
-      const gh = createStubGitHub(state);
       deps = {
         prober: createStubProber(ledger),
         patcher: createStubPatcher({
@@ -161,7 +164,7 @@ async function run(values: Values): Promise<number> {
           testRunner: createStubTestRunner(ledger),
         }),
         gate: createStubGate(ledger),
-        integrator: createCrewIntegrator({ gh, ledger }),
+        integrator: createStubIntegrator(state, ledger),
       };
     } else {
       const repo = safePath(values.repo ?? ".");
@@ -201,7 +204,7 @@ async function run(values: Values): Promise<number> {
           testRunner: createPlaywrightTestRunner({ exec: execReal, baseUrl: umamiUrl, state, ledger }),
         }),
         gate: createCrewGate({
-          sonar: createSonarClient(),
+          sonar: createSonarClient(undefined, fetch, process.env["SONAR_TOKEN"]),
           projectKey: values["sonar-project"] ?? DEFAULT_SONAR_PROJECT,
           ledger,
           now: nowDate,
@@ -225,6 +228,7 @@ async function run(values: Values): Promise<number> {
       ...(stub ? {} : { lessons: new LessonsMemory(join(dirname(db), "lessons")) }),
       ...(maxUnits !== undefined ? { maxUnits } : {}),
       ...(stopAt !== undefined ? { stopAt } : {}),
+      ...(seedSonarRed ? { seedSonarRed } : {}),
     });
     console.log(`run ${result.runId} finished: ${result.reason} ${JSON.stringify(result.counts)}`);
     return 0;

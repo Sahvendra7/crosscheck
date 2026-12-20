@@ -32,6 +32,22 @@ describe("verifyRun", () => {
   });
   const merged: LedgerEvent = { type: "MERGED", at: AT, unitId: "u1", pr: 5, mergeSha: "m" };
 
+  it("accepts a merge after a Sonar fix-up: red first head, certificate and verdict for the final one", () => {
+    const red: LedgerEvent = { type: "GATE_VERDICT", at: AT, pr: 5, headSha: "a", analyzedSha: "a", status: "ERROR" };
+    const step = { at: AT, unitId: "u1", pr: 5, fromSha: "a" };
+    seed([
+      { type: "PR_OPENED", at: AT, unitId: "u1", number: 5, headSha: "a" },
+      red,
+      { type: "SONAR_FIXUP_STARTED", ...step, conditions: [], issues: [] },
+      { type: "SONAR_FIXUP_PUSHED", ...step, headSha: "b" },
+      gate(5, "b"),
+      { type: "SONAR_FIXUP_PASSED", ...step, headSha: "b" },
+      cert(5, "b"),
+      merged,
+    ]);
+    expect(verifyRun(db)).toMatchObject({ ok: true, duplicatePrs: [], uncertifiedMerges: [] });
+  });
+
   it("accepts a merge with an earlier ok certificate for the gated head", () => {
     seed([gate(5, "a"), cert(5, "a"), merged]);
     expect(verifyRun(db)).toMatchObject({ ok: true, uncertifiedMerges: [] });

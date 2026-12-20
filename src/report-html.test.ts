@@ -227,6 +227,32 @@ describe("renderHtmlReport", () => {
     expect(html).not.toContain("<a ");
   });
 
+  it("shows the Sonar fix-ups with the seeded label and drops the resolved red verdict from Needs you", () => {
+    const to = "c3".repeat(20);
+    const step = { at: at(5), unitId: "u1", pr: 12, fromSha: HEAD };
+    const issue = { rule: "ts:<S1>", severity: "MAJOR", type: "BUG", message: "m", component: "c", line: 1 };
+    const html = seed([
+      { type: "SONAR_RED_SEEDED", at: at(1), unitId: "u1", branch: "b", headSha: HEAD, file: "f" },
+      { type: "PR_OPENED", at: at(2), unitId: "u1", number: 12, headSha: HEAD },
+      { type: "GATE_VERDICT", at: at(3), pr: 12, headSha: HEAD, analyzedSha: HEAD, status: "ERROR" },
+      { type: "SONAR_FIXUP_STARTED", ...step, conditions: [], issues: [issue] },
+      { type: "SONAR_FIXUP_PUSHED", ...step, headSha: to },
+      { type: "GATE_VERDICT", at: at(6), pr: 12, headSha: to, analyzedSha: to, status: "OK" },
+      { type: "SONAR_FIXUP_PASSED", ...step, headSha: to },
+    ]);
+    const section = html.split("<h2>Sonar fix-ups (red → green)</h2>")[1]?.split("</section>")[0] ?? "";
+    expect(section).toContain("<td>u1 (seeded red (demo))</td>");
+    expect(section).toContain("a1a1a1a1</code> → <code");
+    expect(section).toContain("<td>ts:&lt;S1&gt;</td><td>passed</td>");
+    expect(kpi(html, "Sonar fix-ups")).toBe("1");
+    expect(kpi(html, "Sonar fix-ups passed")).toBe("1");
+    expect(html).not.toContain("<td>Sonar not OK</td>");
+  });
+
+  it("says when there were no Sonar fix-ups", () => {
+    expect(seed(fixture)).toContain('<p class="empty">No Sonar fix-ups this run.</p>');
+  });
+
   it("escapes hostile ledger strings and emits no script or foreign URL", () => {
     const hostile = `<script src="http://evil.example/x.js">alert('&')</script>`;
     const html = seed([

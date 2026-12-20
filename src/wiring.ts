@@ -1,7 +1,7 @@
 import { waitForGate, type SonarClient } from "./gatekeeper.js";
 import { BASE_BRANCH, mergeIfProven, openOrReuse, type GitHubClient } from "./integrator.js";
 import type { Ledger } from "./ledger.js";
-import { deleteUnitBranch, pruneWorktrees, runPatchUnit, type Exec } from "./patcher.js";
+import { deleteUnitBranch, pruneWorktrees, runPatchUnit, seedUnitCommit, type Exec } from "./patcher.js";
 import type { ProbeOverrides } from "./probe-request.js";
 import { probeRule, type HttpClient, type SeedResult } from "./prober.js";
 import type { CrewGate, CrewIntegrator, CrewPatcher, CrewProber } from "./run.js";
@@ -27,6 +27,10 @@ export function createCrewIntegrator(opts: {
     openPr: (input) => openOrReuse({ gh, ledger, ...input, ...now }),
     merge: (input) =>
       mergeIfProven({ gh, ledger, ...input, autoMergeFixes: opts.autoMergeFixes ?? false, ...now }),
+    pushFixup: async ({ pr, branch, headSha }) => {
+      await gh.push(branch);
+      return { number: pr, headSha };
+    },
   };
 }
 
@@ -76,8 +80,11 @@ export function createCrewPatcher(opts: {
   return {
     prune: () => pruneWorktrees(opts.repoDir, opts.exec),
     dropBranch: (unitId) => deleteUnitBranch(opts.repoDir, unitId, opts.exec),
-    patch: ({ unit, prompt, ladder }) =>
+    seedCommit: ({ unitId }) =>
+      seedUnitCommit({ repoDir: opts.repoDir, unitId, exec: opts.exec, baseRef: opts.baseRef ?? CREW_BASE_REF }),
+    patch: ({ unit, prompt, ladder, fixup }) =>
       runPatchUnit({
+        ...(fixup ? { recordFailure: false } : {}),
         unit,
         repoDir: opts.repoDir,
         ladder,

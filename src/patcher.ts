@@ -1,7 +1,7 @@
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
-import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
 import { LocalSandbox, SubagentSupervisor, createShellSubagentProfile } from "@future-agi/omega-core";
 import { buildSandboxEnv, SECRET_ENV } from "./child-env.js";
 import { compareCodePoints } from "./compare.js";
@@ -247,6 +247,46 @@ export function createSandboxedSpawn(options: SandboxedSpawnOptions): SpawnTirio
   };
 }
 
+export const SONAR_DRILL_FILE = "src/lib/crosscheck-sonar-drill.ts";
+
+const SONAR_DRILL_SOURCE = `// Seeded by \`crosscheck run --seed-sonar-red\` to prove the red -> green fix-up loop.
+export function crosscheckSonarDrill(flag: boolean, n: number): number {
+  if (n > 0 && n > 0) return flag ? 1 : 1;
+  return 0;
+}
+`;
+
+export interface SeededCommit {
+  branch: string;
+  headSha: string;
+  file: string;
+}
+
+/**
+ * Demo only: commits a known Sonar bug on top of the unit's branch. Running it again adds nothing and
+ * reports the same head.
+ */
+export async function seedUnitCommit(options: CreateWorktreeOptions): Promise<SeededCommit> {
+  const { repoDir, unitId, exec } = options;
+  const wt = await createWorktree(options);
+  const git = async (...args: string[]): Promise<string> => {
+    const res = await exec("git", ["-C", wt.path, ...args], { cwd: wt.path });
+    if (res.code !== 0) throw new Error(`git ${args[0]} failed (exit ${res.code}): ${(res.stderr || res.stdout).trim()}`);
+    return res.stdout.trim();
+  };
+  try {
+    mkdirSync(dirname(join(wt.path, SONAR_DRILL_FILE)), { recursive: true });
+    writeFileSync(join(wt.path, SONAR_DRILL_FILE), SONAR_DRILL_SOURCE);
+    await git("add", "--", SONAR_DRILL_FILE);
+    if ((await git("status", "--porcelain", "--", SONAR_DRILL_FILE)) !== "") {
+      await git("commit", "-m", `crosscheck(${unitId}): seed a Sonar bug (demo)`);
+    }
+    return { branch: wt.branch, headSha: await git("rev-parse", "HEAD"), file: SONAR_DRILL_FILE };
+  } finally {
+    await removeWorktree(repoDir, wt.path, exec);
+  }
+}
+
 export interface PatchUnit {
   id: string;
   kind?: "test" | "fix";
@@ -267,6 +307,8 @@ export interface RunPatchUnitOptions {
   now?: () => Date;
   /** Runs the touched spec files before anything is committed. Without it a test unit cannot merge. */
   testRunner?: TestRunner;
+  /** `false` leaves a failure out of the ledger: a failed Sonar fix-up holds the unit instead of failing it. */
+  recordFailure?: boolean;
 }
 
 export type PatchOutcome =
@@ -294,7 +336,9 @@ export async function runPatchUnit(options: RunPatchUnitOptions): Promise<PatchO
   const { unit, repoDir, exec } = options;
   const now = options.now ?? (() => new Date());
   const fail = (reason: string): PatchOutcome => {
-    options.ledger?.append({ type: "UNIT_FAILED", at: now().toISOString(), unitId: unit.id, reason });
+    if (options.recordFailure !== false) {
+      options.ledger?.append({ type: "UNIT_FAILED", at: now().toISOString(), unitId: unit.id, reason });
+    }
     return { kind: "failed", reason };
   };
 

@@ -13,6 +13,7 @@ import { openState, type State } from "./state.js";
 import {
   createStubGate,
   createStubGitHub,
+  createStubIntegrator,
   createStubPatcher,
   createStubProber,
   createStubSpawn,
@@ -89,6 +90,50 @@ describe("wiring and stubs", () => {
     expect(held.kind).toBe("held");
     const merged = await integrator.merge({ unitId: "u", pr: pr.number, certificate, receipt, kind: "test" });
     expect(merged).toEqual({ kind: "merged", mergeSha: "m1" });
+  });
+
+  it("createCrewIntegrator pushes a fix-up to the same PR without recording a second one", async () => {
+    const pushes: string[] = [];
+    const gh = { ...createStubGitHub(state), push: async (branch: string) => void pushes.push(branch) };
+    const integrator = createCrewIntegrator({ gh, ledger });
+    expect(await integrator.pushFixup({ unitId: "u", pr: 4, branch: "crosscheck/u", headSha: "new" })).toEqual({
+      number: 4,
+      headSha: "new",
+    });
+    expect(pushes).toEqual(["crosscheck/u"]);
+    expect(ledger.list({ type: "PR_OPENED" })).toEqual([]);
+  });
+
+  it("stub integrator moves the stub PR's head when a fix-up is pushed", async () => {
+    const integrator = createStubIntegrator(state, ledger);
+    const pr = await integrator.openPr({ unitId: "u", branch: "crosscheck/u", title: "t", body: "b" });
+    await integrator.pushFixup({ unitId: "u", pr: pr.number, branch: "crosscheck/u", headSha: "new" });
+    expect(await createStubGitHub(state).getPr(pr.number)).toMatchObject({ headSha: "new" });
+    await expect(integrator.pushFixup({ unitId: "u", pr: 1, branch: "b", headSha: "h" })).resolves.toMatchObject({
+      number: 1,
+    });
+  });
+
+  it("createCrewPatcher leaves a failed fix-up out of the ledger and can seed a commit", async () => {
+    const calls: string[] = [];
+    mkdirSync(join(dir, ".git"));
+    const exec: Exec = async (_cmd, args) => {
+      calls.push(args.join(" "));
+      if (args[0] === "rev-parse") return { code: 0, stdout: ".git\n", stderr: "" };
+      return { code: 1, stdout: "", stderr: "no git" };
+    };
+    const patcher = createCrewPatcher({ repoDir: dir, exec, timeoutSec: 5, ledger });
+    const ladder: Ladder = {
+      run: async () => ({ kind: "paused", resumeAt: 1 }),
+      status: async () => ({ activeTierIndex: 0, cooldownUntil: {} }),
+      available: async () => false,
+    };
+    const out = await patcher.patch({ unit: { id: "test:x" }, rule: RULE, prompt: "p", ladder, fixup: true });
+    expect(out).toMatchObject({ kind: "failed" });
+    expect(ledger.list({ type: "UNIT_FAILED" })).toEqual([]);
+    await expect(patcher.seedCommit?.({ unitId: "test:x", branch: "b" })).rejects.toThrow("fetch_base_failed: no git");
+    // With no unit branch yet, the seed starts from the freshly fetched base, like a patch.
+    expect(calls.at(-1)).toBe("fetch --quiet origin master");
   });
 
   it("defaults the Sonar project to the fork's, not the CrossCheck repo's", () => {

@@ -212,6 +212,33 @@ describe("renderMorningReport", () => {
     expect(md).not.toContain("#3 for");
   });
 
+  it("says when there were no Sonar fix-ups", () => {
+    expect(renderMorningReport(db)).toContain("## Sonar fix-ups (red → green)\n\nNo Sonar fix-ups this run.\n");
+  });
+
+  it("lists each fix-up with its heads, rules, outcome and the seeded label", () => {
+    const issue = { rule: "ts:S1764", severity: "MAJOR", type: "BUG", message: "m", component: "c", line: 1 };
+    const start = (unitId: string, pr: number, issues = [issue, issue]): LedgerEvent => ({
+      type: "SONAR_FIXUP_STARTED", at: at(1), unitId, pr, fromSha: "1111111111", conditions: [], issues,
+    });
+    seed([
+      { type: "SONAR_RED_SEEDED", at: at(0), unitId: "u1", branch: "b", headSha: "1111111111", file: "f" },
+      { type: "PR_OPENED", at: at(0), unitId: "u1", number: 5, headSha: "1111111111" },
+      start("u1", 5),
+      { type: "SONAR_FIXUP_PUSHED", at: at(2), unitId: "u1", pr: 5, fromSha: "1111111111", headSha: "2222222222" },
+      { type: "SONAR_FIXUP_PASSED", at: at(3), unitId: "u1", pr: 5, fromSha: "1111111111", headSha: "2222222222" },
+      start("u2", 6, []),
+      { type: "SONAR_FIXUP_FAILED", at: at(4), unitId: "u2", pr: 6, fromSha: "1111111111", reason: "gate ERROR\non x" },
+      start("u3", 7),
+    ]);
+    const md = renderMorningReport(db);
+    expect(md).toContain("- sonarFixups: 3\n- sonarFixupsPassed: 1\n");
+    expect(md).toContain("- #5 for `u1`: `11111111` → `22222222`, rules: `ts:S1764`, passed (seeded red (demo))\n");
+    expect(md).toContain("- #6 for `u2`: `11111111` → —, rules: none listed, failed: gate ERROR on x\n");
+    expect(md).toContain("- #7 for `u3`: `11111111` → —, rules: `ts:S1764`, not finished\n");
+    expect(md).toContain("#5 for `u1` at `1111111111` (seeded red (demo))");
+  });
+
   it("shows a broken chain", () => {
     seed([
       { type: "UNIT_QUEUED", at: at(0), unitId: "u1" },

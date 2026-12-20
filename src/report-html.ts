@@ -4,7 +4,15 @@
  */
 import { FORK_REPO } from "./integrator.js";
 import { openLedger, type LedgerEvent } from "./ledger.js";
-import { collectLessons, distinctBreaches, findStubs } from "./report.js";
+import {
+  collectFixups,
+  collectLessons,
+  distinctBreaches,
+  findStubs,
+  NO_FIXUPS,
+  SEEDED_LABEL,
+  seededUnits,
+} from "./report.js";
 import { verifyRun, type VerifyResult } from "./verify.js";
 
 type Of<T extends LedgerEvent["type"]> = Extract<LedgerEvent, { type: T }>;
@@ -154,7 +162,19 @@ export function renderHtmlReport(dbPath: string): string {
 
   const stubs = findStubs(events);
   const isStub = (unitId: string | undefined): boolean => unitId !== undefined && stubs.units.has(unitId);
-  const unitCell = (unitId: string | undefined): string => `${text(unitId)}${isStub(unitId) ? " (stub)" : ""}`;
+  const seeded = seededUnits(events);
+  const unitCell = (unitId: string | undefined): string =>
+    `${text(unitId)}${isStub(unitId) ? " (stub)" : ""}${
+      unitId !== undefined && seeded.has(unitId) ? ` (${SEEDED_LABEL})` : ""
+    }`;
+  const fixups = collectFixups(events);
+  const fixupRows = fixups.map((f) => [
+    !isStub(f.unitId) && isPrNumber(f.pr) ? link(`${GITHUB}/pull/${f.pr}`, `#${f.pr}`) : `#${text(f.pr)}`,
+    unitCell(f.unitId),
+    `${shaCell(f.fromSha, false)} → ${shaCell(f.headSha, false)}`,
+    text(f.rules.join(", ")),
+    text(f.outcome),
+  ]);
 
   // Run window: the last run is finished only if a RUN_FINISHED follows its RUN_STARTED in the ledger.
   const first = of("RUN_STARTED")[0];
@@ -179,6 +199,8 @@ export function renderHtmlReport(dbPath: string): string {
     ["Breaches found", count(of("PROBE_RESULT").length > 0, distinctBreaches(events, stubs.units).length)],
     ["PRs opened", count(hasPrData, new Set(of("PR_OPENED").map((e) => e.number)).size)],
     ["PRs merged", count(hasPrData, new Set(of("MERGED").map((e) => e.pr)).size)],
+    ["Sonar fix-ups", count(hasPrData, fixups.length)],
+    ["Sonar fix-ups passed", count(hasPrData, fixups.filter((f) => f.passed).length)],
   ];
 
   const testRuns = new Map(of("TEST_RUN").map((e) => [e.unitId, e]));
@@ -256,8 +278,10 @@ export function renderHtmlReport(dbPath: string): string {
   }
   for (const pr of verify.uncertifiedMerges) need("Uncertified merge", escapeHtml(pr), "no ok certificate for the gated head");
   for (const failure of verifyFailures(verify)) need("Verify failure", "ledger", escapeHtml(failure));
+  // A red verdict that a fix-up turned green no longer needs anyone.
+  const fixed = new Set(of("SONAR_FIXUP_PASSED").map((e) => JSON.stringify([e.pr, e.fromSha])));
   for (const g of of("GATE_VERDICT")) {
-    if (g.status !== "OK") need("Sonar not OK", `PR #${text(g.pr)}`, `${text(g.status)} at ${shaCell(g.headSha, false)}`);
+    if (g.status !== "OK" && !fixed.has(JSON.stringify([g.pr, g.headSha]))) need("Sonar not OK", `PR #${text(g.pr)}`, `${text(g.status)} at ${shaCell(g.headSha, false)}`);
   }
 
   const banner =
@@ -292,6 +316,10 @@ ${section(
     prRows,
     DASH,
   ),
+)}
+${section(
+  "Sonar fix-ups (red → green)",
+  table(["PR", "Unit", "From → head", "Issue rules", "Outcome"], fixupRows, NO_FIXUPS),
 )}
 ${section(
   "Provider ladder",

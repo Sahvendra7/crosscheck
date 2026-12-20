@@ -12,6 +12,7 @@ import type { PatchOutcome } from "./patcher.js";
 import type { RuleOutcome, RuleVerdict } from "./prober.js";
 import {
   buildPrompt,
+  buildSonarFixupPrompt,
   runCrew,
   type CrewGate,
   type CrewIntegrator,
@@ -484,6 +485,323 @@ describe("runCrew", () => {
     const res = await runCrew(options());
     expect(res.counts).toMatchObject({ held: 1, merged: 0 });
     expect(gh.merges).toEqual([]);
+  });
+
+  describe("sonar fix-up round", () => {
+    const UNIT = `test:${RULE_A.id}`;
+    const BRANCH = `crosscheck/${UNIT}`;
+    const NEW_RUN = { command: "c2", newTests: ["t2"], verdict: "pass" as const };
+    const ISSUE = { rule: "ts:S1764", severity: "MAJOR", type: "BUG", message: "same\noperands", component: "src/a.ts", line: 3 };
+
+    let statuses: SonarReceipt["status"][];
+    let waited: string[];
+    let pushed: string[];
+    let fixupFlags: boolean[];
+    let seeded: string[];
+    /** What the second `patch` call of a unit returns. */
+    let fixupOutcome: PatchOutcome;
+
+    const fixPatcher: CrewPatcher = {
+      async patch({ unit, prompt, fixup }) {
+        patches.push(unit.id);
+        prompts.push(prompt);
+        fixupFlags.push(fixup === true);
+        return fixup ? fixupOutcome : patchScript(unit.id);
+      },
+      async seedCommit({ unitId, branch }) {
+        seeded.push(unitId);
+        return { branch, headSha: `seed-${unitId}`, file: "src/lib/crosscheck-sonar-drill.ts" };
+      },
+    };
+
+    const redGate: CrewGate = {
+      async wait({ pr, headSha }) {
+        gateHook();
+        const status = statuses.shift() ?? "OK";
+        waited.push(headSha);
+        const analyzedSha = status === "TIMEOUT" || status === "CONFLICT" ? "" : headSha;
+        const at = new Date(clock).toISOString();
+        ledger.append({ type: "GATE_VERDICT", at, pr, headSha, analyzedSha, status });
+        const red = status === "ERROR";
+        const conditions = red
+          ? [
+              { status: "ERROR", metricKey: "new_bugs", actualValue: "1", errorThreshold: "0" },
+              { status: "OK", metricKey: "new_coverage" },
+            ]
+          : [];
+        return { pr, headSha, analyzedSha, status, conditions, ...(red ? { issues: [ISSUE] } : {}), at };
+      },
+    };
+
+    /** The real integrator; pushing a fix-up also moves the fake PR's head, as GitHub would. */
+    function fixIntegrator(autoMergeFixes = false): CrewIntegrator {
+      const real = createCrewIntegrator({ gh, ledger, autoMergeFixes, now: () => new Date(clock) });
+      return {
+        ...real,
+        async pushFixup(input) {
+          pushed.push(input.headSha);
+          gh.prs.set(input.pr, { ...(gh.prs.get(input.pr) as PrState), headSha: input.headSha });
+          return real.pushFixup(input);
+        },
+      };
+    }
+
+    const run = (over: Partial<RunCrewOptions> = {}) =>
+      runCrew(options({ patcher: fixPatcher, gate: redGate, integrator: fixIntegrator(), ...over }));
+
+    const story = (): string[] =>
+      ledger
+        .list()
+        .map((e) => e.event)
+        .flatMap((e) => {
+          if (e.type === "GATE_VERDICT") return [`${e.type} ${e.status}`];
+          return e.type.startsWith("SONAR_") || e.type === "MERGED" ? [e.type] : [];
+        });
+
+    const crashOnce = (): (() => void) => {
+      let crashed = false;
+      return () => {
+        if (crashed) return;
+        crashed = true;
+        throw new Error("simulated SIGKILL");
+      };
+    };
+
+    beforeEach(() => {
+      statuses = ["ERROR", "OK"];
+      waited = [];
+      pushed = [];
+      fixupFlags = [];
+      seeded = [];
+      fixupOutcome = { kind: "ok", branch: BRANCH, headSha: "green", committed: true, testRun: NEW_RUN };
+    });
+
+    it("fixes a red gate once and merges with the new head and the new test run", async () => {
+      seed([RULE_A]);
+      const res = await run();
+      expect(res.counts).toMatchObject({ merged: 1, held: 0 });
+      expect(story()).toEqual([
+        "GATE_VERDICT ERROR",
+        "SONAR_FIXUP_STARTED",
+        "SONAR_FIXUP_PUSHED",
+        "GATE_VERDICT OK",
+        "SONAR_FIXUP_PASSED",
+        "MERGED",
+      ]);
+      const fromSha = `sha-${BRANCH}`;
+      expect(events("SONAR_FIXUP_STARTED")[0]).toMatchObject({
+        unitId: UNIT,
+        fromSha,
+        conditions: [{ metricKey: "new_bugs", actualValue: "1", errorThreshold: "0" }],
+        issues: [ISSUE],
+      });
+      expect(events("SONAR_FIXUP_PUSHED")[0]).toMatchObject({ fromSha, headSha: "green" });
+      expect(events("CERTIFICATE")).toEqual([
+        expect.objectContaining({ headSha: "green", certificate: expect.objectContaining({ testRun: NEW_RUN }) }),
+      ]);
+      expect(waited).toEqual([fromSha, "green"]);
+      expect(fixupFlags).toEqual([false, true]);
+      expect(prompts[1]).toContain("- ts:S1764 MAJOR src/a.ts:3 same operands");
+      expect(events("PR_OPENED")).toHaveLength(1);
+      expect(events("NEEDS_YOU")).toEqual([]);
+      expect(verifyRun(db).ok).toBe(true);
+    });
+
+    it("holds with NEEDS_YOU when the gate stays red, and never tries a second round", async () => {
+      statuses = ["ERROR", "ERROR"];
+      seed([RULE_A]);
+      const res = await run();
+      expect(res.counts).toMatchObject({ held: 1, merged: 0, done: 1, failed: 0 });
+      expect(events("SONAR_FIXUP_FAILED")).toEqual([expect.objectContaining({ reason: "gate ERROR on green" })]);
+      expect(events("NEEDS_YOU")).toHaveLength(1);
+      expect(events("UNIT_DONE")[0]).toMatchObject({ detail: { held: true } });
+      expect(events("MERGED")).toEqual([]);
+      await run();
+      expect(patches).toHaveLength(2);
+      expect(events("SONAR_FIXUP_STARTED")).toHaveLength(1);
+    });
+
+    const ok = { kind: "ok" as const, branch: BRANCH, headSha: "green", committed: true, testRun: NEW_RUN };
+    it.each<[string, PatchOutcome, string]>([
+      ["fails", { kind: "failed", reason: "generated_test_failed: t" }, "generated_test_failed: t"],
+      ["commits nothing", { ...ok, committed: false }, "no_changes: tirion produced no new commit"],
+      ["leaves the head where it was", { ...ok, headSha: `head-${UNIT}` }, "no_changes: tirion produced no new commit"],
+      ["has no passing test run", { kind: "ok", branch: BRANCH, headSha: "green", committed: true }, "test_run_not_pass"],
+    ])("holds the unit when the fix-up patch %s", async (_name, result, reason) => {
+      fixupOutcome = result;
+      seed([RULE_A]);
+      const res = await run();
+      expect(res.counts).toMatchObject({ held: 1, merged: 0, failed: 0 });
+      expect(events("SONAR_FIXUP_FAILED")).toEqual([expect.objectContaining({ reason })]);
+      expect(events("NEEDS_YOU")).toHaveLength(1);
+      expect(events("UNIT_FAILED")).toEqual([]);
+      expect(pushed).toEqual([]);
+      expect(waited).toHaveLength(1);
+      expect(gh.merges).toEqual([]);
+    });
+
+    it.each<SonarReceipt["status"]>(["TIMEOUT", "CONFLICT", "WARN", "NONE"])("holds a %s gate without a fix-up", async (status) => {
+      statuses = [status];
+      seed([RULE_A]);
+      const res = await run();
+      expect(res.counts).toMatchObject({ held: 1, merged: 0 });
+      expect(patches).toHaveLength(1);
+      expect(events("SONAR_FIXUP_STARTED")).toEqual([]);
+    });
+
+    it("re-probes a fix unit on the new head and holds it when the probe does not pass", async () => {
+      verdicts[RULE_A.id] = "breach";
+      fixupOutcome = { kind: "ok", branch: BRANCH, headSha: "green", committed: true };
+      let afterCalls = 0;
+      const flaky: CrewProber = {
+        async probe(r, phase) {
+          probes.push({ rule: r.id, phase });
+          const verdict = phase === "before" || ++afterCalls > 1 ? "breach" : "pass";
+          return outcome(r, verdict, "deny_allowed");
+        },
+      };
+      seed([RULE_A]);
+      const res = await run({ prober: flaky, integrator: fixIntegrator(true) });
+      expect(res.counts).toMatchObject({ held: 1, merged: 0 });
+      expect(events("SONAR_FIXUP_FAILED")).toEqual([expect.objectContaining({ reason: "after_probe breach on green" })]);
+      expect(waited).toHaveLength(1);
+    });
+
+    it("merges a fix unit after a passing after-probe on the new head", async () => {
+      verdicts[RULE_A.id] = "breach";
+      fixupOutcome = { kind: "ok", branch: BRANCH, headSha: "green", committed: true };
+      seed([RULE_A]);
+      const res = await run({ integrator: fixIntegrator(true) });
+      expect(res.counts).toMatchObject({ merged: 1 });
+      expect(probes.map((p) => p.phase)).toEqual(["before", "after", "after"]);
+    });
+
+    it("defers a paused fix-up and finishes the same round later", async () => {
+      fixupOutcome = { kind: "paused", resumeAt: T0 + 60_000 };
+      seed([RULE_A]);
+      expect((await run()).reason).toBe("providers_cooling_down");
+      clock = T0 + 60_001;
+      fixupOutcome = ok;
+      expect((await run()).counts).toMatchObject({ merged: 1 });
+      expect(events("SONAR_FIXUP_STARTED")).toHaveLength(1);
+      expect(waited).toEqual([`sha-${BRANCH}`, "green"]);
+    });
+
+    it("resumes after a crash that follows the fix-up push without a second fix-up", async () => {
+      let waits = 0;
+      const crash = crashOnce();
+      gateHook = () => {
+        if (++waits === 2) crash();
+      };
+      seed([RULE_A]);
+      await expect(run()).rejects.toThrow("simulated SIGKILL");
+      expect(events("SONAR_FIXUP_PUSHED")).toHaveLength(1);
+      const res = await run();
+      expect(res.counts).toMatchObject({ merged: 1, recovered: 1 });
+      expect(patches).toHaveLength(2);
+      expect(pushed).toEqual(["green"]);
+      expect(events("SONAR_FIXUP_STARTED")).toHaveLength(1);
+      expect(events("SONAR_FIXUP_PUSHED")).toHaveLength(1);
+      expect(verifyRun(db).ok).toBe(true);
+    });
+
+    it("resumes after a crash between the passed fix-up and the merge", async () => {
+      const crash = crashOnce();
+      const real = fixIntegrator();
+      const integrator: CrewIntegrator = {
+        ...real,
+        async merge(input) {
+          crash();
+          return real.merge(input);
+        },
+      };
+      seed([RULE_A]);
+      await expect(run({ integrator })).rejects.toThrow("simulated SIGKILL");
+      expect((await run({ integrator })).counts).toMatchObject({ merged: 1 });
+      expect(events("SONAR_FIXUP_PASSED")).toHaveLength(1);
+      expect(events("CERTIFICATE")[0]).toMatchObject({ headSha: "green" });
+      expect(waited).toHaveLength(2);
+    });
+
+    it("keeps a recorded fix-up failure after a crash, without patching again", async () => {
+      fixupOutcome = { kind: "failed", reason: "boom" };
+      const crash = crashOnce();
+      const append = ledger.append.bind(ledger);
+      const dying: Ledger = {
+        ...ledger,
+        append(event) {
+          if (event.type === "NEEDS_YOU") crash();
+          return append(event);
+        },
+      };
+      seed([RULE_A]);
+      await expect(run({ ledger: dying })).rejects.toThrow("simulated SIGKILL");
+      expect((await run()).counts).toMatchObject({ held: 1 });
+      expect(patches).toHaveLength(2);
+      expect(events("SONAR_FIXUP_FAILED")).toHaveLength(1);
+      expect(events("NEEDS_YOU")).toHaveLength(1);
+    });
+
+    it("seeds the demo bug once, on the first unit that commits, before its PR", async () => {
+      statuses = ["OK", "OK"];
+      seed([RULE_A, RULE_B]);
+      await run({ seedSonarRed: true });
+      expect(seeded).toHaveLength(1);
+      expect(events("SONAR_RED_SEEDED")).toEqual([
+        expect.objectContaining({
+          unitId: seeded[0],
+          headSha: `seed-${seeded[0]}`,
+          branch: `crosscheck/${seeded[0]}`,
+          file: "src/lib/crosscheck-sonar-drill.ts",
+        }),
+      ]);
+      const types = ledger.list().map((e) => e.event.type);
+      expect(types.indexOf("SONAR_RED_SEEDED")).toBeLessThan(types.indexOf("PR_OPENED"));
+    });
+
+    it("does not seed unless asked, and refuses a patcher that cannot seed", async () => {
+      seed([RULE_A]);
+      await expect(runCrew(options({ seedSonarRed: true }))).rejects.toThrow("can seed a commit");
+      await run();
+      expect(seeded).toEqual([]);
+    });
+
+    it("announces a failed seed and carries on with the unit", async () => {
+      statuses = ["OK"];
+      seed([RULE_A]);
+      const patcher: CrewPatcher = {
+        ...fixPatcher,
+        async seedCommit() {
+          throw new Error("hook said no");
+        },
+      };
+      expect((await run({ patcher, seedSonarRed: true })).counts).toMatchObject({ merged: 1 });
+      expect(events("SONAR_RED_SEEDED")).toEqual([]);
+      expect(events("NEEDS_YOU")[0]).toMatchObject({ reason: "seeding the Sonar demo bug failed: hook said no" });
+    });
+
+    it("writes a prompt that names every failed condition and finding", () => {
+      const receipt: SonarReceipt = {
+        pr: 1,
+        headSha: "h",
+        analyzedSha: "h",
+        status: "ERROR",
+        conditions: [{ status: "ERROR", metricKey: "new_coverage" }, { status: "OK", metricKey: "new_bugs" }],
+        issues: [ISSUE, { ...ISSUE, rule: "ts:S2", line: null }],
+        at: "t",
+      };
+      const text = buildSonarFixupPrompt(RULE_A, "fix", receipt);
+      expect(text).toContain("- new_coverage: actual unknown, error threshold unknown");
+      expect(text).not.toContain("new_bugs");
+      expect(text).toContain("- ts:S1764 MAJOR src/a.ts:3 same operands");
+      expect(text).toContain("- ts:S2 MAJOR src/a.ts same operands");
+      expect(text).toContain("Do not weaken, skip or delete the unit's tests, and do not touch unrelated files.");
+      expect(text).toContain("route.test.ts");
+
+      const bare = buildSonarFixupPrompt(RULE_A, "test", { ...receipt, conditions: [], issues: [] });
+      expect(bare).toContain("- none listed: fix what the failed conditions describe");
+      expect(bare).not.toContain("route.test.ts");
+    });
   });
 
   describe("crash recovery", () => {

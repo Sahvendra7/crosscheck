@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { compareCodePoints } from "./compare.js";
+import type { SonarIssue } from "./gatekeeper.js";
 import type { DifferentialAuthCertificate } from "./integrator.js";
 import type { Lesson } from "./lessons.js";
 
@@ -77,6 +78,22 @@ export type LedgerEvent =
       certificate: DifferentialAuthCertificate;
     }
   | { type: "MERGED"; at: string; unitId: string; pr: number; mergeSha: string }
+  /** The one fix-up round of a unit whose head the Sonar gate rejected. */
+  | {
+      type: "SONAR_FIXUP_STARTED";
+      at: string;
+      unitId: string;
+      pr: number;
+      fromSha: string;
+      /** The failed conditions only. */
+      conditions: { metricKey: string; actualValue?: string; errorThreshold?: string }[];
+      issues: SonarIssue[];
+    }
+  | { type: "SONAR_FIXUP_PUSHED"; at: string; unitId: string; pr: number; fromSha: string; headSha: string }
+  | { type: "SONAR_FIXUP_PASSED"; at: string; unitId: string; pr: number; fromSha: string; headSha: string }
+  | { type: "SONAR_FIXUP_FAILED"; at: string; unitId: string; pr: number; fromSha: string; reason: string }
+  /** `run --seed-sonar-red` added a deliberate Sonar bug to the unit's branch. */
+  | { type: "SONAR_RED_SEEDED"; at: string; unitId: string; branch: string; headSha: string; file: string }
   | { type: "LESSON_RECORDED"; at: string; unitId: string; lesson: Lesson }
   /** The units whose lessons went into this unit's prompt. */
   | { type: "LESSONS_RECALLED"; at: string; unitId: string; lessonUnitIds: string[] }

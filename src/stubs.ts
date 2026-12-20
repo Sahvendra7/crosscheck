@@ -8,9 +8,10 @@ import type { SpawnTirion } from "./ladder.js";
 import type { Ledger } from "./ledger.js";
 import { safeUnitId } from "./patcher.js";
 import type { ProbeResult, RuleOutcome } from "./prober.js";
-import type { CrewGate, CrewPatcher, CrewProber } from "./run.js";
+import type { CrewGate, CrewIntegrator, CrewPatcher, CrewProber } from "./run.js";
 import type { State } from "./state.js";
 import type { TestRunner } from "./test-runner.js";
+import { createCrewIntegrator } from "./wiring.js";
 
 /*
  * Offline, deterministic stand-ins used by `--stub-tirion` drills: no model quota, no network,
@@ -123,6 +124,20 @@ export function createStubGate(ledger: Ledger, now: () => Date = () => new Date(
       ledger.append({ type: "GATE_VERDICT", at, pr, headSha, analyzedSha: headSha, status: "OK" });
       const receipt: SonarReceipt = { pr, headSha, analyzedSha: headSha, status: "OK", conditions: [], at };
       return receipt;
+    },
+  };
+}
+
+/** The crew integrator over the stub GitHub; a pushed fix-up also moves the stub PR's head. */
+export function createStubIntegrator(state: State, ledger: Ledger): CrewIntegrator {
+  const integrator = createCrewIntegrator({ gh: createStubGitHub(state), ledger });
+  return {
+    ...integrator,
+    async pushFixup(input) {
+      const key = `stubgh:pr:${input.pr}`;
+      const pr = await state.get<PrState>(key);
+      if (pr) await state.set(key, { ...pr, headSha: input.headSha });
+      return integrator.pushFixup(input);
     },
   };
 }

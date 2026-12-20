@@ -42,6 +42,17 @@ describe("crosscheck survey --only", () => {
     expect(res.lines).toContain("skipped by --only: 132");
   });
 
+  it("refuses --seed-sonar-red on a stub run, whose gate never goes red", async () => {
+    const lines: string[] = [];
+    vi.spyOn(console, "error").mockImplementation((line: string) => void lines.push(line));
+    const file = join(dir, "x");
+    process.argv = ["node", "crosscheck", "run", "--db", file, "--policy", file, "--stub-tirion", "--seed-sonar-red"];
+    vi.resetModules();
+    await import("./cli.js");
+    await vi.waitFor(() => expect(process.exitCode).toBeDefined());
+    expect(lines).toEqual(["--seed-sonar-red needs a live run: the stub gate never goes red"]);
+  });
+
   it("fails on an id that matches no unit, and says nothing about skips without --only", async () => {
     const bad = await survey("b", "test:GET /nope");
     expect(bad.code).toBe(1);

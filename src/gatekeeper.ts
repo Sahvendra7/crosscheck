@@ -5,14 +5,29 @@ export type SonarClient = (path: string) => Promise<unknown>;
 
 export const SONAR_BASE_URL = "https://sonarcloud.io";
 
-/** Real client over global `fetch`. These read endpoints need no token for a public project. */
+/**
+ * Real client over global `fetch`. A public project needs no token; a non-empty one is sent as a bearer
+ * token and is scrubbed from any error, because errors can end up in the ledger.
+ */
 export function createSonarClient(
   baseUrl: string = SONAR_BASE_URL,
   fetchImpl: typeof fetch = fetch,
+  token?: string,
 ): SonarClient {
   const base = baseUrl.replace(/\/+$/, "");
+  const secret = token?.trim() ?? "";
+  const headers: Record<string, string> = { Accept: "application/json" };
+  if (secret !== "") headers["Authorization"] = `Bearer ${secret}`;
   return async (path) => {
-    const res = await fetchImpl(`${base}${path}`, { headers: { Accept: "application/json" } });
+    let res: Response;
+    try {
+      res = await fetchImpl(`${base}${path}`, { headers });
+    } catch (err) {
+      if (secret === "") throw err;
+      // Not chained as `cause`: the original message may quote the header.
+      const message = err instanceof Error ? err.message : String(err);
+      throw new Error(`sonar request ${path} failed: ${message.split(secret).join("***")}`);
+    }
     if (!res.ok) throw new Error(`sonar request ${path} failed with status ${res.status}`);
     return (await res.json()) as unknown;
   };
@@ -87,28 +102,53 @@ function parseGateStatus(raw: unknown): Exclude<GateStatus, "TIMEOUT" | "CONFLIC
   return raw === "OK" || raw === "ERROR" || raw === "WARN" ? raw : "NONE";
 }
 
-export async function fetchNewIssues(sonar: SonarClient, projectKey: string, pr: number): Promise<SonarIssue[]> {
-  const body = asRecord(
-    await sonar(
-      `/api/issues/search?componentKeys=${encodeURIComponent(projectKey)}&pullRequest=${encodeURIComponent(String(pr))}&resolved=false`,
-    ),
-  );
-  const list = Array.isArray(body?.["issues"]) ? (body["issues"] as unknown[]) : [];
-  const out: SonarIssue[] = [];
-  for (const item of list) {
-    const rec = asRecord(item);
-    if (!rec) continue;
-    out.push({
-      rule: str(rec["rule"]) ?? "",
-      severity: str(rec["severity"]) ?? "",
-      type: str(rec["type"]) ?? "",
-      message: str(rec["message"]) ?? "",
-      component: str(rec["component"]) ?? "",
-      line: typeof rec["line"] === "number" ? rec["line"] : null,
-    });
-  }
-  return out;
+/** The records of the array `field` in `body`; anything else is dropped. */
+function recordsOf(body: unknown, field: string): Record<string, unknown>[] {
+  const list = asRecord(body)?.[field];
+  if (!Array.isArray(list)) return [];
+  return list.map(asRecord).filter((rec) => rec !== undefined);
 }
+
+/**
+ * The PR's open issues and unreviewed security hotspots, with repo-relative paths. One endpoint failing
+ * keeps the other's results; only both failing throws.
+ */
+export async function fetchSonarPrIssues(sonar: SonarClient, projectKey: string, pr: number): Promise<SonarIssue[]> {
+  const key = encodeURIComponent(projectKey);
+  const prParam = encodeURIComponent(String(pr));
+  const prefix = `${projectKey}:`;
+  const toIssue = (rec: Record<string, unknown>, rule: string, severity: string, type: string): SonarIssue => {
+    const component = str(rec["component"]) ?? "";
+    return {
+      rule,
+      severity,
+      type,
+      message: str(rec["message"]) ?? "",
+      component: component.startsWith(prefix) ? component.slice(prefix.length) : component,
+      line: typeof rec["line"] === "number" ? rec["line"] : null,
+    };
+  };
+
+  const [issues, hotspots] = await Promise.allSettled([
+    (async () =>
+      recordsOf(
+        await sonar(`/api/issues/search?componentKeys=${key}&pullRequest=${prParam}&resolved=false&ps=100`),
+        "issues",
+      ).map((r) => toIssue(r, str(r["rule"]) ?? "", str(r["severity"]) ?? "", str(r["type"]) ?? "")))(),
+    (async () =>
+      recordsOf(
+        await sonar(`/api/hotspots/search?projectKey=${key}&pullRequest=${prParam}&status=TO_REVIEW&ps=100`),
+        "hotspots",
+      ).map((r) =>
+        toIssue(r, str(r["ruleKey"]) ?? "", str(r["vulnerabilityProbability"]) ?? "", "SECURITY_HOTSPOT"),
+      ))(),
+  ]);
+  if (issues.status === "rejected" && hotspots.status === "rejected") throw issues.reason;
+  return [issues, hotspots].flatMap((r) => (r.status === "fulfilled" ? r.value : []));
+}
+
+/** @deprecated Use `fetchSonarPrIssues`. */
+export const fetchNewIssues = fetchSonarPrIssues;
 
 export interface WaitForGateOptions {
   sonar: SonarClient;
@@ -179,7 +219,7 @@ export async function waitForGate(opts: WaitForGateOptions): Promise<SonarReceip
           };
           if (status === "ERROR" || status === "WARN") {
             try {
-              receipt.issues = await fetchNewIssues(sonar, projectKey, pr);
+              receipt.issues = await fetchSonarPrIssues(sonar, projectKey, pr);
             } catch {
               // Issues are a convenience for feedback; the verdict stands without them.
             }

@@ -14,6 +14,8 @@ import {
   createWorktree,
   deleteUnitBranch,
   execReal,
+  SONAR_DRILL_FILE,
+  seedUnitCommit,
   lockFiles,
   pruneWorktrees,
   removeWorktree,
@@ -275,6 +277,28 @@ describe("worktree hygiene", () => {
     await deleteUnitBranch(repo, "test:r1", execReal);
     await deleteUnitBranch(repo, "test:r1", execReal);
     expect(await git(repo, "branch", "--list", "crosscheck/*")).toBe("");
+  });
+});
+
+describe("seedUnitCommit", () => {
+  it("adds the Sonar drill file as one extra commit on the unit branch, only once", async () => {
+    const repo = await initRepo();
+    const first = await seedUnitCommit({ repoDir: repo, unitId: "test:r1", exec: execReal });
+    expect(first).toMatchObject({ branch: `crosscheck/${R1}`, file: SONAR_DRILL_FILE });
+    expect(await git(repo, "rev-parse", first.branch)).toBe(first.headSha);
+    expect(await git(repo, "show", `${first.branch}:${SONAR_DRILL_FILE}`)).toContain("n > 0 && n > 0");
+
+    expect(await seedUnitCommit({ repoDir: repo, unitId: "test:r1", exec: execReal })).toEqual(first);
+    expect(await git(repo, "rev-list", "--count", `master..${first.branch}`)).toBe("1");
+    expect(await git(repo, "worktree", "list")).not.toContain(".crosscheck");
+  });
+
+  it("throws and removes the worktree when git refuses", async () => {
+    const repo = await initRepo();
+    const exec: Exec = (cmd, args, opts) =>
+      args.includes("commit") ? Promise.resolve({ code: 1, stdout: "", stderr: "hook said no" }) : execReal(cmd, args, opts);
+    await expect(seedUnitCommit({ repoDir: repo, unitId: "test:r1", exec })).rejects.toThrow("hook said no");
+    expect(await git(repo, "worktree", "list")).not.toContain(".crosscheck");
   });
 });
 

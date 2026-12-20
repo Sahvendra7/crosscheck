@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   createSonarClient,
-  fetchNewIssues,
+  fetchSonarPrIssues,
   waitForGate,
   type SonarClient,
 } from "./gatekeeper.js";
@@ -222,22 +222,54 @@ describe("gatekeeper", () => {
   it("maps issues, tolerating missing fields", async () => {
     let seen = "";
     const sonar: SonarClient = async (path) => {
+      if (path.startsWith("/api/hotspots")) return {};
       seen = path;
       return {
         issues: [
-          { rule: "typescript:S3776", severity: "CRITICAL", type: "CODE_SMELL", message: "too complex", component: "k:src/x.ts", line: 12, extra: 1 },
+          { rule: "typescript:S3776", severity: "CRITICAL", type: "CODE_SMELL", message: "too complex", component: `${KEY}:src/x.ts`, line: 12, extra: 1 },
           { rule: "r2" },
           null,
         ],
       };
     };
-    const issues = await fetchNewIssues(sonar, KEY, 7);
-    expect(seen).toBe(`/api/issues/search?componentKeys=${KEY}&pullRequest=7&resolved=false`);
+    const issues = await fetchSonarPrIssues(sonar, KEY, 7);
+    expect(seen).toBe(`/api/issues/search?componentKeys=${KEY}&pullRequest=7&resolved=false&ps=100`);
     expect(issues).toEqual([
-      { rule: "typescript:S3776", severity: "CRITICAL", type: "CODE_SMELL", message: "too complex", component: "k:src/x.ts", line: 12 },
+      { rule: "typescript:S3776", severity: "CRITICAL", type: "CODE_SMELL", message: "too complex", component: "src/x.ts", line: 12 },
       { rule: "r2", severity: "", type: "", message: "", component: "", line: null },
     ]);
-    expect(await fetchNewIssues(async () => ({}), KEY, 7)).toEqual([]);
+    expect(await fetchSonarPrIssues(async () => ({}), KEY, 7)).toEqual([]);
+  });
+
+  const bothEndpoints =
+    (down: string[] = [], seen: string[] = []): SonarClient =>
+    async (path) => {
+      seen.push(path);
+      if (down.some((part) => path.includes(part))) throw new Error(`${part(path)} down`);
+      return path.startsWith("/api/hotspots")
+        ? {
+            hotspots: [
+              { ruleKey: "ts:S5852", vulnerabilityProbability: "MEDIUM", component: `${KEY}:src/lib/h.ts`, line: 3, message: "slow regex" },
+            ],
+          }
+        : { issues: [{ rule: "ts:S1", severity: "MAJOR", type: "BUG", message: "m", component: `${KEY}:src/a.ts`, line: 4 }] };
+    };
+  const part = (path: string): string => (path.startsWith("/api/hotspots") ? "hotspots" : "issues");
+  const ISSUE = { rule: "ts:S1", severity: "MAJOR", type: "BUG", message: "m", component: "src/a.ts", line: 4 };
+  const HOTSPOT = {
+    rule: "ts:S5852", severity: "MEDIUM", type: "SECURITY_HOTSPOT", message: "slow regex", component: "src/lib/h.ts", line: 3,
+  };
+
+  it("merges issues and unreviewed hotspots with repo-relative paths", async () => {
+    const seen: string[] = [];
+    expect(await fetchSonarPrIssues(bothEndpoints([], seen), KEY, 7)).toEqual([ISSUE, HOTSPOT]);
+    expect(seen).toContain(`/api/hotspots/search?projectKey=${KEY}&pullRequest=7&status=TO_REVIEW&ps=100`);
+  });
+
+  it("keeps one endpoint's results when the other fails, and throws only when both do", async () => {
+    expect(await fetchSonarPrIssues(bothEndpoints(["/api/hotspots"]), KEY, 7)).toEqual([ISSUE]);
+    expect(await fetchSonarPrIssues(bothEndpoints(["/api/issues"]), KEY, 7)).toEqual([HOTSPOT]);
+    await expect(fetchSonarPrIssues(bothEndpoints(["/api/"]), KEY, 7)).rejects.toThrow("issues down");
   });
 
   describe("createSonarClient", () => {
@@ -246,6 +278,33 @@ describe("gatekeeper", () => {
       const client = createSonarClient("https://sonar.test/", fetchImpl as unknown as typeof fetch);
       expect(await client("/api/x?a=1")).toEqual({ ok: 1 });
       expect(fetchImpl).toHaveBeenCalledWith("https://sonar.test/api/x?a=1", expect.anything());
+    });
+
+    const ok = () => vi.fn(async (_url: string, _init?: RequestInit) => new Response("{}", { status: 200 }));
+    const sentHeaders = async (token: string | undefined): Promise<unknown> => {
+      const fetchImpl = ok();
+      await createSonarClient(undefined, fetchImpl as unknown as typeof fetch, token)("/api/x");
+      return fetchImpl.mock.calls[0]?.[1]?.headers;
+    };
+
+    it("sends a bearer token only when one is given", async () => {
+      expect(await sentHeaders("t0k\n")).toEqual({ Accept: "application/json", Authorization: "Bearer t0k" });
+      expect(await sentHeaders(undefined)).toEqual({ Accept: "application/json" });
+      expect(await sentHeaders("")).toEqual({ Accept: "application/json" });
+    });
+
+    it("never repeats the token in an error", async () => {
+      const leak = async () => {
+        throw new Error("invalid header value: Bearer t0k");
+      };
+      await expect(createSonarClient(undefined, leak, "t0k")("/api/x")).rejects.toThrow(
+        "sonar request /api/x failed: invalid header value: Bearer ***",
+      );
+      await expect(createSonarClient(undefined, leak)("/api/x")).rejects.toThrow("Bearer t0k");
+      const denied = async () => new Response("", { status: 401 });
+      await expect(createSonarClient(undefined, denied, "t0k")("/api/x")).rejects.toThrow(
+        /^sonar request \/api\/x failed with status 401$/,
+      );
     });
 
     it("throws on a non-2xx response", async () => {

@@ -41,6 +41,60 @@ export function distinctBreaches(events: readonly LedgerEvent[], stubUnits: Read
   return [...lines];
 }
 
+/** How a unit seeded by `run --seed-sonar-red` is labelled, so its red gate is not read as Tirion's. */
+export const SEEDED_LABEL = "seeded red (demo)";
+export const NO_FIXUPS = "No Sonar fix-ups this run.";
+
+export const seededUnits = (events: readonly LedgerEvent[]): Set<string> =>
+  new Set(events.flatMap((e) => (e.type === "SONAR_RED_SEEDED" ? [e.unitId] : [])));
+
+export interface FixupRow {
+  unitId: string;
+  pr: number;
+  fromSha: string;
+  /** Absent when the round failed before anything was pushed. */
+  headSha?: string;
+  rules: string[];
+  outcome: string;
+  passed: boolean;
+  seeded: boolean;
+}
+
+/** One row per unit that started a Sonar fix-up round. */
+export function collectFixups(events: readonly LedgerEvent[]): FixupRow[] {
+  const seeded = seededUnits(events);
+  const rows = new Map<string, FixupRow>();
+  for (const e of events) {
+    if (e.type === "SONAR_FIXUP_STARTED") {
+      rows.set(e.unitId, {
+        unitId: e.unitId,
+        pr: e.pr,
+        fromSha: e.fromSha,
+        rules: [...new Set(e.issues.map((i) => i.rule))],
+        outcome: "not finished",
+        passed: false,
+        seeded: seeded.has(e.unitId),
+      });
+    } else if (
+      e.type === "SONAR_FIXUP_PUSHED" ||
+      e.type === "SONAR_FIXUP_PASSED" ||
+      e.type === "SONAR_FIXUP_FAILED"
+    ) {
+      const row = rows.get(e.unitId);
+      if (!row) continue;
+      if (e.type === "SONAR_FIXUP_FAILED") row.outcome = `failed: ${e.reason.replace(/\s+/g, " ")}`;
+      else {
+        row.headSha = e.headSha;
+        if (e.type === "SONAR_FIXUP_PASSED") {
+          row.outcome = "passed";
+          row.passed = true;
+        }
+      }
+    }
+  }
+  return [...rows.values()];
+}
+
 export interface LessonRow {
   event: Of<"LESSON_RECORDED">;
   recalls: number;
@@ -85,7 +139,9 @@ export function renderMorningReport(dbPath: string): string {
     const failed = new Set(failedEvents.map((e) => e.unitId));
 
     const { runs: stubRuns, units: stubUnits } = findStubs(events);
-    const tag = (unitId: string): string => (stubUnits.has(unitId) ? " (stub)" : "");
+    const seeded = seededUnits(events);
+    const tag = (unitId: string): string =>
+      `${stubUnits.has(unitId) ? " (stub)" : ""}${seeded.has(unitId) ? ` (${SEEDED_LABEL})` : ""}`;
 
     const window: string[] = [];
     const first = starts[0];
@@ -139,6 +195,15 @@ export function renderMorningReport(dbPath: string): string {
     const slept = of("RUN_SLEPT").map((e) => `${e.at} until ${e.until}: ${e.reason}`);
     const needsYou = of("NEEDS_YOU").map((e) => `${code(e.unitId)}: ${e.reason}`);
 
+    const fixups = collectFixups(events);
+    const short = (sha: string | undefined): string => (sha ? code(sha.slice(0, 8)) : "—");
+    const fixupLines = fixups.map(
+      (f) =>
+        `#${f.pr} for ${code(f.unitId)}: ${short(f.fromSha)} → ${short(f.headSha)}, rules: ${
+          f.rules.map(code).join(", ") || "none listed"
+        }, ${f.outcome}${tag(f.unitId)}`,
+    );
+
     const { lessons, injections } = collectLessons(events);
     const lessonErrors = of("LESSON_ERROR").length;
     const learned = lessons
@@ -171,6 +236,16 @@ export function renderMorningReport(dbPath: string): string {
     section(`Breaches found (${breaches.length})`, bullets(breaches, "None."));
     section(`PRs opened (${opened.length})`, bullets(opened, "None."));
     section(`PRs merged (${merged.length})`, bullets(merged, "None."));
+    section(
+      "Sonar fix-ups (red → green)",
+      fixups.length === 0
+        ? [NO_FIXUPS]
+        : [
+            `- sonarFixups: ${fixups.length}`,
+            `- sonarFixupsPassed: ${fixups.filter((f) => f.passed).length}`,
+            ...bullets(fixupLines, ""),
+          ],
+    );
     section(`Provider fallbacks (${fallbacks.length})`, bullets(fallbacks, "None."));
     section(`Escalations: providers exhausted (${escalations.length})`, bullets(escalations, "None."));
     section(`Escalated to Claude (${toClaude.length})`, bullets(toClaude, "None."));
