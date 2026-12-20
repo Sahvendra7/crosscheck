@@ -17,6 +17,9 @@ import {
 import { openState, type State } from "./state.js";
 import { safeUnitId } from "./unit-id.js";
 
+// Real SQLite and process I/O: a loaded machine can push one test past the 5 s default.
+vi.setConfig({ testTimeout: 30_000 });
+
 const U1 = safeUnitId("u1");
 
 describe("classifyTirionExit", () => {
@@ -415,6 +418,63 @@ describe("ladder", () => {
     expect(out.kind).toBe("unit_failed");
     if (out.kind !== "unit_failed") return;
     expect(out.reason).toBe(`exit 2: head-marker | stderr: ${"x".repeat(285)} the real cause`);
+  });
+
+  const DENIED = { exit_classification: "permission_fail", error: "denied: grep authentication 401" };
+
+  it("moves to the next tier on permission_fail, without a cooldown", async () => {
+    script = { "github-copilot": [{ code: 1, result: DENIED }] };
+    const ladder = make();
+    const out = await ladder.run({ ...task(), kind: "test" });
+    expect(out).toMatchObject({ kind: "ok", profile: "claude_code" });
+    expect(profiles()).toEqual(["github-copilot", "claude_code"]);
+    expect(types()).toEqual(["PROVIDER_FALLBACK"]);
+    expect(ledger.list({ type: "PROVIDER_FALLBACK" })[0]?.event).toMatchObject({
+      from: "github-copilot",
+      to: "claude_code",
+      reason: "exit 1: permission_fail",
+    });
+    // Neither the stored state nor the rebuild from the ledger cools the profile down.
+    expect((await ladder.status()).cooldownUntil).toEqual({});
+    calls = [];
+    await make().run({ ...task("u2"), kind: "test" });
+    expect(profiles()).toEqual(["github-copilot"]);
+  });
+
+  it("fails the unit on permission_fail at the last tier", async () => {
+    const step = { code: 1, result: DENIED };
+    script = { claude_code: [step], "github-copilot": [step], google: [step] };
+    const out = await make().run(task());
+    expect(out).toEqual({ kind: "unit_failed", profile: "google", reason: `exit 1: ${DENIED.error}` });
+    expect(profiles()).toEqual(["claude_code", "github-copilot", "google"]);
+    expect(types()).toEqual(["PROVIDER_FALLBACK", "PROVIDER_FALLBACK"]);
+  });
+
+  it("does not wrap back to an earlier tier when the last one is denied", async () => {
+    script = { claude_code: [{ code: 75 }] };
+    const ladder = make();
+    await ladder.run(task());
+    clock += 1;
+    calls = [];
+    script = { "github-copilot": [{ code: 75 }], google: [{ code: 1, result: DENIED }] };
+    expect(await ladder.run(task("u2"))).toMatchObject({ kind: "unit_failed", profile: "google" });
+    expect(profiles()).toEqual(["github-copilot", "google"]);
+  });
+
+  it("fails a pinned task on permission_fail", async () => {
+    script = { claude_code: [{ code: 1, result: DENIED }] };
+    const out = await make().run({ ...task(), only: "claude_code" });
+    expect(out).toMatchObject({ kind: "unit_failed", profile: "claude_code" });
+    expect(types()).toEqual([]);
+  });
+
+  it("resumes on the cooling tiers' time when the tiers after a denied one are exhausted", async () => {
+    script = {
+      claude_code: [{ code: 1, result: DENIED }],
+      "github-copilot": [{ code: 75 }],
+      google: [{ code: 75 }],
+    };
+    expect(await make().run(task())).toEqual({ kind: "paused", resumeAt: clock + 3_600_000 });
   });
 
   it("does not fail over on plain 143", async () => {

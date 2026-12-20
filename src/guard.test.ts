@@ -1,12 +1,15 @@
 import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { isAbsolute, join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GUARD_SCRIPT, guardScriptPath, INSTALL_DIR, shellQuote, writeGuardHooks } from "./guard.js";
 import { createLadder } from "./ladder.js";
 import { openLedger } from "./ledger.js";
 import { execReal } from "./patcher.js";
 import { openState } from "./state.js";
+
+// Real disk and process I/O: a loaded machine can push one test past the 5 s default.
+vi.setConfig({ testTimeout: 30_000 });
 
 interface HooksDocument {
   hooks: { PreToolUse: { matcher: string; hooks: { type: string; command: string }[] }[] };

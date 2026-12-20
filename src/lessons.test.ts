@@ -1,7 +1,7 @@
 import { mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   failureOutcome,
   helpersFromDiff,
@@ -11,6 +11,9 @@ import {
   type LessonInput,
 } from "./lessons.js";
 import type { PolicyRule } from "./surveyor.js";
+
+// The memory file store waits for an fsync on every write: a loaded disk can push a test past the 5 s default.
+vi.setConfig({ testTimeout: 30_000 });
 
 const AT = "2026-03-01T00:00:00.000Z";
 

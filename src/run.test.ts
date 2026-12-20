@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { WorkQueue } from "@future-agi/omega-core";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SonarReceipt } from "./gatekeeper.js";
 import type { GitHubClient, PrState } from "./integrator.js";
 import type { Ladder } from "./ladder.js";
@@ -26,6 +26,9 @@ import { openState } from "./state.js";
 import { openUnitQueue, queueUnits, writePolicy, type Policy, type PolicyRule } from "./surveyor.js";
 import { createCrewIntegrator } from "./wiring.js";
 import { verifyRun } from "./verify.js";
+
+// Real SQLite and file I/O: a loaded machine can push one test past the 5 s default.
+vi.setConfig({ testTimeout: 30_000 });
 
 const T0 = Date.parse("2026-03-01T00:00:00.000Z");
 
@@ -847,11 +850,21 @@ describe("runCrew", () => {
       expect(text).toContain("- ts:S1764 MAJOR src/a.ts:3 same operands");
       expect(text).toContain("- ts:S2 MAJOR src/a.ts same operands");
       expect(text).toContain("Do not weaken, skip or delete the unit's tests, and do not touch unrelated files.");
-      expect(text).toContain("route.test.ts");
+      expect(text).toContain("`git diff --name-only origin/master...HEAD`");
+      expect(text).toContain("`<name>.test.ts`");
+      expect(text).not.toContain("route.test.ts");
 
       const bare = buildSonarFixupPrompt(RULE_A, "test", { ...receipt, conditions: [], issues: [] });
       expect(bare).toContain("- none listed: fix what the failed conditions describe");
       expect(bare).not.toContain("route.test.ts");
+      expect(bare).not.toContain("git diff");
+
+      const bugs = buildSonarFixupPrompt(RULE_A, "fix", {
+        ...receipt,
+        conditions: [{ status: "ERROR", metricKey: "new_bugs" }],
+      });
+      expect(bugs).not.toContain("git diff");
+      expect(bugs).not.toContain(".test.ts");
     });
   });
 

@@ -58,7 +58,11 @@ export interface TirionResultFile {
 export type ExitClassification =
   | { kind: "ok" }
   | { kind: "fallback"; reason: string; auth?: boolean }
+  /** A denied request says nothing about the provider: try the next tier, without a cooldown. */
+  | { kind: "denied"; reason: string; failReason: string }
   | { kind: "unit_failed"; reason: string };
+
+const PERMISSION_FAIL_REASON = "exit 1: permission_fail";
 
 const FALLBACK_CLASSIFICATIONS = new Set([
   "rate_limited",
@@ -103,6 +107,10 @@ export function classifyTirionExit(
   }
 
   if (code === 1) {
+    // The model got as far as a tool call, so sign-in or limit words in its text mean nothing here.
+    if (result?.exit_classification === "permission_fail") {
+      return { kind: "denied", reason: PERMISSION_FAIL_REASON, failReason: `exit 1${suffix}` };
+    }
     // Checked first: an unavailable plan needs the user even if Tirion classifies it as a provider fault.
     const signInText = `${error}\n${result?.final_text ?? ""}\n${stderr.replace(TOOL_LINE_RE, "")}`;
     if (SIGN_IN_RE.test(signInText)) {
@@ -234,7 +242,7 @@ export function createLadder(options: LadderOptions): Ladder {
       const ev = entry.event;
       if (ev.type !== "PROVIDER_FALLBACK") continue;
       const at = Date.parse(ev.at);
-      if (Number.isNaN(at)) continue;
+      if (Number.isNaN(at) || ev.reason === PERMISSION_FAIL_REASON) continue;
       const until = at + cooldownMs;
       if (until > (current.cooldownUntil[ev.from] ?? Number.NEGATIVE_INFINITY)) {
         current.cooldownUntil[ev.from] = until;
@@ -256,8 +264,13 @@ export function createLadder(options: LadderOptions): Ladder {
     });
   }
 
-  async function pause(task: LadderTask, current: LadderState): Promise<LadderOutcome> {
-    const tiers = tiersFor(task.kind);
+  async function pause(
+    task: LadderTask,
+    current: LadderState,
+    denied: ReadonlySet<string>,
+  ): Promise<LadderOutcome> {
+    // A denied tier is not cooling down, so it must not set the resume time.
+    const tiers = tiersFor(task.kind).filter((t) => !denied.has(t.profile));
     const resumeAt = Math.min(...tiers.map((t) => current.cooldownUntil[t.profile] ?? 0));
     if (current.exhaustedWindow !== resumeAt) {
       if (!windowAlreadyEscalated(tiers, resumeAt)) {
@@ -297,7 +310,10 @@ export function createLadder(options: LadderOptions): Ladder {
         task.only === undefined || ordered.some((t) => t.profile === task.only)
           ? ordered
           : TIERS.filter((t) => t.profile === task.only);
-      const usable = (t: Tier): boolean => task.only === undefined || t.profile === task.only;
+      /** Tiers that hit a permission denial in this run; they are not tried again for this unit. */
+      const denied = new Set<string>();
+      const usable = (t: Tier): boolean =>
+        (task.only === undefined || t.profile === task.only) && !denied.has(t.profile);
       const loaded = await load();
       const current = loaded.current;
       if (loaded.changed) await state.set(LADDER_STATE_KEY, current);
@@ -306,7 +322,7 @@ export function createLadder(options: LadderOptions): Ladder {
         const at0 = now();
         const idx = tiers.findIndex((t) => usable(t) && cooled(current, t.profile, at0));
         if (idx < 0) {
-          if (task.only === undefined) return pause(task, current);
+          if (task.only === undefined) return pause(task, current, denied);
           return { kind: "paused", resumeAt: current.cooldownUntil[task.only] ?? at0 };
         }
         const tier = tiers[idx] as Tier;
@@ -355,17 +371,24 @@ export function createLadder(options: LadderOptions): Ladder {
         const verdict = classifyTirionExit(spawned.code, readResult(file), spawned.stderr);
 
         if (verdict.kind === "ok") return { kind: "ok", profile: tier.profile, model: tier.model, resultFile: file };
-        if (verdict.kind === "unit_failed") {
+        const failed = (why: string): LadderOutcome => {
           const tail = spawned.stderr.trim().slice(-STDERR_TAIL_LENGTH).replace(/\s+/g, " ");
-          const reason = tail === "" ? verdict.reason : `${verdict.reason} | stderr: ${tail}`;
+          const reason = tail === "" ? why : `${why} | stderr: ${tail}`;
           return { kind: "unit_failed", profile: tier.profile, reason };
-        }
+        };
+        if (verdict.kind === "unit_failed") return failed(verdict.reason);
 
         // Fallback: ledger first, then state, so a crash in between is repairable.
         const at = now();
+        // For a denial only later tiers count: the last tier in the order fails the unit.
         const nextIdx = tiers.findIndex(
-          (t, i) => i !== idx && usable(t) && cooled(current, t.profile, at),
+          (t, i) => (verdict.kind === "denied" ? i > idx : i !== idx) && usable(t) && cooled(current, t.profile, at),
         );
+        if (verdict.kind === "denied") {
+          // Nothing left to try now (the last tier, a pinned one, or the rest cooling down).
+          if (nextIdx < 0) return failed(verdict.failReason);
+          denied.add(tier.profile);
+        }
         ledger.append({
           type: "PROVIDER_FALLBACK",
           at: iso(at),
@@ -374,6 +397,7 @@ export function createLadder(options: LadderOptions): Ladder {
           to: nextIdx >= 0 ? (tiers[nextIdx] as Tier).profile : null,
           reason: verdict.reason,
         });
+        if (verdict.kind === "denied") continue;
         current.cooldownUntil[tier.profile] = at + cooldownMs;
         await state.set(LADDER_STATE_KEY, current);
         if (verdict.auth) {

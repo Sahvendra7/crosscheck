@@ -3,6 +3,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+// Real disk and process I/O: a loaded machine can push one test past the 5 s default.
+vi.setConfig({ testTimeout: 30_000 });
+
 describe("crosscheck survey --only", () => {
   const argv = process.argv;
   let dir: string;
@@ -31,7 +34,7 @@ describe("crosscheck survey --only", () => {
     process.exitCode = undefined;
     vi.resetModules();
     await import("./cli.js");
-    await vi.waitFor(() => expect(process.exitCode).toBeDefined());
+    await vi.waitFor(() => expect(process.exitCode).toBeDefined(), { timeout: 10_000 });
     return { code: process.exitCode, lines };
   }
 
@@ -49,7 +52,7 @@ describe("crosscheck survey --only", () => {
     process.argv = ["node", "crosscheck", "run", "--db", file, "--policy", file, "--stub-tirion", "--seed-sonar-red"];
     vi.resetModules();
     await import("./cli.js");
-    await vi.waitFor(() => expect(process.exitCode).toBeDefined());
+    await vi.waitFor(() => expect(process.exitCode).toBeDefined(), { timeout: 10_000 });
     expect(lines).toEqual(["--seed-sonar-red needs a live run: the stub gate never goes red"]);
   });
 

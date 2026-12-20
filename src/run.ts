@@ -183,6 +183,10 @@ const SWAP_HINT =
 const ROUTE_TEST_RULE =
   "If your change adds 20 or more lines under src/, also add or update the Vitest unit test next to the route file (`route.test.ts` in the same folder), written like the existing `src/app/api/**/route.test.ts` files (same mocking of `@/queries/prisma`, `@/permissions` and `parseRequest`), so the new lines are covered. Do not run it.";
 
+/** For a red coverage condition: the changed file need not be a route, so it names every changed `src/` file. */
+const COVERAGE_RULE =
+  "Coverage is red. Sonar coverage comes only from Vitest unit tests under `src/` (the API tests under `tests/` do not count). Run `git diff --name-only origin/master...HEAD` (one plain command) to find the non-test files under `src/` this branch adds or changes. For each, add or extend a Vitest unit test next to it (`<name>.test.ts`, following the style of the existing `src/**/*.test.ts` files) that executes every new or changed line. Do not run the test suite (the worktree has no dependencies).";
+
 function fixTask(rule: PolicyRule): string[] {
   const routeTest = rule.routeFile.replace(/route\.ts$/, "route.test.ts");
   return [
@@ -246,7 +250,7 @@ export function buildSonarFixupPrompt(rule: PolicyRule, kind: UnitKind, receipt:
     "Task: fix exactly those findings on this branch with a minimal change.",
     "Do not weaken, skip or delete the unit's tests, and do not touch unrelated files.",
     "Do not edit policy.json or any locked file.",
-    ...(failed.some((c) => c.metricKey.includes("coverage")) ? [ROUTE_TEST_RULE] : []),
+    ...(failed.some((c) => c.metricKey.includes("coverage")) ? [COVERAGE_RULE] : []),
     "",
     "Never install packages, never use the network, and never run the Umami test suite (the worktree has no dependencies).",
     "Do not run commands whose effect cannot be bounded statically: no `node -e`, no `$(...)`, no `eval`.",

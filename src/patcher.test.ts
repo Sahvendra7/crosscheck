@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, unlinkSync, writeFileSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SubagentSupervisor } from "@future-agi/omega-core";
 import { createLadder, type Ladder, type LadderOutcome, type LadderTask, type SpawnTirion } from "./ladder.js";
 import { openLedger, type Ledger } from "./ledger.js";
@@ -23,6 +23,9 @@ import {
   safeUnitId,
   type Exec,
 } from "./patcher.js";
+
+// Real git and process I/O: a loaded machine can push one test past the 5 s default.
+vi.setConfig({ testTimeout: 30_000 });
 
 const R1 = safeUnitId("test:r1");
 

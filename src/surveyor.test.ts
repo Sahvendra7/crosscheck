@@ -1,7 +1,7 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { openLedger, type Ledger } from "./ledger.js";
 import {
   actionFor,
@@ -21,6 +21,9 @@ import {
   type OpenApiSpec,
   type SurveyedOperation,
 } from "./surveyor.js";
+
+// Parses the full fixture spec and writes to disk: a loaded machine can push one test past the 5 s default.
+vi.setConfig({ testTimeout: 30_000 });
 
 const SPEC = "fixtures/umami/openapi.json";
 const CONSTANTS = "fixtures/umami/constants.ts";

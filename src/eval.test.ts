@@ -14,6 +14,9 @@ import {
   type EvalCase,
 } from "./eval.js";
 
+// Runs the whole oracle and writes files: a loaded machine can push one test past the 5 s default.
+vi.setConfig({ testTimeout: 30_000 });
+
 const BENCHMARK = "runs/benchmarks/2026-12-19-a6c909f3";
 
 const byId = (id: string): EvalCase => EVAL_CASES.find((c) => c.id === id) as EvalCase;

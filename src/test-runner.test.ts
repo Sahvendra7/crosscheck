@@ -2,13 +2,16 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Ladder } from "./ladder.js";
 import { openLedger, type Ledger, type LedgerEvent } from "./ledger.js";
 import { execReal, runPatchUnit, type Exec, type ExecOptions, type PatchOutcome } from "./patcher.js";
 import { openState, type State } from "./state.js";
 import { createPlaywrightTestRunner, isSpecFile, parsePlaywrightReport, type TestRunner } from "./test-runner.js";
 import { safeUnitId } from "./unit-id.js";
+
+// Real git and process I/O: a loaded machine can push one test past the 5 s default.
+vi.setConfig({ testTimeout: 30_000 });
 
 const FIXTURE = readFileSync(fileURLToPath(new URL("../fixtures/playwright/report.json", import.meta.url)), "utf8");
 const SPEC = "tests/api/websites.spec.ts";

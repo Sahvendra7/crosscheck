@@ -56,6 +56,9 @@ function lesson(unitId: string, text: string) {
   return { at: at(7), unitId, ruleId: "r", kind: "fix" as const, resource: "x", outcome: "merged" as const, files: [], text };
 }
 
+// Real disk I/O: a loaded machine can push one test past the 5 s default.
+vi.setConfig({ testTimeout: 30_000 });
+
 describe("renderHtmlReport", () => {
   let dir: string;
   let db: string;
@@ -306,7 +309,7 @@ describe("renderHtmlReport", () => {
       process.argv = ["node", "cli", "report", ...args];
       process.exitCode = undefined;
       await import("./cli.js");
-      await vi.waitFor(() => expect(process.exitCode).toBeDefined());
+      await vi.waitFor(() => expect(process.exitCode).toBeDefined(), { timeout: 10_000 });
       return { code: process.exitCode, stdout, stderr };
     }
 
