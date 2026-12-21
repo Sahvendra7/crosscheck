@@ -1,7 +1,9 @@
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { openLedger } from "./ledger.js";
 
 // Real disk and process I/O: a loaded machine can push one test past the 5 s default.
 vi.setConfig({ testTimeout: 30_000 });
@@ -76,6 +78,98 @@ describe("crosscheck survey --only", () => {
     const file = join(dir, "x");
     const res = await cli("run", "--db", file, "--policy", file, "--stub-tirion", ...flags);
     expect(res).toEqual({ code: 1, lines: [message] });
+  });
+
+  describe("export and verify --ledger", () => {
+    const AT = "2026-01-01T00:00:00.000Z";
+    let db: string;
+    let jsonl: string;
+    beforeEach(() => {
+      db = join(dir, "x.db");
+      jsonl = join(dir, "out", "ledger.jsonl");
+      const ledger = openLedger(db);
+      ledger.append({ type: "UNIT_QUEUED", at: AT, unitId: "u1" });
+      ledger.append({ type: "UNIT_QUEUED", at: AT, unitId: "u2" });
+      ledger.close();
+    });
+
+    it("exports, prints the count and head hash, and the file verifies", async () => {
+      const res = await cli("export", "--db", db, "--out", jsonl);
+      const lines = readFileSync(jsonl, "utf8").trimEnd().split("\n");
+      const head = (JSON.parse(lines[1]!) as { hash: string }).hash;
+      expect(res).toEqual({ code: 0, lines: [`exported 2 entries to ${jsonl}`, `head hash: ${head}`] });
+
+      const verified = await cli("verify", "--ledger", jsonl);
+      expect(verified.code).toBe(0);
+      expect(JSON.parse(verified.lines[0]!)).toMatchObject({ ok: true, chain: { ok: true, checked: 2 } });
+      const fromDb = await cli("verify", "--db", db);
+      expect(fromDb.lines).toEqual(verified.lines);
+    });
+
+    it("refuses a missing db, a missing --out and --out equal to the db", async () => {
+      expect(await cli("export", "--db", join(dir, "none.db"), "--out", jsonl)).toEqual({
+        code: 1,
+        lines: [`no such db: ${join(dir, "none.db")}`],
+      });
+      expect(await cli("export", "--db", db)).toEqual({ code: 1, lines: ["missing --out"] });
+      const same = await cli("export", "--db", db, "--out", db);
+      expect(same).toEqual({ code: 1, lines: ["--out must not be the ledger database"] });
+      // The same file written another way.
+      const roundabout = join(dir, "sub", "..", "x.db");
+      expect(await cli("export", "--db", db, "--out", roundabout)).toMatchObject({ code: 1 });
+      const ledger = openLedger(db);
+      expect(ledger.verifyChain()).toEqual({ ok: true, checked: 2 });
+      ledger.close();
+    });
+
+    it("refuses a --out that is a link to the db", async () => {
+      const link = join(dir, "link.jsonl");
+      symlinkSync(db, link);
+      const res = await cli("export", "--db", db, "--out", link);
+      expect(res).toEqual({ code: 1, lines: ["--out must not be the ledger database"] });
+    });
+
+    it("refuses to export a ledger whose chain does not verify", async () => {
+      const raw = new DatabaseSync(db);
+      raw.prepare("UPDATE cc_ledger SET event = ? WHERE seq = 0").run("{}");
+      raw.close();
+      const res = await cli("export", "--db", db, "--out", jsonl);
+      expect(res).toEqual({
+        code: 1,
+        lines: ["refusing to export: the hash chain is broken at seq 0 (content_hash_mismatch)"],
+      });
+      expect(existsSync(jsonl)).toBe(false);
+    });
+
+    it("verify needs exactly one of --db and --ledger", async () => {
+      const message = ["verify needs exactly one of --db or --ledger"];
+      expect(await cli("verify")).toEqual({ code: 1, lines: message });
+      expect(await cli("verify", "--db", db, "--ledger", jsonl)).toEqual({ code: 1, lines: message });
+      expect(await cli("verify", "--ledger", jsonl)).toEqual({
+        code: 1,
+        lines: [`no such ledger file: ${jsonl}`],
+      });
+    });
+
+    it("fails verify --ledger with exit 1 and a reason on an empty or edited file", async () => {
+      await cli("export", "--db", db, "--out", jsonl);
+      const edited = readFileSync(jsonl, "utf8").replace('"u1"', '"u9"');
+      writeFileSync(jsonl, edited);
+      const tampered = await cli("verify", "--ledger", jsonl);
+      expect(tampered.code).toBe(1);
+      expect(JSON.parse(tampered.lines[0]!)).toMatchObject({
+        ok: false,
+        chain: { brokenAt: 0, reason: "content_hash_mismatch" },
+      });
+
+      writeFileSync(jsonl, "{oops\n");
+      expect(await cli("verify", "--ledger", jsonl)).toEqual({ code: 1, lines: ["line 1: not valid JSON"] });
+
+      writeFileSync(jsonl, "");
+      const empty = await cli("verify", "--ledger", jsonl);
+      expect(empty.code).toBe(1);
+      expect(empty.lines[0]).toMatch(/is empty/);
+    });
   });
 
   it("refuses to start a run without the guard script, recording nothing", async () => {

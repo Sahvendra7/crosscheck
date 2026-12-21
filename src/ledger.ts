@@ -165,11 +165,64 @@ function computeHash(seq: number, prev: string, event: unknown): string {
   return createHash("sha256").update(canonicalJson({ seq, prev, event })).digest("hex");
 }
 
-interface Row {
+/** One stored entry, its event still as JSON text: how both the db and an exported JSONL hold it. */
+export interface LedgerRow {
   seq: number | bigint;
   prev_hash: string;
   hash: string;
   event: string;
+}
+
+export function toEntries(rows: readonly LedgerRow[]): LedgerEntry[] {
+  return rows.map((r) => ({
+    seq: Number(r.seq),
+    prev_hash: r.prev_hash,
+    hash: r.hash,
+    event: JSON.parse(r.event) as LedgerEvent,
+  }));
+}
+
+/** The one hash-chain check: the db ledger and an exported JSONL both run their rows through it. */
+export function checkChain(rows: readonly LedgerRow[]): ChainVerification {
+  let expectedSeq = 0;
+  let prev = GENESIS_HASH;
+  let checked = 0;
+  for (const row of rows) {
+    const seq = Number(row.seq);
+    const fail = (reason: ChainFailureReason): ChainVerification => ({
+      ok: false,
+      checked,
+      brokenAt: seq,
+      reason,
+    });
+    if (seq !== expectedSeq) return fail("non_contiguous_seq");
+    if (row.prev_hash !== prev) return fail("prev_hash_mismatch");
+    let event: unknown;
+    try {
+      event = JSON.parse(row.event);
+    } catch {
+      return fail("content_hash_mismatch");
+    }
+    if (computeHash(seq, row.prev_hash, event) !== row.hash) {
+      return fail("content_hash_mismatch");
+    }
+    prev = row.hash;
+    expectedSeq = seq + 1;
+    checked++;
+  }
+  return { ok: true, checked };
+}
+
+const ALL_ROWS_SQL = "SELECT seq, prev_hash, hash, event FROM cc_ledger ORDER BY seq ASC";
+
+/** Every row in seq order. Opens read-only: no table is created and no row changes. */
+export function readLedgerRows(dbPath: string): LedgerRow[] {
+  const db = new DatabaseSync(dbPath, { readOnly: true });
+  try {
+    return db.prepare(ALL_ROWS_SQL).all() as unknown as LedgerRow[];
+  } finally {
+    db.close();
+  }
 }
 
 export function openLedger(dbPath: string): Ledger {
@@ -181,7 +234,7 @@ export function openLedger(dbPath: string): Ledger {
   const insertStmt = db.prepare(
     "INSERT INTO cc_ledger (seq, prev_hash, hash, event) VALUES (?, ?, ?, ?)",
   );
-  const allStmt = db.prepare("SELECT seq, prev_hash, hash, event FROM cc_ledger ORDER BY seq ASC");
+  const allStmt = db.prepare(ALL_ROWS_SQL);
 
   return {
     append(event) {
@@ -202,45 +255,12 @@ export function openLedger(dbPath: string): Ledger {
     },
 
     list(filter) {
-      const rows = allStmt.all() as unknown as Row[];
-      const entries = rows.map((r) => ({
-        seq: Number(r.seq),
-        prev_hash: r.prev_hash,
-        hash: r.hash,
-        event: JSON.parse(r.event) as LedgerEvent,
-      }));
+      const entries = toEntries(allStmt.all() as unknown as LedgerRow[]);
       return filter?.type === undefined ? entries : entries.filter((e) => e.event.type === filter.type);
     },
 
     verifyChain() {
-      const rows = allStmt.all() as unknown as Row[];
-      let expectedSeq = 0;
-      let prev = GENESIS_HASH;
-      let checked = 0;
-      for (const row of rows) {
-        const seq = Number(row.seq);
-        const fail = (reason: ChainFailureReason): ChainVerification => ({
-          ok: false,
-          checked,
-          brokenAt: seq,
-          reason,
-        });
-        if (seq !== expectedSeq) return fail("non_contiguous_seq");
-        if (row.prev_hash !== prev) return fail("prev_hash_mismatch");
-        let event: unknown;
-        try {
-          event = JSON.parse(row.event);
-        } catch {
-          return fail("content_hash_mismatch");
-        }
-        if (computeHash(seq, row.prev_hash, event) !== row.hash) {
-          return fail("content_hash_mismatch");
-        }
-        prev = row.hash;
-        expectedSeq = seq + 1;
-        checked++;
-      }
-      return { ok: true, checked };
+      return checkChain(allStmt.all() as unknown as LedgerRow[]);
     },
 
     close() {

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { spawn, type ChildProcess } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { parseArgs } from "node:util";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -12,6 +12,7 @@ import { INSTALL_DIR, writeGuardHooks } from "./guard.js";
 import { createGhClient, FORK_REPO } from "./integrator.js";
 import { createLadder, parseTiers, type SpawnTirion } from "./ladder.js";
 import { openLedger } from "./ledger.js";
+import { exportLedger } from "./ledger-jsonl.js";
 import { LessonsMemory } from "./lessons.js";
 import { createSandboxedSpawn, execReal } from "./patcher.js";
 import { createFetchClient, seedIdentities } from "./prober.js";
@@ -30,7 +31,7 @@ import {
   createStubTestRunner,
 } from "./stubs.js";
 import { openUnitQueue, queueUnits, surveyFiles, writePolicy, type OpenApiSpec } from "./surveyor.js";
-import { verifyRun } from "./verify.js";
+import { verifyExport, verifyRun } from "./verify.js";
 import {
   DEFAULT_REPO_DIR,
   DEFAULT_SONAR_PROJECT,
@@ -57,7 +58,9 @@ const USAGE = `crosscheck <command>
          [--json <file>] (writes every probe outcome as evidence)
          (local only: localhost, 127.0.0.1 or [::1]; admin password from CROSSCHECK_ADMIN_PASSWORD)
   drill  --db <file> --policy <file> --policy-sha <sha> [--max-units N]
-  verify --db <file>
+  verify (--db <file> | --ledger <ledger.jsonl>) (exactly one; the JSONL needs no SQLite file; exit 1 if it fails)
+  export --db <file> --out <ledger.jsonl>
+         (writes every ledger entry as one JSON line; refuses a broken chain; prints the entry count and head hash)
   report --db <file> [--html <file>] (markdown to stdout; --html also writes a self-contained HTML report)
   eval   [--json <file>] [--md <file>] [--policy <file>]
          (offline oracle scorecard on the bundled fixtures: no network or credentials; exit 1 on any mismatch)
@@ -68,6 +71,7 @@ const OPTIONS = {
   roles: { type: "string" },
   out: { type: "string" },
   db: { type: "string" },
+  ledger: { type: "string" },
   policy: { type: "string" },
   "policy-sha": { type: "string" },
   "stub-tirion": { type: "boolean" },
@@ -348,6 +352,42 @@ function evaluate(values: Values): Promise<number> {
   });
 }
 
+function existingPath(raw: string, what: string): string {
+  const path = safePath(raw);
+  if (!existsSync(path)) throw new Error(`no such ${what}: ${path}`);
+  return path;
+}
+
+function verify(values: Values): number {
+  if ((values.db === undefined) === (values.ledger === undefined)) {
+    throw new Error("verify needs exactly one of --db or --ledger");
+  }
+  const result =
+    values.ledger === undefined
+      ? verifyRun(existingPath(need(values, "db"), "db"))
+      : verifyExport(existingPath(need(values, "ledger"), "ledger file"));
+  console.log(JSON.stringify(result, null, 2));
+  return result.ok ? 0 : 1;
+}
+
+/** The same file by inode, so a symlink or a differently cased name cannot make `--out` overwrite the db. */
+function isSameFile(a: string, b: string): boolean {
+  if (a === b) return true;
+  if (!existsSync(a) || !existsSync(b)) return false;
+  const [sa, sb] = [statSync(a), statSync(b)];
+  return sa.ino === sb.ino && sa.dev === sb.dev;
+}
+
+function exportCommand(values: Values): number {
+  const db = existingPath(need(values, "db"), "db");
+  const out = safePath(need(values, "out"));
+  if (isSameFile(out, db)) throw new Error("--out must not be the ledger database");
+  const { count, head } = exportLedger(db, out);
+  console.log(`exported ${count} entries to ${out}`);
+  console.log(`head hash: ${head}`);
+  return 0;
+}
+
 function unitsStarted(db: string): number {
   try {
     const ledger = openLedger(db);
@@ -429,13 +469,10 @@ async function main(argv: string[]): Promise<number> {
       return probe(values);
     case "eval":
       return evaluate(values);
-    case "verify": {
-      const db = safePath(need(values, "db"));
-      if (!existsSync(db)) throw new Error(`no such db: ${db}`);
-      const result = verifyRun(db);
-      console.log(JSON.stringify(result, null, 2));
-      return result.ok ? 0 : 1;
-    }
+    case "verify":
+      return verify(values);
+    case "export":
+      return exportCommand(values);
     case "report": {
       const db = safePath(need(values, "db"));
       if (!existsSync(db)) throw new Error(`no such db: ${db}`);
