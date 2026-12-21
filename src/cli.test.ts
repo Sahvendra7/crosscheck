@@ -192,6 +192,73 @@ describe("crosscheck survey --only", () => {
     }
   });
 
+  /** Writes the bundled target with `over` applied, inside the allowed root. */
+  function targetFile(over: Record<string, unknown>): string {
+    const bundled = JSON.parse(readFileSync("fixtures/umami/target.json", "utf8")) as Record<string, unknown>;
+    const path = join(dir, "target.json");
+    writeFileSync(path, JSON.stringify({ ...bundled, ...over }));
+    return path;
+  }
+
+  it("refuses an invalid --target before a run records anything", async () => {
+    const target = targetFile({ fork: "umami-software/umami" });
+    const file = join(dir, "x.db");
+    const res = await cli("run", "--db", file, "--policy", file, "--stub-tirion", "--target", target);
+    expect(res.code).toBe(1);
+    expect(res.lines.join("\n")).toContain(`invalid target file ${target}`);
+    expect(existsSync(file)).toBe(false);
+  });
+
+  it("starts no live run unless GitHub says the target's repository is a fork", async () => {
+    const calls: string[] = [];
+    vi.doMock("./patcher.js", async (original) => ({
+      ...(await original<typeof import("./patcher.js")>()),
+      execReal: async (cmd: string, args: string[]) => {
+        calls.push([cmd, ...args].join(" "));
+        return { code: 0, stdout: '{"isFork":false,"parent":null}', stderr: "" };
+      },
+    }));
+    vi.stubEnv("UMAMI_ADMIN_USER", "admin");
+    vi.stubEnv("UMAMI_ADMIN_PASSWORD", "not-a-real-one");
+    try {
+      const file = join(dir, "x.db");
+      const target = targetFile({ fork: "acme/shop" });
+      const res = await cli("run", "--db", file, "--policy", file, "--policy-sha", "0", "--target", target);
+      expect(res).toEqual({ code: 1, lines: ['refusing repository "acme/shop": it is not a fork'] });
+      expect(calls).toEqual(["gh repo view acme/shop --json isFork,parent"]);
+    } finally {
+      vi.doUnmock("./patcher.js");
+    }
+  });
+
+  it("links the --target repository in the HTML report", async () => {
+    const db = join(dir, "x.db");
+    const html = join(dir, "report.html");
+    const ledger = openLedger(db);
+    ledger.append({ type: "PR_OPENED", at: "2026-01-01T00:00:00.000Z", unitId: "u1", number: 7, headSha: "abcd" });
+    ledger.close();
+    vi.spyOn(process.stdout, "write").mockImplementation(() => true);
+    const target = targetFile({ fork: "acme/shop" });
+    expect((await cli("report", "--db", db, "--html", html, "--target", target)).code).toBe(0);
+    expect(readFileSync(html, "utf8")).toContain("https://github.com/acme/shop/pull/7");
+  });
+
+  it("runs doctor against the --target repository", async () => {
+    vi.doMock("./doctor.js", () => ({
+      realDoctorFs: {},
+      runDoctorCommand: async (deps: { target: { fork: string } }) => {
+        console.log(deps.target.fork);
+        return 0;
+      },
+    }));
+    try {
+      const res = await cli("doctor", "--target", targetFile({ fork: "acme/shop" }));
+      expect(res).toEqual({ code: 0, lines: ["acme/shop"] });
+    } finally {
+      vi.doUnmock("./doctor.js");
+    }
+  });
+
   it("runs doctor with --json as a switch", async () => {
     vi.doMock("./doctor.js", () => ({
       realDoctorFs: {},

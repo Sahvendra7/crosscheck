@@ -2,7 +2,6 @@
  * The executive Morning Report as one self-contained HTML file. Everything shown comes from the
  * ledger and from `verifyRun` on that ledger; anything the ledger does not record shows as "—".
  */
-import { FORK_REPO } from "./integrator.js";
 import { openLedger, type LedgerEvent } from "./ledger.js";
 import {
   collectFixups,
@@ -14,6 +13,7 @@ import {
   SEEDED_LABEL,
   seededUnits,
 } from "./report.js";
+import { bundledTarget, type Target } from "./target.js";
 import { verifyRun, type VerifyResult } from "./verify.js";
 
 type Of<T extends LedgerEvent["type"]> = Extract<LedgerEvent, { type: T }>;
@@ -21,8 +21,6 @@ type Of<T extends LedgerEvent["type"]> = Extract<LedgerEvent, { type: T }>;
 const DASH = "—";
 const MAX_LESSONS = 20;
 const SHORT_SHA = 8;
-const GITHUB = `https://github.com/${FORK_REPO}`;
-const SONAR = "https://sonarcloud.io/summary/new_code?id=Sahvendra7_umami";
 
 /** HTML-escapes a value. URL colons become entities, so ledger text never puts a literal URL in the file. */
 export function escapeHtml(value: unknown): string {
@@ -41,13 +39,14 @@ const text = (value: unknown): string =>
 const isPrNumber = (n: unknown): n is number => typeof n === "number" && Number.isSafeInteger(n) && n > 0;
 const isSha = (sha: unknown): sha is string => typeof sha === "string" && /^[0-9a-f]{4,64}$/i.test(sha);
 
-/** `href` is only ever built from the constants above plus a validated PR number or SHA. */
+/** `href` is only ever built from the validated target plus a validated PR number or SHA. */
 const link = (href: string, label: string): string => `<a href="${href}">${label}</a>`;
 
-function shaCell(sha: unknown, linked: boolean): string {
+/** Links the commit when given the URL of its repository. */
+function shaCell(sha: unknown, repoUrl?: string): string {
   if (typeof sha !== "string" || sha === "") return DASH;
   const short = `<code title="${escapeHtml(sha)}">${escapeHtml(sha.slice(0, SHORT_SHA))}</code>`;
-  return linked && isSha(sha) ? link(`${GITHUB}/commit/${sha}`, short) : short;
+  return repoUrl !== undefined && isSha(sha) ? link(`${repoUrl}/commit/${sha}`, short) : short;
 }
 
 function duration(from: string | undefined, to: string | undefined): string {
@@ -150,7 +149,9 @@ td { min-width: 5rem; overflow-wrap: break-word; }
 }`;
 
 /** Renders the HTML Morning Report for the ledger in `dbPath`. */
-export function renderHtmlReport(dbPath: string): string {
+export function renderHtmlReport(dbPath: string, target: Target = bundledTarget()): string {
+  const github = `https://github.com/${target.fork}`;
+  const sonarSummary = `https://sonarcloud.io/summary/new_code?id=${encodeURIComponent(target.sonarProject)}`;
   const verify = verifyRun(dbPath);
   const ledger = openLedger(dbPath);
   let events: LedgerEvent[];
@@ -170,9 +171,9 @@ export function renderHtmlReport(dbPath: string): string {
     }`;
   const fixups = collectFixups(events);
   const fixupRows = fixups.map((f) => [
-    !isStub(f.unitId) && isPrNumber(f.pr) ? link(`${GITHUB}/pull/${f.pr}`, `#${f.pr}`) : `#${text(f.pr)}`,
+    !isStub(f.unitId) && isPrNumber(f.pr) ? link(`${github}/pull/${f.pr}`, `#${f.pr}`) : `#${text(f.pr)}`,
     unitCell(f.unitId),
-    `${shaCell(f.fromSha, false)} → ${shaCell(f.headSha, false)}`,
+    `${shaCell(f.fromSha)} → ${shaCell(f.headSha)}`,
     text(f.rules.join(", ")),
     text(f.outcome),
   ]);
@@ -217,17 +218,17 @@ export function renderHtmlReport(dbPath: string): string {
       const { status, analyzedSha, headSha } = row.gate;
       const match = analyzedSha !== "" && analyzedSha === head && headSha === head;
       const label = text(status);
-      sonar = `${real && isPrNumber(pr) ? link(`${SONAR}&amp;pullRequest=${pr}`, label) : label} · <span title="analyzed ${text(analyzedSha)}">${match ? "✓ SHA match" : "✗ SHA mismatch"}</span>`;
+      sonar = `${real && isPrNumber(pr) ? link(`${sonarSummary}&amp;pullRequest=${pr}`, label) : label} · <span title="analyzed ${text(analyzedSha)}">${match ? "✓ SHA match" : "✗ SHA mismatch"}</span>`;
     }
     return [
-      real && isPrNumber(pr) ? link(`${GITHUB}/pull/${pr}`, `#${pr}`) : `#${text(pr)}`,
+      real && isPrNumber(pr) ? link(`${github}/pull/${pr}`, `#${pr}`) : `#${text(pr)}`,
       unitCell(unitId),
       text(kind),
-      shaCell(head, false),
+      shaCell(head),
       test ? `${text(test.verdict)}, ${Array.isArray(test.newTests) ? test.newTests.length : DASH} new` : DASH,
       row.cert ? (row.cert.certificate?.ok === true ? "ok" : "not ok") : "missing",
       sonar,
-      shaCell(row.merged?.mergeSha, real),
+      shaCell(row.merged?.mergeSha, real ? github : undefined),
     ];
   });
 
@@ -285,7 +286,7 @@ export function renderHtmlReport(dbPath: string): string {
   // A red verdict that a fix-up turned green no longer needs anyone.
   const fixed = new Set(of("SONAR_FIXUP_PASSED").map((e) => JSON.stringify([e.pr, e.fromSha])));
   for (const g of of("GATE_VERDICT")) {
-    if (g.status !== "OK" && !fixed.has(JSON.stringify([g.pr, g.headSha]))) need("Sonar not OK", `PR #${text(g.pr)}`, `${text(g.status)} at ${shaCell(g.headSha, false)}`);
+    if (g.status !== "OK" && !fixed.has(JSON.stringify([g.pr, g.headSha]))) need("Sonar not OK", `PR #${text(g.pr)}`, `${text(g.status)} at ${shaCell(g.headSha)}`);
   }
 
   const banner =

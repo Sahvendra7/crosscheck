@@ -2,11 +2,10 @@ import { accessSync, constants, existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { createSonarClient, SONAR_BASE_URL } from "./gatekeeper.js";
 import { GUARD_SCRIPT, HOOKS_FILE } from "./guard.js";
-import { FORK_REPO } from "./integrator.js";
 import type { Exec, ExecResult } from "./patcher.js";
 import { assertLocalUrl } from "./probe-cmd.js";
+import { bundledTarget, isRemoteOf, type Target } from "./target.js";
 import { trimTrailing } from "./trim.js";
-import { DEFAULT_SONAR_PROJECT } from "./wiring.js";
 
 export type CheckStatus = "ok" | "warn" | "fail";
 
@@ -47,6 +46,8 @@ export interface DoctorDeps {
   /** The fork checkout `run` would work in. */
   repo: string;
   umamiUrl?: string;
+  /** Defaults to the bundled target. */
+  target?: Target;
 }
 
 const MIN_NODE = [22, 18] as const;
@@ -85,15 +86,14 @@ export async function checkGit(deps: DoctorDeps): Promise<CheckResult> {
     : fail("git", "`git --version` failed", "install git and put it on PATH");
 }
 
-const FORK_URL = new RegExp(`[/:]${FORK_REPO}(\\.git)?/?$`, "i");
-
 /** A remote URL may carry a token as its user info. */
 const withoutCredentials = (url: string): string => url.replace(/\/\/[^/@]*@/, "//");
 
 export async function checkRepo(deps: DoctorDeps): Promise<CheckResult> {
   const check = "fork checkout";
   const git = (...args: string[]): Promise<ExecResult> => run(deps, "git", ["-C", deps.repo, ...args]);
-  const clone = `pass --repo <checkout of ${FORK_REPO}>`;
+  const { fork } = deps.target ?? bundledTarget();
+  const clone = `pass --repo <checkout of ${fork}>`;
   const inside = await git("rev-parse", "--is-inside-work-tree");
   if (inside.code !== 0 || inside.stdout.trim() !== "true") {
     return fail(check, `${deps.repo} is not a git checkout`, clone);
@@ -101,7 +101,7 @@ export async function checkRepo(deps: DoctorDeps): Promise<CheckResult> {
   const origin = await git("remote", "get-url", "origin");
   if (origin.code !== 0) return fail(check, "no `origin` remote", clone);
   const url = origin.stdout.trim();
-  if (!FORK_URL.test(url)) return fail(check, `origin is ${withoutCredentials(url)}, not ${FORK_REPO}`, clone);
+  if (!isRemoteOf(url, fork)) return fail(check, `origin is ${withoutCredentials(url)}, not ${fork}`, clone);
   const status = await git("status", "--porcelain");
   if (status.code !== 0) return fail(check, "`git status` failed", `repair the checkout at ${deps.repo}`);
   const dirty = status.stdout.split("\n").filter((line) => line !== "");
@@ -110,7 +110,7 @@ export async function checkRepo(deps: DoctorDeps): Promise<CheckResult> {
     const more = dirty.length > paths.length ? `, and ${dirty.length - paths.length} more` : "";
     return fail(check, `dirty: ${paths.join(", ")}${more}`, `commit or stash the changes in ${deps.repo}`);
   }
-  return ok(check, `clean, origin is ${FORK_REPO}`);
+  return ok(check, `clean, origin is ${fork}`);
 }
 
 /** Only the exit status is read: the output of `gh auth status` names the account and its token. */
@@ -139,16 +139,17 @@ export async function checkSonar(deps: DoctorDeps): Promise<CheckResult> {
   };
   const system = await get("/api/system/status");
   if (system?.["status"] !== "UP") return fail(check, "the system status is not UP", network);
-  const gate = await get(`/api/qualitygates/project_status?projectKey=${encodeURIComponent(DEFAULT_SONAR_PROJECT)}`);
+  const { sonarProject } = deps.target ?? bundledTarget();
+  const gate = await get(`/api/qualitygates/project_status?projectKey=${encodeURIComponent(sonarProject)}`);
   const status = record(gate?.["projectStatus"])?.["status"];
   if (typeof status !== "string") {
     return fail(
       check,
-      `no quality gate status for ${DEFAULT_SONAR_PROJECT}`,
+      `no quality gate status for ${sonarProject}`,
       "check that the project exists; for a private one set a valid SONAR_TOKEN",
     );
   }
-  return ok(check, `UP, ${DEFAULT_SONAR_PROJECT} gate ${status}`);
+  return ok(check, `UP, ${sonarProject} gate ${status}`);
 }
 
 export function checkSonarToken({ env }: DoctorDeps): CheckResult {

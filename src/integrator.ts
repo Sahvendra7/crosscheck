@@ -4,11 +4,7 @@ import type { Exec } from "./patcher.js";
 import { isAlwaysDenied, type ProbeVerdict } from "./prober.js";
 import type { ProbeEvidence } from "./run.js";
 import type { PolicyRule } from "./surveyor.js";
-
-/** The only repository CrossCheck may push to or open PRs against. */
-export const FORK_REPO = "Sahvendra7/umami";
-export const UPSTREAM_REPO = "umami-software/umami";
-export const BASE_BRANCH = "master";
+import { bundledTarget, isRemoteOf, isSafeBranchName, PROTECTED_UPSTREAM, type Target } from "./target.js";
 
 export interface PrRef {
   number: number;
@@ -39,23 +35,24 @@ export interface GhClientOptions {
   cwd?: string;
   /** Git remote that must point at the fork. Defaults to "origin". */
   remote?: string;
+  /** Defaults to the target's base branch. */
   base?: string;
+  /** Names the only allowed repository. Defaults to the bundled target. */
+  target?: Target;
 }
 
-function assertForkRepo(repo: string): void {
+/** The allowlist: the target's fork and nothing else. No upstream is ever allowed. */
+function assertForkRepo(repo: string, { fork, upstream }: Target): void {
   const normalized = repo.trim().toLowerCase();
-  if (normalized === UPSTREAM_REPO.toLowerCase()) {
-    throw new Error(`refusing to use upstream repository ${UPSTREAM_REPO}`);
-  }
-  if (normalized !== FORK_REPO.toLowerCase()) {
-    throw new Error(`refusing repository "${repo}": only ${FORK_REPO} is allowed`);
+  const refused = [PROTECTED_UPSTREAM, upstream].find((name) => name.toLowerCase() === normalized);
+  if (refused !== undefined) throw new Error(`refusing to use upstream repository ${refused}`);
+  if (normalized !== fork.toLowerCase()) {
+    throw new Error(`refusing repository "${repo}": only ${fork} is allowed`);
   }
 }
 
 function assertBranchName(branch: string, base: string): void {
-  if (!/^[A-Za-z0-9][A-Za-z0-9._/-]*$/.test(branch) || branch.includes("..")) {
-    throw new Error(`refusing unsafe branch name "${branch}"`);
-  }
+  if (!isSafeBranchName(branch)) throw new Error(`refusing unsafe branch name "${branch}"`);
   if (branch === base) throw new Error(`refusing to push the base branch "${base}"`);
 }
 
@@ -83,6 +80,23 @@ function prRefOf(value: unknown, what: string): PrRef {
   return { number, headSha };
 }
 
+/** Asked once at startup: the target's fork must be a GitHub fork, and of the configured upstream. */
+export async function assertForkOfUpstream(target: Target, exec: Exec, cwd: string): Promise<void> {
+  const { fork, upstream } = target;
+  assertForkRepo(fork, target);
+  const res = await exec("gh", ["repo", "view", fork, "--json", "isFork,parent"], { cwd });
+  if (res.code !== 0) throw new Error(`gh repo view failed (exit ${res.code}): ${res.stderr.trim()}`);
+  const view = asRecord(parseJson(res.stdout, "gh repo view"));
+  if (view?.["isFork"] !== true) throw new Error(`refusing repository "${fork}": it is not a fork`);
+  const parent = asRecord(view["parent"]);
+  const login = asRecord(parent?.["owner"])?.["login"];
+  const name = parent?.["name"];
+  const actual = typeof login === "string" && typeof name === "string" ? `${login}/${name}` : "unknown";
+  if (actual.toLowerCase() !== upstream.toLowerCase()) {
+    throw new Error(`refusing repository "${fork}": its parent is ${actual}, not ${upstream}`);
+  }
+}
+
 /**
  * GitHub client backed by the `gh` CLI and `git push`, both run through the injected `exec`
  * (the orchestrator process holds the credentials; Tirion never does).
@@ -92,9 +106,10 @@ export function createGhClient({
   exec,
   cwd = ".",
   remote = "origin",
-  base = BASE_BRANCH,
+  target = bundledTarget(),
+  base = target.baseBranch,
 }: GhClientOptions): GitHubClient {
-  assertForkRepo(repo);
+  assertForkRepo(repo, target);
 
   const run = async (cmd: string, args: string[]): Promise<string> => {
     const res = await exec(cmd, args, { cwd });
@@ -168,10 +183,9 @@ export function createGhClient({
 
     async push(branch) {
       assertBranchName(branch, base);
-      const url = (await run("git", ["remote", "get-url", remote])).trim();
-      const lower = url.toLowerCase();
-      if (lower.includes(UPSTREAM_REPO) || !lower.includes(FORK_REPO.toLowerCase())) {
-        throw new Error(`refusing to push: remote "${remote}" does not point at ${FORK_REPO}`);
+      const url = await run("git", ["remote", "get-url", remote]);
+      if (!isRemoteOf(url, target.fork)) {
+        throw new Error(`refusing to push: remote "${remote}" does not point at ${target.fork}`);
       }
       await run("git", ["push", remote, `${branch}:refs/heads/${branch}`]);
     },
@@ -320,7 +334,7 @@ export async function openOrReuse(opts: OpenOrReuseOptions): Promise<PrRef> {
   const now = opts.now ?? (() => new Date());
   await gh.push(branch);
   const pr =
-    (await gh.findOpenPr(branch)) ?? (await gh.createPr({ head: branch, base: opts.base ?? BASE_BRANCH, title, body }));
+    (await gh.findOpenPr(branch)) ?? (await gh.createPr({ head: branch, base: opts.base ?? bundledTarget().baseBranch, title, body }));
   if (!hasEvent(ledger, "PR_OPENED", (e) => e["unitId"] === unitId)) {
     ledger.append({ type: "PR_OPENED", at: now().toISOString(), unitId, number: pr.number, headSha: pr.headSha });
   }

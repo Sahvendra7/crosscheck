@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { SonarReceipt } from "./gatekeeper.js";
 import {
+  assertForkOfUpstream,
   createGhClient,
   makeCertificate,
   mergeIfProven,
@@ -14,6 +15,7 @@ import {
 } from "./integrator.js";
 import { openLedger, type Ledger } from "./ledger.js";
 import type { ExecResult } from "./patcher.js";
+import { bundledTarget } from "./target.js";
 
 const HEAD = "a".repeat(40);
 const MOVED = "d".repeat(40);
@@ -376,6 +378,58 @@ describe("createGhClient", () => {
     expect(() => createGhClient({ repo: "Umami-Software/Umami", exec })).toThrow(/upstream/);
     expect(() => createGhClient({ repo: "someone/else", exec })).toThrow(/only Sahvendra7\/umami/);
     expect(() => createGhClient({ repo: "Sahvendra7/umami", exec })).not.toThrow();
+  });
+
+  const OTHER = { ...bundledTarget(), fork: "acme/shop", upstream: "shop-org/shop", baseBranch: "main" };
+
+  it("allows exactly the given target's fork, and never an upstream", () => {
+    const { exec } = setup(() => ok());
+    const create = (repo: string) => () => createGhClient({ repo, exec, target: OTHER });
+    expect(create("Acme/Shop")).not.toThrow();
+    expect(create("shop-org/shop")).toThrow(/upstream repository shop-org\/shop/);
+    // Refused although this target never names it.
+    expect(create("umami-software/umami")).toThrow(/upstream repository umami-software\/umami/);
+    expect(create("Sahvendra7/umami")).toThrow(/only acme\/shop/);
+  });
+
+  it("takes the base branch and the pushable remote from the target", async () => {
+    let url = "git@github.com:acme/shop-fork.git";
+    const { calls, exec } = setup((c) => (c.args[0] === "remote" ? ok(url) : ok()));
+    const client = createGhClient({ repo: "acme/shop", exec, target: OTHER });
+    await expect(client.push("cc/u1")).rejects.toThrow(/does not point at acme\/shop/);
+    await expect(client.push("main")).rejects.toThrow(/base branch "main"/);
+    await expect(client.createPr({ head: "h", base: "master", title: "", body: "" })).rejects.toThrow(/only main/);
+    url = "git@github.com:acme/shop.git";
+    await client.push("cc/u1");
+    expect(calls.at(-1)?.args).toEqual(["push", "origin", "cc/u1:refs/heads/cc/u1"]);
+  });
+
+  const view = (isFork: boolean, owner: string, name: string) =>
+    ok(JSON.stringify({ isFork, parent: { name, owner: { login: owner } } }));
+
+  it("accepts a fork of the configured upstream, asking GitHub once", async () => {
+    const { calls, exec } = setup(() => view(true, "Shop-Org", "Shop"));
+    await expect(assertForkOfUpstream(OTHER, exec, "/fork")).resolves.toBeUndefined();
+    expect(calls).toEqual([{ cmd: "gh", args: ["repo", "view", "acme/shop", "--json", "isFork,parent"], cwd: "/fork" }]);
+  });
+
+  it.each([
+    ["it is not a fork", ok(JSON.stringify({ isFork: false, parent: null }))],
+    ["it is not a fork", ok("{}")],
+    ["its parent is other/shop, not shop-org/shop", view(true, "other", "shop")],
+    ["its parent is unknown, not shop-org/shop", ok(JSON.stringify({ isFork: true, parent: null }))],
+    ["could not parse gh repo view", ok("nope")],
+    ["gh repo view failed (exit 1): auth required", { code: 1, stdout: "", stderr: "auth required\n" }],
+  ])("refuses the repository when %s", async (message, result: ExecResult) => {
+    const { exec } = setup(() => result);
+    await expect(assertForkOfUpstream(OTHER, exec, ".")).rejects.toThrow(message);
+  });
+
+  it("does not even ask GitHub about a protected repository", async () => {
+    const { calls, exec } = setup(() => view(true, "shop-org", "shop"));
+    const target = { ...OTHER, fork: "umami-software/umami" };
+    await expect(assertForkOfUpstream(target, exec, ".")).rejects.toThrow(/upstream repository/);
+    expect(calls).toEqual([]);
   });
 
   it("mergeState maps gh output, with anything unexpected as UNKNOWN", async () => {

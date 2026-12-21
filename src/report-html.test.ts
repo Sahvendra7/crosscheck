@@ -5,6 +5,7 @@ import { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { openLedger, type LedgerEvent } from "./ledger.js";
 import { escapeHtml, renderHtmlReport } from "./report-html.js";
+import { bundledTarget } from "./target.js";
 
 const at = (m: number): string => new Date(Date.UTC(2026, 0, 1, 2, m)).toISOString();
 const HEAD = "a1".repeat(20);
@@ -98,6 +99,15 @@ describe("renderHtmlReport", () => {
     expect(html).toContain(`href="https://github.com/Sahvendra7/umami/commit/${MERGE}"`);
     expect(html).toContain('<td>u2</td><td>test</td><td><code title="c3c3c3c3c3">c3c3c3c3</code></td><td>—</td><td>missing</td>');
     expect(html).toContain("✗ SHA mismatch</span></td><td>—</td>");
+  });
+
+  it("links the given target's fork and Sonar project", () => {
+    seed(fixture);
+    const html = renderHtmlReport(db, { ...bundledTarget(), fork: "acme/shop", sonarProject: "acme:shop" });
+    expect(html).toContain('href="https://github.com/acme/shop/pull/12"');
+    expect(html).toContain(`href="https://github.com/acme/shop/commit/${MERGE}"`);
+    expect(html).toContain("new_code?id=acme%3Ashop&amp;pullRequest=12");
+    expect(html).not.toContain("Sahvendra7");
   });
 
   it("counts units and session starts per tier and lists fallbacks and lessons", () => {
