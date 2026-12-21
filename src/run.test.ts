@@ -506,9 +506,19 @@ describe("runCrew", () => {
       seed([RULE_A]);
       const started = Date.now();
       const realClock = (): number => T0 + (Date.now() - started);
-      patchScript = () => ({ kind: "paused", resumeAt: realClock() + 60_000 });
-      const res = await runCrew(options({ now: realClock, stopAt: T0 + 40 }));
+      // The real-time window opens when the unit pauses, so slow set-up cannot eat it.
+      const WINDOW_MS = 100;
+      let pausedAt: number | undefined;
+      const opts = options({ now: realClock });
+      patchScript = () => {
+        pausedAt = realClock();
+        opts.stopAt = pausedAt + WINDOW_MS;
+        return { kind: "paused", resumeAt: pausedAt + 60_000 };
+      };
+      const res = await runCrew(opts);
       expect(res.reason).toBe("stop_at");
+      expect(pausedAt).toBeDefined();
+      expect(realClock()).toBeGreaterThanOrEqual((pausedAt ?? 0) + WINDOW_MS);
       expect(events("RUN_SLEPT")).toHaveLength(1);
     });
 

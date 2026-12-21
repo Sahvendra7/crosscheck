@@ -131,6 +131,7 @@ No PR can ever be merged unless **all 7 conditions** pass simultaneously. Missin
 | `Sahvendra7_crosscheck` Sonar Gate | 93.9% Sonar coverage, 0 bugs, 0 vulns, 0% dup, 0 open issues | SonarQube Cloud project `Sahvendra7_crosscheck` |
 | Sonar issues found and fixed in our own code | Each issue, the commit and Tirion session that closed it, and every red-to-green gate | [`docs/SONAR.md`](./docs/SONAR.md) |
 | View-only benchmark | A real Umami bug class our first probe missed (0 found), then caught (23) after adding an identity | [`runs/benchmarks/2026-12-21-view-only/`](./runs/benchmarks/2026-12-21-view-only/) |
+| Reviewer trial on real PRs | Approved 8 of 8 good tests; held 7 of 8 sabotaged copies, 0 of 4 wrong-attacker cases before the fix and 4 of 4 after; the miss is documented | [`runs/benchmarks/2026-12-22-reviewer/`](./runs/benchmarks/2026-12-22-reviewer/) |
 | Offline Oracle Evals (`crosscheck eval`) | 16/16 deterministic fixtures, 100% precision/recall, 0% FPR | [`docs/EVALS.md`](./docs/EVALS.md) |
 | `Sahvendra7/umami` PRs #3–#5 | Plumbing: E2E PR, Vitest `lcov` Sonar CI (1,559 tests), pre-PR sandboxed `TEST_RUN` | Merge commits `fe92c94`, `397ba61`, `4173df8` |
 | `Sahvendra7/umami` PRs #6–#9 | Live `kill -9` recovery on PR #6 + saved certificates + `omega-memory` recall (193 events) | [PR #6](https://github.com/Sahvendra7/umami/pull/6)–[#9](https://github.com/Sahvendra7/umami/pull/9) |
