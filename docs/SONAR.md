@@ -14,13 +14,13 @@ Everything below comes from the SonarQube Cloud API (`api/issues/search?resolved
 | `typescript:S8786` super-linear regex | Code smell | `src/patcher.ts` | 12-19 03:40 | 12-19 11:41 | `81a8e29`, session 16 |
 | `typescript:S2871` sort without compare | Bug | `src/test-runner.ts` | 12-19 11:52 | 12-19 12:09 | `0f759ca`, session 21 |
 | `typescript:S2068` hard-coded password | Vulnerability | `src/eval.ts` | 12-20 11:55 | 12-20 13:50 | `d9a6c92`, session 39 (no suppression, no renaming) |
-| 9 code smells (6× `S8786`, 2× `S7773`, 1× `S7737`) | Code smell | several | 12-19 / 12-20 | next analysis of `main` | `015aba7`, session 41 |
+| 9 code smells (6× `S8786`, 2× `S7773`, 1× `S7737`) | Code smell | several | 12-19 / 12-20 | 12-21 | `015aba7`, session 41 |
 | `typescript:S4036` PATH variable | Vulnerability | `src/ladder.ts` | 12-19 03:34 | marked **Won't fix** | reviewed: Tirion needs `PATH`; every token is stripped from the child env (`src/child-env.ts`) |
 
 Two more issues show as closed but were **not** fixed in code. They came from the first analyses, which scanned the whole repo; once analysis was scoped to `src/` (`sonar-project.properties`), they dropped out:
 
 - `typescript:S5852` (regex backtracking) in `fixtures/umami/constants.ts`: a copied Umami fixture, read as text and never run.
-- `githubactions:S6505` (`npm ci` without `--ignore-scripts`) in `.github/workflows/sonar.yml`: this one was real, and leaving the scope is not a fix. The workflow change is a separate commit.
+- `githubactions:S6505` (`npm ci` without `--ignore-scripts`) in `.github/workflows/sonar.yml`: this one was real, and leaving the scope is not a fix. Tirion session 45a2 changed the workflow to `npm ci --ignore-scripts`.
 
 Session 14 wrote its patch and then stopped at a permission prompt before running the tests (`runs/build-sessions/14-sonar-fixes-claude_code.json`, `permission_fail`). The tests were run afterwards, before the commit.
 
