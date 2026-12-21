@@ -19,6 +19,7 @@ import { createFetchClient, seedIdentities } from "./prober.js";
 import { assertLocalUrl, runProbeCommand } from "./probe-cmd.js";
 import { renderHtmlReport } from "./report-html.js";
 import { renderMorningReport } from "./report.js";
+import { createReviewerFromEnv, createStubReviewer } from "./reviewer.js";
 import { runCrew } from "./run.js";
 import { loadOverrides, seedChildren } from "./seed-children.js";
 import { openState } from "./state.js";
@@ -60,6 +61,8 @@ const USAGE = `crosscheck <command>
          [--stop-at <iso time>] [--repo <fork checkout>] [--lock <path>]... [--umami-url <url>] [--sonar-project <key>]
          [--spec <openapi.json>] (live probes build valid requests from the spec)
          (default sonar project: Sahvendra7_umami; SONAR_TOKEN, if set, authenticates the Sonar reads)
+         (a live run needs a reviewer key: GEMINI_API_KEY, _2 or _3; CROSSCHECK_REVIEW_BASE_URL and
+         CROSSCHECK_REVIEW_MODEL override the Reviewer's provider)
          [--seed-sonar-red] (live demo: adds a known Sonar bug to the first patched unit, then fixes it)
          [--soak N] (passing test runs in a row a live unit needs; default 2, ignored by --stub-tirion)
          [--tiers <profile:model>[,...]] (replaces the ladder's order for every unit kind)
@@ -192,6 +195,8 @@ async function run(values: Values): Promise<number> {
   const soak = parseSoak(values);
   const tiers = values.tiers === undefined ? undefined : parseTiers(values.tiers);
   const escalate = values["no-escalate"] !== true;
+  // A live run without a reviewer key stops here: nothing may merge unreviewed.
+  const reviewer = stub ? createStubReviewer() : createReviewerFromEnv(process.env);
   // Before anything is opened or recorded: no run starts without Tirion's guard.
   const hooksConfig = writeGuardHooks(dirname(db));
 
@@ -286,6 +291,7 @@ async function run(values: Values): Promise<number> {
       ledger,
       ladder,
       now,
+      reviewer,
       ...deps,
       mode: stub ? "stub" : "live",
       ...(tiers ? { tiers } : {}),

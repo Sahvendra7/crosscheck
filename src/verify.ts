@@ -9,6 +9,8 @@ export interface VerifyResult {
   duplicateMerges: string[];
   /** Merged PRs with no earlier ok certificate for the head SHA the gate passed. */
   uncertifiedMerges: string[];
+  /** Merges of Omega-workflow runs with no earlier approving review of the gated head SHA. */
+  unreviewedMerges: string[];
   unitsQueued: number;
   unitsDone: number;
   unitsFailed: number;
@@ -40,6 +42,25 @@ export function verifyRun(dbPath: string): VerifyResult {
 export function verifyExport(path: string): VerifyResult {
   const rows = readLedgerJsonl(path);
   return summarize(checkChain(rows), toEntries(rows));
+}
+
+/** Ledger order: only reviews recorded before a merge count, and older runs made none. */
+function findUnreviewed(entries: LedgerEntry[]): string[] {
+  let reviewed = false;
+  const gateShaByPr = new Map<number, string>();
+  const approvedByPr = new Map<number, string | undefined>();
+  const unreviewed = new Set<string>();
+  for (const { event } of entries) {
+    if (event.type === "RUN_STARTED") reviewed ||= event.workflow === "omega";
+    else if (event.type === "GATE_VERDICT") gateShaByPr.set(event.pr, event.headSha);
+    else if (event.type === "REVIEW_VERDICT") {
+      approvedByPr.set(event.pr, event.verdict === "approve" ? event.headSha : undefined);
+    } else if (event.type === "MERGED" && reviewed) {
+      const approved = approvedByPr.get(event.pr);
+      if (approved === undefined || approved !== gateShaByPr.get(event.pr)) unreviewed.add(`PR #${event.pr}`);
+    }
+  }
+  return [...unreviewed].sort(compareCodePoints);
 }
 
 /** The checks both forms share, so the db and its export cannot disagree. */
@@ -98,12 +119,15 @@ function summarize(chain: ChainVerification, entries: LedgerEntry[]): VerifyResu
   const duplicatePrs = duplicates(prUnits);
   const duplicateMerges = duplicates(mergeKeys);
   const uncertifiedMerges = [...new Set(uncertified)].sort(compareCodePoints);
+  const unreviewedMerges = findUnreviewed(entries);
+  const clean = [duplicatePrs, duplicateMerges, uncertifiedMerges, unreviewedMerges].every((l) => l.length === 0);
   return {
-    ok: chain.ok && duplicatePrs.length === 0 && duplicateMerges.length === 0 && uncertifiedMerges.length === 0,
+    ok: chain.ok && clean,
     chain,
     duplicatePrs,
     duplicateMerges,
     uncertifiedMerges,
+    unreviewedMerges,
     unitsQueued: queued.size,
     unitsDone: done.size,
     unitsFailed: failed.size,

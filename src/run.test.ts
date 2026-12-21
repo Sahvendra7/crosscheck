@@ -8,6 +8,7 @@ import type { GitHubClient, PrState } from "./integrator.js";
 import type { Ladder } from "./ladder.js";
 import { openLedger, type Ledger, type LedgerEvent } from "./ledger.js";
 import { LessonsMemory, type Lessons } from "./lessons.js";
+import { createStubReviewer } from "./reviewer.js";
 import type { PatchOutcome } from "./patcher.js";
 import type { RuleOutcome, RuleVerdict } from "./prober.js";
 import {
@@ -174,6 +175,7 @@ describe("runCrew", () => {
       patcher,
       gate,
       integrator: createCrewIntegrator({ gh, ledger, now: () => new Date(clock) }),
+      reviewer: createStubReviewer(),
       now: () => clock,
       ...over,
     };

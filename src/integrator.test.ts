@@ -210,7 +210,18 @@ describe("integrator", () => {
 
   describe("mergeIfProven", () => {
     const merge = (over: Partial<Parameters<typeof mergeIfProven>[0]> = {}) =>
-      mergeIfProven({ gh, ledger, unitId: "u1", pr: 41, certificate: cert(), receipt: receipt(), kind: "test", now, ...over });
+      mergeIfProven({
+        gh,
+        ledger,
+        unitId: "u1",
+        pr: 41,
+        certificate: cert(),
+        receipt: receipt(),
+        kind: "test",
+        review: { headSha: HEAD, verdict: "approve", reasons: [] },
+        now,
+        ...over,
+      });
 
     beforeEach(async () => {
       await open();

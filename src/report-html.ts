@@ -5,6 +5,7 @@
 import { FORK_REPO } from "./integrator.js";
 import { openLedger, type LedgerEvent } from "./ledger.js";
 import {
+  collectCrew,
   collectFixups,
   collectLessons,
   distinctBreaches,
@@ -77,6 +78,7 @@ function verifyFailures(v: VerifyResult): string[] {
   if (v.duplicatePrs.length > 0) out.push(`duplicate PRs: ${v.duplicatePrs.join(", ")}`);
   if (v.duplicateMerges.length > 0) out.push(`duplicate merges: ${v.duplicateMerges.join(", ")}`);
   if (v.uncertifiedMerges.length > 0) out.push(`uncertified merges: ${v.uncertifiedMerges.join(", ")}`);
+  if (v.unreviewedMerges.length > 0) out.push(`unreviewed merges: ${v.unreviewedMerges.join(", ")}`);
   return out;
 }
 
@@ -263,6 +265,16 @@ export function renderHtmlReport(dbPath: string): string {
     .reverse()
     .map(({ event, recalls }) => [text(event.lesson?.text), unitCell(event.unitId), text(event.at), String(recalls)]);
 
+  const crew = collectCrew(events);
+  const reviewRows = crew.reviews.map((r) => [
+    `#${text(r.pr)}`,
+    unitCell(r.unitId),
+    shaCell(r.headSha, false),
+    text(r.verdict),
+    text(r.reasons.join("; ")),
+  ]);
+  const resumedRows = crew.resumed.map((r) => [unitCell(r.unitId), String(r.completedSteps.length), text(r.at)]);
+
   const needs: string[][] = [];
   const seen = new Set<string>();
   const need = (type: string, subject: string, detail: string): void => {
@@ -281,6 +293,7 @@ export function renderHtmlReport(dbPath: string): string {
     need("Escalation", unitCell(e.unitId), `all providers exhausted at ${text(e.at)}`);
   }
   for (const pr of verify.uncertifiedMerges) need("Uncertified merge", escapeHtml(pr), "no ok certificate for the gated head");
+  for (const pr of verify.unreviewedMerges) need("Unreviewed merge", escapeHtml(pr), "no approving review of the gated head");
   for (const failure of verifyFailures(verify)) need("Verify failure", "ledger", escapeHtml(failure));
   // A red verdict that a fix-up turned green no longer needs anyone.
   const fixed = new Set(of("SONAR_FIXUP_PASSED").map((e) => JSON.stringify([e.pr, e.fromSha])));
@@ -324,6 +337,15 @@ ${section(
 ${section(
   "Sonar fix-ups (red → green)",
   table(["PR", "Unit", "From → head", "Issue rules", "Outcome"], fixupRows, NO_FIXUPS),
+)}
+${section(
+  "Reviews",
+  table(["PR", "Unit", "Head SHA", "Verdict", "Reasons"], reviewRows, "None recorded."),
+)}
+${section(
+  "Crew workflows",
+  `<p>Handoffs: ${crew.handoffs} · Resumed workflows: ${crew.resumed.length}</p>`,
+  table(["Unit", "Completed steps kept", "Time"], resumedRows, "None resumed."),
 )}
 ${section(
   "Provider ladder",

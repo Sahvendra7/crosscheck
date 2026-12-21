@@ -73,6 +73,7 @@ describe("verifyRun", () => {
       duplicatePrs: [],
       duplicateMerges: [],
       uncertifiedMerges: [],
+      unreviewedMerges: [],
       unitsQueued: 0,
       unitsDone: 0,
       unitsFailed: 0,

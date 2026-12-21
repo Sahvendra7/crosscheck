@@ -95,9 +95,10 @@ describe("wiring and stubs", () => {
     const receipt = { pr: 1, headSha: "h1", analyzedSha: "h1", status: "OK" as const, conditions: [], at: "t" };
     const testRun = { command: "c", newTests: ["t"], verdict: "pass" as const };
     const certificate = makeCertificate({ unitId: "u", ruleId: RULE.id, kind: "test", after: "pass", testRun });
-    const held = await integrator.merge({ unitId: "u", pr: pr.number, certificate, receipt, kind: "fix" });
+    const review = { headSha: "h1", verdict: "approve" as const, reasons: [] };
+    const held = await integrator.merge({ unitId: "u", pr: pr.number, certificate, receipt, kind: "fix", review });
     expect(held.kind).toBe("held");
-    const merged = await integrator.merge({ unitId: "u", pr: pr.number, certificate, receipt, kind: "test" });
+    const merged = await integrator.merge({ unitId: "u", pr: pr.number, certificate, receipt, kind: "test", review });
     expect(merged).toEqual({ kind: "merged", mergeSha: "m1" });
   });
 

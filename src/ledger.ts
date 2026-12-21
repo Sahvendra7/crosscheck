@@ -18,6 +18,22 @@ export type LedgerEvent =
       tiers?: { profile: string; model: string }[];
       /** Whether a failed test unit may be retried once on Claude; absent in old events. */
       escalate?: boolean;
+      /** Units run as Omega workflows with a Reviewer; absent in old events, whose merges had none. */
+      workflow?: "omega";
+    }
+  /** A killed or paused unit continued its saved workflow run. */
+  | { type: "WORKFLOW_RESUMED"; at: string; unitId: string; runId: string; completedSteps: string[] }
+  /** A step of one role passed work to a step of another. */
+  | { type: "HANDOFF"; at: string; unitId: string; from: string; to: string; summary: string }
+  | {
+      type: "REVIEW_VERDICT";
+      at: string;
+      unitId: string;
+      pr: number;
+      headSha: string;
+      verdict: "approve" | "hold";
+      reasons: string[];
+      model: string;
     }
   | { type: "UNIT_QUEUED"; at: string; unitId: string; detail?: Record<string, unknown> }
   | { type: "UNIT_STARTED"; at: string; unitId: string; runId?: string; attempt?: number }
