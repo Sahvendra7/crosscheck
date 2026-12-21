@@ -1,0 +1,7 @@
+2026-12-20T16:41:38Z launcher: GEMINI_API_KEY loaded
+2026-12-20T16:41:38Z launcher: GEMINI_API_KEY_2 loaded
+2026-12-20T16:41:38Z launcher: GEMINI_API_KEY_3 loaded
+2026-12-20T16:41:38Z launcher: starting crew (stopAt 2026-12-21T03:15:00Z, tiers google:gemini-3.5-flash,google-2:gemini-3.5-flash,google-3:gemini-3.5-flash-lite,claude_code:claude-sonnet-5-5)
+2026-12-21T00:48:48Z run run-2026-12-20T16:41:38.919Z finished: queue_empty {"processed":78,"done":72,"failed":6,"held":1,"merged":68,"recovered":0}
+2026-12-21T00:48:48Z launcher: crew exited 0
+2026-12-21T00:48:48Z launcher: done

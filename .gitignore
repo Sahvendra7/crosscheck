@@ -7,5 +7,12 @@ coverage
 runs/*
 !runs/build-sessions/
 !runs/benchmarks/
+!runs/overnight-2026-12-19/
+!runs/requeue-2026-12-20/
+!runs/rerun-53-2026-12-20/
+!runs/overnight-2-2026-12-20/
+!runs/redo-97-2026-12-21/
+!runs/sonar-red-to-green/
+!runs/ablation-ollama-2026-12-20/
 *.db
 .crosscheck/

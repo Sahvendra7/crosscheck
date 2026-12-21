@@ -1,0 +1,208 @@
+diff --git a/src/permissions/board.ts b/src/permissions/board.ts
+index e65872246..fbff011f5 100644
+--- a/src/permissions/board.ts
++++ b/src/permissions/board.ts
+@@ -197,6 +197,11 @@ export async function canUpdateBoard({ user }: Auth, boardId: string) {
+     return true;
+   }
+ 
++  // A team role or ownership never overrides a globally view-only user.
++  if (!hasPermission(user.role, PERMISSIONS.websiteUpdate)) {
++    return false;
++  }
++
+   const board = await getBoard(boardId);
+ 
+   if (!board) {
+@@ -229,6 +234,11 @@ export async function canDeleteBoard({ user }: Auth, boardId: string) {
+     return true;
+   }
+ 
++  // A team role or ownership never overrides a globally view-only user.
++  if (!hasPermission(user.role, PERMISSIONS.websiteDelete)) {
++    return false;
++  }
++
+   const board = await getBoard(boardId);
+ 
+   if (!board) {
+diff --git a/src/permissions/entity.ts b/src/permissions/entity.ts
+index 9c1731580..931d36340 100644
+--- a/src/permissions/entity.ts
++++ b/src/permissions/entity.ts
+@@ -46,6 +46,11 @@ export async function canUpdateEntity({ user }: Auth, entityId: string) {
+     return true;
+   }
+ 
++  // A team role or ownership never overrides a globally view-only user.
++  if (!hasPermission(user.role, PERMISSIONS.websiteUpdate)) {
++    return false;
++  }
++
+   const entity = await getEntity(entityId);
+ 
+   if (!entity) {
+@@ -78,6 +83,11 @@ export async function canDeleteEntity({ user }: Auth, entityId: string) {
+     return true;
+   }
+ 
++  // A team role or ownership never overrides a globally view-only user.
++  if (!hasPermission(user.role, PERMISSIONS.websiteDelete)) {
++    return false;
++  }
++
+   const entity = await getEntity(entityId);
+ 
+   if (!entity) {
+diff --git a/src/permissions/link.ts b/src/permissions/link.ts
+index ac7cfeed1..7c160dca2 100644
+--- a/src/permissions/link.ts
++++ b/src/permissions/link.ts
+@@ -53,6 +53,11 @@ export async function canUpdateLink({ user }: Auth, linkId: string) {
+     return true;
+   }
+ 
++  // A team role or ownership never overrides a globally view-only user.
++  if (!hasPermission(user.role, PERMISSIONS.websiteUpdate)) {
++    return false;
++  }
++
+   const link = await getLink(linkId);
+ 
+   if (!link) {
+@@ -85,6 +90,11 @@ export async function canDeleteLink({ user }: Auth, linkId: string) {
+     return true;
+   }
+ 
++  // A team role or ownership never overrides a globally view-only user.
++  if (!hasPermission(user.role, PERMISSIONS.websiteDelete)) {
++    return false;
++  }
++
+   const link = await getLink(linkId);
+ 
+   if (!link) {
+diff --git a/src/permissions/pixel.ts b/src/permissions/pixel.ts
+index 052d349aa..9eeff78c4 100644
+--- a/src/permissions/pixel.ts
++++ b/src/permissions/pixel.ts
+@@ -53,6 +53,11 @@ export async function canUpdatePixel({ user }: Auth, pixelId: string) {
+     return true;
+   }
+ 
++  // A team role or ownership never overrides a globally view-only user.
++  if (!hasPermission(user.role, PERMISSIONS.websiteUpdate)) {
++    return false;
++  }
++
+   const pixel = await getPixel(pixelId);
+ 
+   if (!pixel) {
+@@ -85,6 +90,11 @@ export async function canDeletePixel({ user }: Auth, pixelId: string) {
+     return true;
+   }
+ 
++  // A team role or ownership never overrides a globally view-only user.
++  if (!hasPermission(user.role, PERMISSIONS.websiteDelete)) {
++    return false;
++  }
++
+   const pixel = await getPixel(pixelId);
+ 
+   if (!pixel) {
+diff --git a/src/permissions/website.ts b/src/permissions/website.ts
+index ddceb3937..c030124a9 100644
+--- a/src/permissions/website.ts
++++ b/src/permissions/website.ts
+@@ -157,6 +157,11 @@ export async function canUpdateWebsite({ user }: Auth, websiteId: string) {
+     return true;
+   }
+ 
++  // A team role or ownership never overrides a globally view-only user.
++  if (!hasPermission(user.role, PERMISSIONS.websiteUpdate)) {
++    return false;
++  }
++
+   const website = await getWebsite(websiteId);
+ 
+   if (!website) {
+@@ -189,6 +194,11 @@ export async function canDeleteWebsite({ user }: Auth, websiteId: string) {
+     return true;
+   }
+ 
++  // A team role or ownership never overrides a globally view-only user.
++  if (!hasPermission(user.role, PERMISSIONS.websiteDelete)) {
++    return false;
++  }
++
+   const website = await getWebsite(websiteId);
+ 
+   if (!website) {
+diff --git a/src/permissions/team.ts b/src/permissions/team.ts
+index ea82e92dd..75b448892 100644
+--- a/src/permissions/team.ts
++++ b/src/permissions/team.ts
+@@ -52,6 +52,11 @@ export async function canUpdateTeam({ user }: Auth, teamId: string) {
+     return true;
+   }
+ 
++  // A team role never overrides a globally view-only user.
++  if (!hasPermission(user.role, PERMISSIONS.websiteUpdate)) {
++    return false;
++  }
++
+   const teamUser = await getTeamUser(teamId, user.id);
+ 
+   return (
+@@ -70,6 +75,11 @@ export async function canDeleteTeam({ user }: Auth, teamId: string) {
+     return true;
+   }
+ 
++  // A team role never overrides a globally view-only user.
++  if (!hasPermission(user.role, PERMISSIONS.websiteDelete)) {
++    return false;
++  }
++
+   const teamUser = await getTeamUser(teamId, user.id);
+ 
+   return (
+@@ -92,6 +102,11 @@ export async function canDeleteTeamUser({ user }: Auth, teamId: string, removeUs
+     return hasTeamBillingAccess(teamId);
+   }
+ 
++  // A team role never overrides a globally view-only user.
++  if (!hasPermission(user.role, PERMISSIONS.websiteUpdate)) {
++    return false;
++  }
++
+   const teamUser = await getTeamUser(teamId, user.id);
+ 
+   return (
+diff --git a/src/permissions/website.ts b/src/permissions/website.ts
+index c030124a9..8edbeab82 100644
+--- a/src/permissions/website.ts
++++ b/src/permissions/website.ts
+@@ -231,6 +231,11 @@ export async function canTransferWebsiteToUser({ user }: Auth, websiteId: string
+     return true;
+   }
+ 
++  // A team role or ownership never overrides a globally view-only user.
++  if (!hasPermission(user.role, PERMISSIONS.websiteUpdate)) {
++    return false;
++  }
++
+   const website = await getWebsite(websiteId);
+ 
+   if (!website) {
+@@ -259,6 +264,11 @@ export async function canTransferWebsiteToTeam({ user }: Auth, websiteId: string
+     return true;
+   }
+ 
++  // A team role or ownership never overrides a globally view-only user.
++  if (!hasPermission(user.role, PERMISSIONS.websiteUpdate)) {
++    return false;
++  }
++
+   const website = await getWebsite(websiteId);
+ 
+   if (!website) {

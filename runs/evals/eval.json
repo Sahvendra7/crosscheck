@@ -1,11 +1,11 @@
 {
-  "total": 14,
-  "passed": 14,
+  "total": 16,
+  "passed": 16,
   "failed": [],
   "confusion": {
-    "tp": 5,
+    "tp": 6,
     "fp": 0,
-    "tn": 9,
+    "tn": 10,
     "fn": 0
   },
   "precision": 1,
@@ -120,6 +120,22 @@
       "id": "swap-empty-list",
       "title": "Status-only guard (benchmark -v1): swapped parent gets 200 []",
       "ruleId": "GET /api/websites/{websiteId}/sessions/{sessionId}/activity",
+      "expected": "pass",
+      "got": "pass",
+      "ok": true
+    },
+    {
+      "id": "view-only-red",
+      "title": "view-only RED: the server ignores the global role, so a view-only team manager deletes a segment",
+      "ruleId": "DELETE /api/websites/{websiteId}/segments/{segmentId}",
+      "expected": "breach",
+      "got": "breach",
+      "ok": true
+    },
+    {
+      "id": "view-only-green",
+      "title": "view-only GREEN: a view-only team manager is refused the segment delete",
+      "ruleId": "DELETE /api/websites/{websiteId}/segments/{segmentId}",
       "expected": "pass",
       "got": "pass",
       "ok": true

@@ -121,7 +121,8 @@ export function createCrewPatcher(opts: {
 export function createCrewProber(opts: {
   client: HttpClient;
   ledger: Ledger;
-  seed: () => Promise<SeedResult>;
+  /** `viewOnly`: the rule being probed also needs the `view-only` identity. */
+  seed: (options: { viewOnly: boolean }) => Promise<SeedResult>;
   resetDb?: () => Promise<void>;
   now?: () => Date;
   spec?: OpenApiSpec;
@@ -130,7 +131,10 @@ export function createCrewProber(opts: {
   let seeded: Promise<SeedResult> | undefined;
   return {
     async probe(rule) {
-      seeded ??= opts.seed();
+      const seed = (): Promise<SeedResult> => opts.seed({ viewOnly: rule.viewOnly === true });
+      // A cached seed may lack the view-only identity; such a rule is a write, so seed it afresh.
+      if (rule.viewOnly) seeded = undefined;
+      seeded ??= seed();
       const { identities, resources } = await seeded;
       try {
         return await probeRule(rule, {
@@ -138,7 +142,7 @@ export function createCrewProber(opts: {
           ledger: opts.ledger,
           identities,
           resources,
-          reseed: opts.seed,
+          reseed: seed,
           ...(opts.resetDb ? { resetDb: opts.resetDb } : {}),
           ...(opts.now ? { now: opts.now } : {}),
           ...(opts.spec ? { spec: opts.spec } : {}),

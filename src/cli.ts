@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { spawn, type ChildProcess } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { parseArgs } from "node:util";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -12,6 +12,7 @@ import { INSTALL_DIR, writeGuardHooks } from "./guard.js";
 import { createGhClient, FORK_REPO } from "./integrator.js";
 import { createLadder, parseTiers, type SpawnTirion } from "./ladder.js";
 import { openLedger } from "./ledger.js";
+import { exportLedger } from "./ledger-jsonl.js";
 import { LessonsMemory } from "./lessons.js";
 import { createSandboxedSpawn, execReal } from "./patcher.js";
 import { createFetchClient, seedIdentities } from "./prober.js";
@@ -29,8 +30,16 @@ import {
   createStubSpawn,
   createStubTestRunner,
 } from "./stubs.js";
-import { openUnitQueue, queueUnits, surveyFiles, writePolicy, type OpenApiSpec } from "./surveyor.js";
-import { verifyRun } from "./verify.js";
+import {
+  ASPECTS,
+  openUnitQueue,
+  queueUnits,
+  surveyFiles,
+  writePolicy,
+  type Aspect,
+  type OpenApiSpec,
+} from "./surveyor.js";
+import { verifyExport, verifyRun } from "./verify.js";
 import {
   DEFAULT_REPO_DIR,
   DEFAULT_SONAR_PROJECT,
@@ -43,7 +52,10 @@ import {
 
 const USAGE = `crosscheck <command>
   survey --spec <openapi.json> --roles <constants.ts> --out <dir> [--db <file>] [--only <unitId>]...
+         [--view-only] [--aspect hostile|swap|view-only]...
          (--only queues just the named units, e.g. "test:GET /api/websites/{websiteId}")
+         (--view-only also probes writes as a team manager whose global role is view-only)
+         (--aspect: one unit per rule and aspect, in the order given; default hostile; view-only implies --view-only)
   run    --db <file> --policy <file> --policy-sha <sha> [--stub-tirion] [--max-units N]
          [--stop-at <iso time>] [--repo <fork checkout>] [--lock <path>]... [--umami-url <url>] [--sonar-project <key>]
          [--spec <openapi.json>] (live probes build valid requests from the spec)
@@ -57,7 +69,9 @@ const USAGE = `crosscheck <command>
          [--json <file>] (writes every probe outcome as evidence)
          (local only: localhost, 127.0.0.1 or [::1]; admin password from CROSSCHECK_ADMIN_PASSWORD)
   drill  --db <file> --policy <file> --policy-sha <sha> [--max-units N]
-  verify --db <file>
+  verify (--db <file> | --ledger <ledger.jsonl>) (exactly one; the JSONL needs no SQLite file; exit 1 if it fails)
+  export --db <file> --out <ledger.jsonl>
+         (writes every ledger entry as one JSON line; refuses a broken chain; prints the entry count and head hash)
   report --db <file> [--html <file>] (markdown to stdout; --html also writes a self-contained HTML report)
   eval   [--json <file>] [--md <file>] [--policy <file>]
          (offline oracle scorecard on the bundled fixtures: no network or credentials; exit 1 on any mismatch)
@@ -68,6 +82,7 @@ const OPTIONS = {
   roles: { type: "string" },
   out: { type: "string" },
   db: { type: "string" },
+  ledger: { type: "string" },
   policy: { type: "string" },
   "policy-sha": { type: "string" },
   "stub-tirion": { type: "boolean" },
@@ -81,6 +96,8 @@ const OPTIONS = {
   lock: { type: "string", multiple: true },
   rule: { type: "string", multiple: true },
   only: { type: "string", multiple: true },
+  aspect: { type: "string", multiple: true },
+  "view-only": { type: "boolean" },
   limit: { type: "string" },
   "admin-user": { type: "string" },
   "umami-url": { type: "string" },
@@ -122,18 +139,28 @@ function readSpec(path: string): OpenApiSpec {
   return JSON.parse(readFileSync(safePath(path), "utf8")) as OpenApiSpec;
 }
 
+function parseAspects(values: Values): Aspect[] {
+  return (values.aspect ?? ["hostile"]).map((name) => {
+    const aspect = ASPECTS.find((known) => known === name);
+    if (!aspect) throw new Error(`--aspect must be one of ${ASPECTS.join(", ")}, got "${name}"`);
+    return aspect;
+  });
+}
+
 function survey(values: Values): number {
   const out = safePath(need(values, "out"));
   const spec = safePath(need(values, "spec"));
   const roles = safePath(need(values, "roles"));
   const db = safePath(values.db ?? join(out, "crosscheck.db"));
+  const aspects = parseAspects(values);
+  const viewOnly = values["view-only"] === true || aspects.includes("view-only");
   mkdirSync(out, { recursive: true });
-  const policy = surveyFiles(spec, roles);
+  const policy = surveyFiles(spec, roles, { viewOnly });
   const sha = writePolicy(policy, join(out, "policy.json"));
   const ledger = openLedger(db);
   const queue = openUnitQueue(db);
   try {
-    const counts = queueUnits({ policy, ledger, queue, ...(values.only ? { only: values.only } : {}) });
+    const counts = queueUnits({ policy, ledger, queue, aspects, ...(values.only ? { only: values.only } : {}) });
     console.log(`policy: ${join(out, "policy.json")}`);
     console.log(`policy sha256: ${sha}`);
     console.log(`db: ${db}`);
@@ -210,8 +237,8 @@ async function run(values: Values): Promise<number> {
         prober: createCrewProber({
           client,
           ledger,
-          seed: async () => {
-            const seeded = await seedIdentities(client, { adminUser, adminPassword });
+          seed: async ({ viewOnly }) => {
+            const seeded = await seedIdentities(client, { adminUser, adminPassword, viewOnly });
             return spec ? seedChildren(client, seeded, spec, { overrides }) : seeded;
           },
           ...(spec ? { spec, overrides } : {}),
@@ -348,6 +375,42 @@ function evaluate(values: Values): Promise<number> {
   });
 }
 
+function existingPath(raw: string, what: string): string {
+  const path = safePath(raw);
+  if (!existsSync(path)) throw new Error(`no such ${what}: ${path}`);
+  return path;
+}
+
+function verify(values: Values): number {
+  if ((values.db === undefined) === (values.ledger === undefined)) {
+    throw new Error("verify needs exactly one of --db or --ledger");
+  }
+  const result =
+    values.ledger === undefined
+      ? verifyRun(existingPath(need(values, "db"), "db"))
+      : verifyExport(existingPath(need(values, "ledger"), "ledger file"));
+  console.log(JSON.stringify(result, null, 2));
+  return result.ok ? 0 : 1;
+}
+
+/** The same file by inode, so a symlink or a differently cased name cannot make `--out` overwrite the db. */
+function isSameFile(a: string, b: string): boolean {
+  if (a === b) return true;
+  if (!existsSync(a) || !existsSync(b)) return false;
+  const [sa, sb] = [statSync(a), statSync(b)];
+  return sa.ino === sb.ino && sa.dev === sb.dev;
+}
+
+function exportCommand(values: Values): number {
+  const db = existingPath(need(values, "db"), "db");
+  const out = safePath(need(values, "out"));
+  if (isSameFile(out, db)) throw new Error("--out must not be the ledger database");
+  const { count, head } = exportLedger(db, out);
+  console.log(`exported ${count} entries to ${out}`);
+  console.log(`head hash: ${head}`);
+  return 0;
+}
+
 function unitsStarted(db: string): number {
   try {
     const ledger = openLedger(db);
@@ -429,13 +492,10 @@ async function main(argv: string[]): Promise<number> {
       return probe(values);
     case "eval":
       return evaluate(values);
-    case "verify": {
-      const db = safePath(need(values, "db"));
-      if (!existsSync(db)) throw new Error(`no such db: ${db}`);
-      const result = verifyRun(db);
-      console.log(JSON.stringify(result, null, 2));
-      return result.ok ? 0 : 1;
-    }
+    case "verify":
+      return verify(values);
+    case "export":
+      return exportCommand(values);
     case "report": {
       const db = safePath(need(values, "db"));
       if (!existsSync(db)) throw new Error(`no such db: ${db}`);

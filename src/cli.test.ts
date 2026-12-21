@@ -1,7 +1,9 @@
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { openLedger } from "./ledger.js";
 
 // Real disk and process I/O: a loaded machine can push one test past the 5 s default.
 vi.setConfig({ testTimeout: 30_000 });
@@ -23,13 +25,17 @@ describe("crosscheck survey --only", () => {
 
   /** Importing the CLI runs it; it reports the outcome through `process.exitCode`. */
   async function survey(out: string, ...only: string[]) {
+    return surveyWith(out, only.flatMap((id) => ["--only", id]));
+  }
+
+  async function surveyWith(out: string, flags: string[]) {
     const lines: string[] = [];
     vi.spyOn(console, "log").mockImplementation((line: string) => void lines.push(line));
     vi.spyOn(console, "error").mockImplementation((line: string) => void lines.push(line));
     process.argv = [
       "node", "crosscheck", "survey", "--spec", "fixtures/umami/openapi.json",
       "--roles", "fixtures/umami/constants.ts", "--out", join(dir, out),
-      ...only.flatMap((id) => ["--only", id]),
+      ...flags,
     ];
     process.exitCode = undefined;
     vi.resetModules();
@@ -78,6 +84,98 @@ describe("crosscheck survey --only", () => {
     expect(res).toEqual({ code: 1, lines: [message] });
   });
 
+  describe("export and verify --ledger", () => {
+    const AT = "2026-01-01T00:00:00.000Z";
+    let db: string;
+    let jsonl: string;
+    beforeEach(() => {
+      db = join(dir, "x.db");
+      jsonl = join(dir, "out", "ledger.jsonl");
+      const ledger = openLedger(db);
+      ledger.append({ type: "UNIT_QUEUED", at: AT, unitId: "u1" });
+      ledger.append({ type: "UNIT_QUEUED", at: AT, unitId: "u2" });
+      ledger.close();
+    });
+
+    it("exports, prints the count and head hash, and the file verifies", async () => {
+      const res = await cli("export", "--db", db, "--out", jsonl);
+      const lines = readFileSync(jsonl, "utf8").trimEnd().split("\n");
+      const head = (JSON.parse(lines[1]!) as { hash: string }).hash;
+      expect(res).toEqual({ code: 0, lines: [`exported 2 entries to ${jsonl}`, `head hash: ${head}`] });
+
+      const verified = await cli("verify", "--ledger", jsonl);
+      expect(verified.code).toBe(0);
+      expect(JSON.parse(verified.lines[0]!)).toMatchObject({ ok: true, chain: { ok: true, checked: 2 } });
+      const fromDb = await cli("verify", "--db", db);
+      expect(fromDb.lines).toEqual(verified.lines);
+    });
+
+    it("refuses a missing db, a missing --out and --out equal to the db", async () => {
+      expect(await cli("export", "--db", join(dir, "none.db"), "--out", jsonl)).toEqual({
+        code: 1,
+        lines: [`no such db: ${join(dir, "none.db")}`],
+      });
+      expect(await cli("export", "--db", db)).toEqual({ code: 1, lines: ["missing --out"] });
+      const same = await cli("export", "--db", db, "--out", db);
+      expect(same).toEqual({ code: 1, lines: ["--out must not be the ledger database"] });
+      // The same file written another way.
+      const roundabout = join(dir, "sub", "..", "x.db");
+      expect(await cli("export", "--db", db, "--out", roundabout)).toMatchObject({ code: 1 });
+      const ledger = openLedger(db);
+      expect(ledger.verifyChain()).toEqual({ ok: true, checked: 2 });
+      ledger.close();
+    });
+
+    it("refuses a --out that is a link to the db", async () => {
+      const link = join(dir, "link.jsonl");
+      symlinkSync(db, link);
+      const res = await cli("export", "--db", db, "--out", link);
+      expect(res).toEqual({ code: 1, lines: ["--out must not be the ledger database"] });
+    });
+
+    it("refuses to export a ledger whose chain does not verify", async () => {
+      const raw = new DatabaseSync(db);
+      raw.prepare("UPDATE cc_ledger SET event = ? WHERE seq = 0").run("{}");
+      raw.close();
+      const res = await cli("export", "--db", db, "--out", jsonl);
+      expect(res).toEqual({
+        code: 1,
+        lines: ["refusing to export: the hash chain is broken at seq 0 (content_hash_mismatch)"],
+      });
+      expect(existsSync(jsonl)).toBe(false);
+    });
+
+    it("verify needs exactly one of --db and --ledger", async () => {
+      const message = ["verify needs exactly one of --db or --ledger"];
+      expect(await cli("verify")).toEqual({ code: 1, lines: message });
+      expect(await cli("verify", "--db", db, "--ledger", jsonl)).toEqual({ code: 1, lines: message });
+      expect(await cli("verify", "--ledger", jsonl)).toEqual({
+        code: 1,
+        lines: [`no such ledger file: ${jsonl}`],
+      });
+    });
+
+    it("fails verify --ledger with exit 1 and a reason on an empty or edited file", async () => {
+      await cli("export", "--db", db, "--out", jsonl);
+      const edited = readFileSync(jsonl, "utf8").replace('"u1"', '"u9"');
+      writeFileSync(jsonl, edited);
+      const tampered = await cli("verify", "--ledger", jsonl);
+      expect(tampered.code).toBe(1);
+      expect(JSON.parse(tampered.lines[0]!)).toMatchObject({
+        ok: false,
+        chain: { brokenAt: 0, reason: "content_hash_mismatch" },
+      });
+
+      writeFileSync(jsonl, "{oops\n");
+      expect(await cli("verify", "--ledger", jsonl)).toEqual({ code: 1, lines: ["line 1: not valid JSON"] });
+
+      writeFileSync(jsonl, "");
+      const empty = await cli("verify", "--ledger", jsonl);
+      expect(empty.code).toBe(1);
+      expect(empty.lines[0]).toMatch(/is empty/);
+    });
+  });
+
   it("refuses to start a run without the guard script, recording nothing", async () => {
     vi.doMock("./guard.js", async (original) => {
       const actual = await original<typeof import("./guard.js")>();
@@ -108,6 +206,29 @@ describe("crosscheck survey --only", () => {
     } finally {
       vi.doUnmock("./doctor.js");
     }
+  });
+
+  it("marks viewOnly only for --view-only or --aspect view-only, and queues the aspect's units", async () => {
+    const sha = async (out: string, ...flags: string[]) => {
+      const res = await surveyWith(out, flags);
+      expect(res.code).toBe(0);
+      return { sha: res.lines.find((l) => l.startsWith("policy sha256: ")), lines: res.lines };
+    };
+    const plain = await sha("plain");
+    expect(plain.sha).toBe("policy sha256: 08057f090755c5995500456ec68bf8718f1c16283e4471941f399d4c66961e19");
+    expect((await sha("swap", "--aspect", "swap")).sha).toBe(plain.sha);
+    const flagged = await sha("flag", "--view-only");
+    expect(flagged.sha).not.toBe(plain.sha);
+    expect(flagged.lines).toContain("units: 134 queued, 0 already queued, 13 escalated");
+    const only = "view-only:DELETE /api/websites/{websiteId}";
+    const aspect = await sha("aspect", "--aspect", "view-only", "--only", only);
+    expect(aspect.sha).toBe(flagged.sha);
+    expect(aspect.lines).toContain("units: 1 queued, 0 already queued, 13 escalated");
+  });
+
+  it("refuses an unknown --aspect", async () => {
+    const res = await surveyWith("bad", ["--aspect", "nope"]);
+    expect(res).toEqual({ code: 1, lines: ['--aspect must be one of hostile, swap, view-only, got "nope"'] });
   });
 
   it("fails on an id that matches no unit, and says nothing about skips without --only", async () => {
