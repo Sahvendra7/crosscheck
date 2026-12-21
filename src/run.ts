@@ -408,6 +408,7 @@ export async function runCrew(opts: RunCrewOptions): Promise<CrewResult> {
     const unitId = item.idempotencyKey;
     const key = `unit:${unitId}`;
     const progress = (await state.get<UnitProgress>(key)) ?? {};
+    const { prompt: facts } = opts.target ?? bundledTarget();
     return {
       unitId,
       ruleId: rule.id,
@@ -424,6 +425,7 @@ export async function runCrew(opts: RunCrewOptions): Promise<CrewResult> {
       integrator: opts.integrator,
       ladder: opts.ladder,
       reviewModel: opts.reviewer.model,
+      facts: { identities: facts.identities, policyRoles: facts.policyRoles },
       prompts: {
         patch: (patchRule, kind, evidence, lessons, aspect) =>
           buildPrompt(patchRule, kind, evidence, lessons, aspect, opts.target),

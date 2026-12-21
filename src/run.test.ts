@@ -1048,6 +1048,37 @@ describe("runCrew", () => {
       expect(report.indexOf(lessonsOf()[1]?.text ?? "?")).toBeLessThan(report.indexOf(lessonsOf()[0]?.text ?? "?"));
     });
 
+    it("teaches why a unit failed and what a later merge did differently, and counts failure lessons", async () => {
+      seed([RULE_A, RULE_B]);
+      const ok = patchScript;
+      patchScript = (id) => {
+        if (id === `test:${RULE_A.id}`) {
+          const first = { type: "TEST_RUN" as const, at: "a", unitId: id, command: "c", files: [], newTests: [] };
+          ledger.append({ ...first, passed: [], failed: ["x"], verdict: "fail", assertion: "expected 404 but got 200" });
+          return { kind: "failed", reason: "generated_test_failed: x" };
+        }
+        const changes = { files: ["tests/api/b.spec.ts"], helpers: [{ from: "./fixtures", names: ["viewer"] }] };
+        return { ...(ok(id) as Extract<PatchOutcome, { kind: "ok" }>), changes };
+      };
+      await runCrew(options({ lessons: memory() }));
+      const [failure, merged] = lessonsOf();
+      expect(failure?.text).toBe(
+        `test:${RULE_A.id} failed TEST_RUN: generated_test_failed: x; assertion: expected 404 but got 200.`,
+      );
+      expect(merged?.text).toContain(`unlike the failed test:${RULE_A.id} it used viewer`);
+      expect(events("LESSONS_RECALLED")).toEqual([
+        expect.objectContaining({ unitId: `test:${RULE_B.id}`, lessonUnitIds: [`test:${RULE_A.id}`], results: ["failure"] }),
+      ]);
+      expect(renderMorningReport(db)).toContain("Prompts that received a failure lesson: 1");
+    });
+
+    it("names the reviewer's hold reasons in the lesson of a held unit", async () => {
+      seed([RULE_A]);
+      const reviewer = createStubReviewer(JSON.stringify({ verdict: "hold", reasons: ["hostile sent by admin"] }));
+      await runCrew(options({ reviewer, lessons: memory() }));
+      expect(lessonsOf()[0]?.text).toBe(`test:${RULE_A.id} was not merged, reviewer held: hostile sent by admin.`);
+    });
+
     it("classifies test-run, other, Sonar and held endings", async () => {
       const failing = rule("/api/f/{websiteId}");
       const other = rule("/api/o/{websiteId}");

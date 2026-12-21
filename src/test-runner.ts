@@ -71,7 +71,9 @@ export function declaresTest(worktree: string, { spec, title }: ExistingTest): b
   if (!isSpecFile(spec) || spec.split("/").includes("..")) return false;
   const path = join(worktree, spec);
   if (!lstatSync(path, { throwIfNoEntry: false })?.isFile()) return false;
-  const declared = readFileSync(path, "utf8").matchAll(TEST_DECLARATION);
+  // A commented-out test pins nothing; wrongly cutting a real one only makes the unit fail as before.
+  const code = readFileSync(path, "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+  const declared = code.matchAll(TEST_DECLARATION);
   return [...declared].some((m) => (m[2] as string).replace(/\\(.)/g, "$1") === title);
 }
 

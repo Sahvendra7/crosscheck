@@ -7,7 +7,14 @@ import type { Ladder } from "./ladder.js";
 import { openLedger, type Ledger, type LedgerEvent } from "./ledger.js";
 import { execReal, runPatchUnit, type Exec, type ExecOptions, type PatchOutcome } from "./patcher.js";
 import { openState, type State } from "./state.js";
-import { createPlaywrightTestRunner, isSpecFile, parsePlaywrightReport, type TestRunner } from "./test-runner.js";
+import {
+  createPlaywrightTestRunner,
+  declaresTest,
+  isSpecFile,
+  parseExistingTest,
+  parsePlaywrightReport,
+  type TestRunner,
+} from "./test-runner.js";
 import { safeUnitId } from "./unit-id.js";
 
 // Real git and process I/O: a loaded machine can push one test past the 5 s default.
@@ -73,6 +80,63 @@ describe("parsePlaywrightReport", () => {
       false,
       false,
     ]);
+  });
+});
+
+describe("parseExistingTest", () => {
+  it("reads the one EXISTING_TEST line", () => {
+    expect(parseExistingTest("done\nEXISTING_TEST: tests/api/a.spec.ts :: swap is refused \nbye")).toEqual({
+      spec: "tests/api/a.spec.ts",
+      title: "swap is refused",
+    });
+  });
+
+  it.each([
+    "",
+    "no line here",
+    "  EXISTING_TEST: tests/api/a.spec.ts :: t",
+    "see EXISTING_TEST: tests/api/a.spec.ts :: t",
+    "EXISTING_TEST: tests/api/a.spec.ts ::",
+    "EXISTING_TEST: tests/api/a.spec.ts :: a\nEXISTING_TEST: tests/api/b.spec.ts :: b",
+  ])("names nothing in %j", (text) => {
+    expect(parseExistingTest(text)).toBeUndefined();
+  });
+});
+
+describe("declaresTest", () => {
+  let tree: string;
+  beforeEach(() => {
+    tree = mkdtempSync(join(tmpdir(), "cc-declares-"));
+    mkdirSync(join(tree, "tests", "api"), { recursive: true });
+    writeFileSync(
+      join(tree, SPEC),
+      [
+        'test("owner reads a website", async () => {});',
+        "test.only('it\\'s denied', async () => {});",
+        'test.skip("skipped one", async () => {});',
+        '// test("commented out", () => {})',
+        'mytest("not ours", () => {});',
+      ].join("\n"),
+    );
+    symlinkSync(join(tree, SPEC), join(tree, "tests", "api", "link.spec.ts"));
+  });
+  afterEach(() => {
+    rmSync(tree, { recursive: true, force: true });
+  });
+
+  it.each([
+    [SPEC, "owner reads a website", true],
+    [SPEC, "it's denied", true],
+    [SPEC, "skipped one", false],
+    [SPEC, "commented out", false],
+    [SPEC, "not ours", false],
+    [SPEC, "owner reads", false],
+    ["tests/api/missing.spec.ts", "owner reads a website", false],
+    ["tests/api/link.spec.ts", "owner reads a website", false],
+    ["tests/api/../api/websites.spec.ts", "owner reads a website", false],
+    ["src/websites.spec.ts", "owner reads a website", false],
+  ])("for %s :: %s answers %s", (spec, title, declared) => {
+    expect(declaresTest(tree, { spec, title })).toBe(declared);
   });
 });
 
@@ -281,6 +345,64 @@ describe("Playwright test runner", () => {
 
   it.each([0, 1.5, Number.NaN])("refuses a soak of %j", (soak) => {
     expect(() => runner(soak)).toThrow("soak must be an integer >= 1");
+  });
+
+  describe("an existing test that already pins the denial", () => {
+    const TITLE = "owner reads a website";
+    const named = `All done.\nEXISTING_TEST: ${SPEC} :: ${TITLE}\n`;
+
+    const patchWith = (finalText: string, aspect?: "swap" | "hostile", edit?: (cwd: string) => void): Promise<PatchOutcome> => {
+      const ladder: Ladder = {
+        run: async (task) => {
+          edit?.(task.cwd);
+          return { kind: "ok", profile: "p", resultFile: "r", finalText };
+        },
+        status: async () => ({ activeTierIndex: 0, cooldownUntil: {} }),
+        available: async () => false,
+      };
+      return runPatchUnit({
+        unit: { id: "u1", kind: "test", ...(aspect && aspect !== "hostile" ? { aspect } : {}) },
+        repoDir: repo,
+        ladder,
+        exec,
+        prompt: "p",
+        lockedPaths: [],
+        timeoutSec: 5,
+        testRunner: runner(),
+      });
+    };
+
+    beforeEach(async () => {
+      writeFileSync(join(repo, SPEC), `test("${TITLE}", async () => {});\n`);
+      await git(repo, "commit", "-q", "-am", "declare the test");
+    });
+
+    it("finishes a swap unit as covered when the spec declares the test and it passes", async () => {
+      expect(await patchWith(named, "swap")).toEqual({ kind: "covered", spec: SPEC, title: TITLE });
+      expect(calls.map((c) => c.args.at(-2))).toEqual([SPEC]);
+      expect(testRuns()).toMatchObject([{ verdict: "pass", files: [SPEC], newTests: [] }]);
+      expect(ledger.list({ type: "UNIT_FAILED" })).toEqual([]);
+    });
+
+    it("fails as before when the named test does not run green", async () => {
+      onBranch = { code: 1, stdout: report("unexpected", "expected") };
+      expect(reasonOf(await patchWith(named, "swap"))).toBe("no_test_added");
+    });
+
+    it.each([
+      ["names a title the spec does not declare", `EXISTING_TEST: ${SPEC} :: made up\n`, "swap"],
+      ["names a spec that does not exist", `EXISTING_TEST: tests/api/none.spec.ts :: ${TITLE}\n`, "swap"],
+      ["names no test", "nothing to add", "swap"],
+      ["is a hostile unit", named, "hostile"],
+    ] as const)("fails as before when Tirion %s", async (_what, text, aspect) => {
+      expect(reasonOf(await patchWith(text, aspect))).toBe("no_test_added");
+      expect(calls.filter((c) => !c.onBase)).toHaveLength(0);
+    });
+
+    it("does not count an existing test when Tirion also changed files", async () => {
+      const edit = (cwd: string): void => writeFileSync(join(cwd, SPEC), `test("${TITLE}", async () => {});\n// more\n`);
+      expect(await patchWith(named, "swap", edit)).not.toMatchObject({ kind: "covered" });
+    });
   });
 
   it("runs the base once per base commit and file", async () => {

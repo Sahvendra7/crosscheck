@@ -51,6 +51,10 @@ node dist/cli.js verify --db .crosscheck/judge-drill/tampered.db
 node dist/cli.js verify --ledger runs/overnight-2-2026-12-20/ledger.jsonl
 # Expected: ok = true, 1104 events checked, 0 duplicates, 0 uncertified merges
 ```
+To read that night as a plain timeline, one line per event with its own UTC time (rendered from the ledger, ending in the entry count and head hash):
+```bash
+node dist/cli.js log --ledger runs/overnight-2-2026-12-20/ledger.jsonl
+```
 Head hashes for all six ledgers are in the [README](./README.md#verify-the-real-overnight-runs-from-the-raw-ledgers).
 
 ---

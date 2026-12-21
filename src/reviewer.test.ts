@@ -9,7 +9,9 @@ import {
   createReviewerFromEnv,
   createStubReviewer,
   keyFallbackFetch,
+  isCompleteStream,
   parseVerdict,
+  REVIEW_INSTRUCTIONS,
   type ReviewInput,
 } from "./reviewer.js";
 
@@ -60,6 +62,31 @@ describe("buildReviewPrompt", () => {
     expect(delimited(prompt)).toEqual({ inside: "+expect(res.status()).toBe(403);", after: "" });
   });
 
+  it("means hostile when the input has no aspect", () => {
+    const prompt = buildReviewPrompt(input());
+    expect(prompt).toContain("Unit aspect: hostile. The denial under review is the hostile denial (an unrelated signed-in user is refused).");
+  });
+
+  it.each([
+    ["hostile", "hostile denial (an unrelated signed-in user is refused)", "using an ID owned by another identity"],
+    ["swap", "parent-swap denial", "sending its OWN parent ID (websiteId or teamId) in the path with the owner's child ID"],
+    ["view-only", "view-only denial", "a user whose global role is `view-only` is denied"],
+  ] as const)("states which denial a %s unit's test has to pin", (aspect, what, assertion) => {
+    const prompt = buildReviewPrompt(input({ aspect }));
+    expect(prompt).toContain(`Unit aspect: ${aspect}. The denial under review is the ${what}.`);
+    expect(prompt).toContain(assertion);
+    expect(prompt).toContain("Do not hold it for not also pinning the denial of another aspect.");
+  });
+
+  it("puts the target's test users and roles in the prompt, and tells the reviewer to check who is refused", () => {
+    const facts = { identities: "Identities: `admin`, `user` and `viewer`.", policyRoles: "Hostile is `viewer`." };
+    expect(buildReviewPrompt(input({ facts }))).toContain(`Target facts: ${facts.identities} ${facts.policyRoles}`);
+    expect(buildReviewPrompt(input())).not.toContain("Target facts:");
+    const instructions = REVIEW_INSTRUCTIONS;
+    expect(instructions).toContain("Work out which test user sends each request that the test asserts is denied");
+    expect(instructions).toContain("Hold if that user is `admin`, the owner, or anyone the facts do not name as the refused identity");
+  });
+
   it("says when there is no test run, condition or diff", () => {
     const prompt = buildReviewPrompt(
       input({ testRun: undefined, receipt: { ...receipt, conditions: [] }, diff: undefined }),
@@ -81,6 +108,19 @@ describe("buildReviewPrompt", () => {
     const { inside } = delimited(buildReviewPrompt(input({ diff })));
     expect(inside).toContain(`[TRUNCATED: diff cut at ${MAX_DIFF_CHARS} of ${diff.length} characters]`);
     expect(inside.startsWith(`${"x".repeat(MAX_DIFF_CHARS)}\n`)).toBe(true);
+  });
+});
+
+describe("isCompleteStream", () => {
+  it.each([
+    ["data: [DONE]\n\n", true],
+    ['data: {"choices":[{"delta":{},"finish_reason":"stop"}]}\n\n', true],
+    ['data: {"choices":[{"delta":{"content":"x"},"finish_reason":null}]}\n\n', false],
+    ['data: {"choices":[{"finish_re', false],
+    ["", false],
+    ['{"choices":[{"finish_reason":"stop"}]}', false],
+  ])("reads %j as %s", (text, complete) => {
+    expect(isCompleteStream(text)).toBe(complete);
   });
 });
 
@@ -127,10 +167,56 @@ describe("keyFallbackFetch", () => {
       method: "POST",
       body: JSON.stringify({ stream: true }),
     });
-    expect(res).toBe(upstream);
+    // The short answer is read whole to check it ran to its end, then handed on unchanged.
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toBe("text/event-stream");
     expect(await res.text()).toBe("data: [DONE]\n\n");
     expect(used).toEqual(["k1", "k2", "k3", "k4"]);
     expect(bodies[0]).toEqual({ stream: true, response_format: { type: "json_object" } });
+  });
+
+  describe("a streamed answer that was cut short", () => {
+    const complete = 'data: {"choices":[{"delta":{"content":"{}"},"finish_reason":null}]}\n\ndata: [DONE]\n\n';
+    const finished = 'data: {"choices":[{"delta":{},"finish_reason":"stop"}]}\n\n';
+    const cut = 'data: {"choices":[{"delta":{"content":"{\\"verd"},"finish_reason":null}]}\n\ndata: {"choi';
+    const ask = (send: typeof fetch, keys: string[]): Promise<Response> =>
+      keyFallbackFetch(keys, send, 1_000)("http://x", { method: "POST", body: JSON.stringify({ stream: true }) });
+
+    it.each([complete, finished])("is retried with the next key, and a complete one is returned", async (good) => {
+      const used: string[] = [];
+      const send: typeof fetch = async (_url, init) => {
+        used.push(keyOf(init));
+        return new Response(used.length === 1 ? cut : good, { headers: { "content-type": "text/event-stream" } });
+      };
+      const res = await ask(send, ["k1", "k2", "k3"]);
+      expect(res.status).toBe(200);
+      expect(await res.text()).toBe(good);
+      expect(used).toEqual(["k1", "k2"]);
+    });
+
+    it("becomes an outage when every key cuts it short, and the cut text is not passed on", async () => {
+      const send: typeof fetch = async () => new Response(cut);
+      const res = await ask(send, ["k1", "k2"]);
+      expect(res.status).toBe(503);
+      expect(await res.text()).not.toContain("verd");
+    });
+
+    it("counts a body that breaks while it is read as cut short", async () => {
+      const broken = new ReadableStream({
+        pull(controller) {
+          controller.error(new Error("reset"));
+        },
+      });
+      let calls = 0;
+      const send: typeof fetch = async () => (++calls === 1 ? new Response(broken) : new Response(complete));
+      expect(await (await ask(send, ["k1", "k2"])).text()).toBe(complete);
+    });
+
+    it("does not look at the body of a request that is not streamed", async () => {
+      const send: typeof fetch = async () => new Response("{}");
+      const res = await keyFallbackFetch(["k1"], send, 1_000)("http://x", { method: "POST", body: JSON.stringify({}) });
+      expect(await res.text()).toBe("{}");
+    });
   });
 
   it("moves on from a key that times out", async () => {
@@ -194,6 +280,14 @@ describe("createReviewerFromEnv", () => {
     });
     await expect(reviewer.provider.generate({ messages: [{ role: "user", content: "hi" }] } as never)).rejects.toThrow();
     expect(urls).toEqual(["http://review.invalid/v1/chat/completions"]);
+  });
+
+  it("reads a stubbed answer that is cut short as an outage, never as a verdict", async () => {
+    const reviewer = createReviewer({
+      keys: ["a", "b"],
+      fetch: async () => new Response('data: {"choices":[{"delta":{"content":"{\\"verdict\\":\\"appr"},"finish_reason":null}]}\n\n'),
+    });
+    await expect(reviewer.provider.generate({ messages: [{ role: "user", content: "hi" }] } as never)).rejects.toThrow();
   });
 });
 

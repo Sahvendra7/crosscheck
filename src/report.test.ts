@@ -31,6 +31,21 @@ describe("renderMorningReport", () => {
     expect(md).toContain("OK: 0 events, hash chain intact");
   });
 
+  it("lists units that were already covered under their own heading, and counts failure lessons", () => {
+    const lesson = { at: at(1), unitId: "u", ruleId: "r", kind: "test", resource: "w", outcome: "failed", files: [], text: "u failed: x." } as const;
+    seed([
+      { type: "UNIT_DONE", at: at(1), unitId: "swap:GET /a", detail: { alreadyCovered: true, spec: "tests/api/a.spec.ts", title: "swap is refused" } },
+      { type: "LESSON_RECORDED", at: at(1), unitId: "u", lesson },
+      { type: "LESSONS_RECALLED", at: at(2), unitId: "v", lessonUnitIds: ["u"], results: ["failure"] },
+      { type: "LESSONS_RECALLED", at: at(3), unitId: "w", lessonUnitIds: ["u"], results: ["success"] },
+    ]);
+    const md = renderMorningReport(db);
+    expect(md).toContain("## Already covered (1)");
+    expect(md).toContain("tests/api/a.spec.ts");
+    expect(md).toContain("swap is refused");
+    expect(md).toContain("Prompts that received lessons: 2\nPrompts that received a failure lesson: 1");
+  });
+
   it("shows the reviews, the handoffs and the resumed workflows", () => {
     const review = { type: "REVIEW_VERDICT" as const, at: at(1), model: "m" };
     seed([

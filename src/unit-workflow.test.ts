@@ -238,6 +238,68 @@ describe("unit workflow", () => {
     expect(verifyRun(db)).toMatchObject({ ok: true, unreviewedMerges: [] });
   });
 
+  /** A policy whose one rule has every aspect, with a unit queued for each aspect asked for. */
+  function seedAspects(aspects: ("hostile" | "swap" | "view-only")[]): void {
+    const policy: Policy = {
+      version: 1,
+      generatedFrom: { spec: "s", roles: "r" },
+      rules: [{ ...RULE, swap: true, viewOnly: true }],
+    };
+    policySha = writePolicy(policy, policyPath);
+    queueUnits({ policy, ledger, queue, now: () => new Date(clock), aspects });
+  }
+
+  it("finishes a swap unit as already covered, with no PR, merge or review", async () => {
+    seedAspects(["swap"]);
+    const spec = "tests/api/websites.spec.ts";
+    const title = "swap is refused";
+    const covering: CrewPatcher = { ...patcher, patch: async () => ({ kind: "covered", spec, title }) };
+    const res = await runCrew(options({ patcher: covering }));
+    expect(res.counts).toMatchObject({ done: 1, failed: 0, merged: 0, held: 0 });
+    expect(events("UNIT_DONE")).toMatchObject([
+      { unitId: `swap:${RULE.id}`, detail: { alreadyCovered: true, spec, title } },
+    ]);
+    expect(events("UNIT_FAILED")).toEqual([]);
+    expect([created, merges, events("PR_OPENED"), events("REVIEW_VERDICT")]).toEqual([0, [], [], []]);
+  });
+
+  it("lets only the first unit of a rule fix it and holds the later aspect unit", async () => {
+    verdict = "breach";
+    seedAspects(["hostile", "swap"]);
+    const res = await runCrew(options());
+    expect(res.counts).toMatchObject({ done: 2, merged: 1, held: 1 });
+    expect(patches).toBe(1);
+    expect(events("PR_OPENED")).toMatchObject([{ unitId: UNIT, kind: "fix", ruleId: RULE.id }]);
+    const later = events("UNIT_DONE").find((e) => e.unitId === `swap:${RULE.id}`);
+    expect(later?.detail).toMatchObject({ held: true, reasons: ["fix_already_proposed: PR #100"] });
+  });
+
+  it.each([
+    ["hostile", "hostile denial", "unrelated signed-in user"],
+    ["swap", "parent-swap denial", "OWN parent ID"],
+    ["view-only", "view-only denial", "global role is `view-only`"],
+  ] as const)("tells the reviewer a %s unit's denial, the test users and the probed swap results", async (aspect, what, hint) => {
+    seedAspects([aspect]);
+    const probing: CrewProber = {
+      async probe(rule) {
+        const results = [
+          { identity: "hostile-swap" as const, expect: "deny" as const, status: 404, verdict: "pass" as const },
+          { identity: "view-only" as const, expect: "deny" as const, status: 403, verdict: "pass" as const },
+        ];
+        return { ruleId: rule.id, verdict, results };
+      },
+    };
+    const { reviewer, asked } = scripted();
+    await runCrew(options({ reviewer, prober: probing }));
+    expect(asked).toHaveLength(1);
+    expect(asked[0]).toContain(`Unit aspect: ${aspect}. The denial under review is the ${what}`);
+    expect(asked[0]).toContain(hint);
+    expect(asked[0]).toContain("Target facts:");
+    expect(asked[0]).toContain("`viewer`, who owns nothing");
+    expect(asked[0]).toContain("hostile-swap: HTTP 404");
+    expect(asked[0]).toContain("view-only: HTTP 403");
+  });
+
   it("keeps a durable tool journal, so Omega has nothing to warn about", async () => {
     delete (globalThis as Record<symbol, unknown>)[Symbol.for("omega.workflowToolJournalWarned")];
     const warn = vi.spyOn(process, "emitWarning");

@@ -23,6 +23,7 @@ import type {
   UnitKind,
 } from "./run.js";
 import type { Aspect, PolicyRule } from "./surveyor.js";
+import type { PromptFacts } from "./target.js";
 
 export interface ReviewRecord extends Verdict {
   headSha: string;
@@ -70,6 +71,8 @@ export interface UnitContext {
   integrator: CrewIntegrator;
   ladder: Ladder;
   reviewModel: string;
+  /** The target's test users and roles, told to the Reviewer. */
+  facts: Pick<PromptFacts, "identities" | "policyRoles">;
   prompts: {
     patch: typeof buildPrompt;
     fixup: typeof buildSonarFixupPrompt;
@@ -539,6 +542,7 @@ const reviewInput: Step = async (ctx) => {
     rule,
     kind: kindOf(progress, ctx.queuedKind),
     aspect: ctx.aspect,
+    facts: ctx.facts,
     before: probed(progress.before as RuleVerdict, progress.evidence),
     after: probed(after, afterEvidence),
     testRun,
