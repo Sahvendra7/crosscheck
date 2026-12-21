@@ -20,7 +20,7 @@ Everything below comes from the SonarQube Cloud API (`api/issues/search?resolved
 Two more issues show as closed but were **not** fixed in code. They came from the first analyses, which scanned the whole repo; once analysis was scoped to `src/` (`sonar-project.properties`), they dropped out:
 
 - `typescript:S5852` (regex backtracking) in `fixtures/umami/constants.ts`: a copied Umami fixture, read as text and never run.
-- `githubactions:S6505` (`npm ci` without `--ignore-scripts`) in `.github/workflows/sonar.yml`: this one was real. It is fixed in the workflow now: see the commit that adds `--ignore-scripts`.
+- `githubactions:S6505` (`npm ci` without `--ignore-scripts`) in `.github/workflows/sonar.yml`: this one was real, and leaving the scope is not a fix. The workflow change is a separate commit.
 
 Session 14 wrote its patch and then stopped at a permission prompt before running the tests (`runs/build-sessions/14-sonar-fixes-claude_code.json`, `permission_fail`). The tests were run afterwards, before the commit.
 

@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CrossCheck Morning Report</title>
+<style>
+:root { color-scheme: light; }
+* { box-sizing: border-box; }
+body { margin: 0 auto; max-width: 70rem; padding: 1rem; background: #fff; color: #1a1d21;
+  font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+h1 { font-size: 1.5rem; margin: 0 0 .25rem; }
+h2 { font-size: 1.15rem; margin: 2rem 0 .5rem; border-bottom: 2px solid #d0d4da; padding-bottom: .25rem; }
+a { color: #0b4f9c; }
+code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .9em; }
+.muted, .empty { color: #4a515b; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: .5rem; margin: 1rem 0; padding: 0; }
+.kpis div { border: 1px solid #d0d4da; border-radius: 6px; padding: .5rem .75rem; }
+.kpis dt { color: #4a515b; font-size: .8rem; }
+.kpis dd { margin: 0; font-size: 1.35rem; font-weight: 600; }
+.badge, .banner { border: 2px solid; border-radius: 6px; padding: .5rem .75rem; font-weight: 600; overflow-wrap: anywhere; }
+.badge.ok { color: #0f5323; background: #e6f4ea; }
+.badge.bad { color: #8a1010; background: #fdeaea; }
+.banner { color: #6b4200; background: #fff4db; }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; }
+th, td { border: 1px solid #d0d4da; padding: .35rem .6rem; text-align: left; vertical-align: top; }
+th { background: #f1f3f5; white-space: nowrap; }
+td { min-width: 5rem; overflow-wrap: break-word; }
+@media print {
+  body { max-width: none; padding: 0; font-size: 11px; }
+  .scroll { overflow: visible; }
+  td { min-width: 0; overflow-wrap: anywhere; }
+  tr, .kpis div { break-inside: avoid; }
+  h2 { break-after: avoid; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+</style>
+</head>
+<body>
+<header>
+<h1>CrossCheck Morning Report</h1>
+<p class="muted">Run window: 2026-12-20T00:31:31.704Z → 2026-12-20T02:08:02.032Z</p>
+<dl class="kpis">
+<div><dt>Total duration</dt><dd>1h 36m 30s</dd></div>
+<div><dt>Units done</dt><dd>14</dd></div>
+<div><dt>Units failed</dt><dd>0</dd></div>
+<div><dt>Units held (of done)</dt><dd>1</dd></div>
+<div><dt>Breaches found</dt><dd>0</dd></div>
+<div><dt>PRs opened</dt><dd>14</dd></div>
+<div><dt>PRs merged</dt><dd>13</dd></div>
+</dl>
+<p class="badge ok">chain verified: 206 events, 0 duplicate PRs, 0 duplicate merges, 0 uncertified merges</p>
+</header>
+<section>
+<h2>Pull requests</h2>
+<div class="scroll"><table>
+<thead><tr><th scope="col">PR</th><th scope="col">Unit</th><th scope="col">Kind</th><th scope="col">Head SHA</th><th scope="col">Test run</th><th scope="col">Certificate</th><th scope="col">Sonar receipt</th><th scope="col">Merge commit</th></tr></thead>
+<tbody>
+<tr><td><a href="https://github.com/Sahvendra7/umami/pull/53">#53</a></td><td>test:GET /api/pixels/{pixelId}/shares</td><td>test</td><td><code title="e820cf0d14249f220e9d24fee4dd72b89dbf41c7">e820cf0d</code></td><td>pass, 1 new</td><td>ok</td><td>—</td><td>—</td></tr>
+<tr><td><a href="https://github.com/Sahvendra7/umami/pull/54">#54</a></td><td>test:GET /api/teams/{teamId}/links</td><td>test</td><td><code title="a68b7acff8730c4601594ba2a6c119310f72d42c">a68b7acf</code></td><td>pass, 1 new</td><td>ok</td><td><a href="https://sonarcloud.io/summary/new_code?id=Sahvendra7_umami&amp;pullRequest=54">OK</a> · <span title="analyzed a68b7acff8730c4601594ba2a6c119310f72d42c">✓ SHA match</span></td><td><a href="https://github.com/Sahvendra7/umami/commit/74e68f8f0eb5a7a3c7ccd231287d174347d96852"><code title="74e68f8f0eb5a7a3c7ccd231287d174347d96852">74e68f8f</code></a></td></tr>
+<tr><td><a href="https://github.com/Sahvendra7/umami/pull/55">#55</a></td><td>test:GET /api/teams/{teamId}/pixels</td><td>test</td><td><code title="530eef6d5dac884f96f6ecf996b1f6eee2120203">530eef6d</code></td><td>pass, 1 new</td><td>ok</td><td><a href="https://sonarcloud.io/summary/new_code?id=Sahvendra7_umami&amp;pullRequest=55">OK</a> · <span title="analyzed 530eef6d5dac884f96f6ecf996b1f6eee2120203">✓ SHA match</span></td><td><a href="https://github.com/Sahvendra7/umami/commit/e38197cc6b29e22b4fae96b12749a65828e2b016"><code title="e38197cc6b29e22b4fae96b12749a65828e2b016">e38197cc</code></a></td></tr>
+<tr><td><a href="https://github.com/Sahvendra7/umami/pull/56">#56</a></td><td>test:POST /api/teams/{teamId}/users</td><td>test</td><td><code title="7d34a90b7939e91247a324db13428dbc10bd4a64">7d34a90b</code></td><td>pass, 1 new</td><td>ok</td><td><a href="https://sonarcloud.io/summary/new_code?id=Sahvendra7_umami&amp;pullRequest=56">OK</a> · <span title="analyzed 7d34a90b7939e91247a324db13428dbc10bd4a64">✓ SHA match</span></td><td><a href="https://github.com/Sahvendra7/umami/commit/2fe28bcdbad2c34bca060f12fd52cdd82f34c520"><code title="2fe28bcdbad2c34bca060f12fd52cdd82f34c520">2fe28bcd</code></a></td></tr>
+<tr><td><a href="https://github.com/Sahvendra7/umami/pull/57">#57</a></td><td>test:DELETE /api/teams/{teamId}/users/{userId}</td><td>test</td><td><code title="605c3fd050759ac5c684e19021856a7b1c143c65">605c3fd0</code></td><td>pass, 1 new</td><td>ok</td><td><a href="https://sonarcloud.io/summary/new_code?id=Sahvendra7_umami&amp;pullRequest=57">OK</a> · <span title="analyzed 605c3fd050759ac5c684e19021856a7b1c143c65">✓ SHA match</span></td><td><a href="https://github.com/Sahvendra7/umami/commit/1e1ace1e50bc13f53ce2af86277befca78309707"><code title="1e1ace1e50bc13f53ce2af86277befca78309707">1e1ace1e</code></a></td></tr>
+<tr><td><a href="https://github.com/Sahvendra7/umami/pull/58">#58</a></td><td>test:GET /api/teams/{teamId}/websites</td><td>test</td><td><code title="625cdb61fa1628773e48475087a7bb91de26fa43">625cdb61</code></td><td>pass, 1 new</td><td>ok</td><td><a href="https://sonarcloud.io/summary/new_code?id=Sahvendra7_umami&amp;pullRequest=58">OK</a> · <span title="analyzed 625cdb61fa1628773e48475087a7bb91de26fa43">✓ SHA match</span></td><td><a href="https://github.com/Sahvendra7/umami/commit/9c43a4c87c240d91e8a8c973a76442078a4e53cb"><code title="9c43a4c87c240d91e8a8c973a76442078a4e53cb">9c43a4c8</code></a></td></tr>
+<tr><td><a href="https://github.com/Sahvendra7/umami/pull/59">#59</a></td><td>test:DELETE /api/websites/{websiteId}/annotations/{annotationId}</td><td>test</td><td><code title="e87331cd1c3bd5a7ce08dd17d2b43194410f8b47">e87331cd</code></td><td>pass, 1 new</td><td>ok</td><td><a href="https://sonarcloud.io/summary/new_code?id=Sahvendra7_umami&amp;pullRequest=59">OK</a> · <span title="analyzed e87331cd1c3bd5a7ce08dd17d2b43194410f8b47">✓ SHA match</span></td><td><a href="https://github.com/Sahvendra7/umami/commit/79034f3568ab1590753d2978ae42589556427d12"><code title="79034f3568ab1590753d2978ae42589556427d12">79034f35</code></a></td></tr>
+<tr><td><a href="https://github.com/Sahvendra7/umami/pull/60">#60</a></td><td>test:GET /api/websites/{websiteId}/annotations/{annotationId}</td><td>test</td><td><code title="5894bba2d545c1db58bbe98347702936cf1bd544">5894bba2</code></td><td>pass, 1 new</td><td>ok</td><td><a href="https://sonarcloud.io/summary/new_code?id=Sahvendra7_umami&amp;pullRequest=60">OK</a> · <span title="analyzed 5894bba2d545c1db58bbe98347702936cf1bd544">✓ SHA match</span></td><td><a href="https://github.com/Sahvendra7/umami/commit/6b9ed114a56534b8c158c3dcb72537e6f8621279"><code title="6b9ed114a56534b8c158c3dcb72537e6f8621279">6b9ed114</code></a></td></tr>
+<tr><td><a href="https://github.com/Sahvendra7/umami/pull/61">#61</a></td><td>test:POST /api/websites/{websiteId}/annotations/{annotationId}</td><td>test</td><td><code title="dbe961d9d762be391edbd3538fdeadfabae70517">dbe961d9</code></td><td>pass, 1 new</td><td>ok</td><td><a href="https://sonarcloud.io/summary/new_code?id=Sahvendra7_umami&amp;pullRequest=61">OK</a> · <span title="analyzed dbe961d9d762be391edbd3538fdeadfabae70517">✓ SHA match</span></td><td><a href="https://github.com/Sahvendra7/umami/commit/820409fc842cb1e2becd5ca121862960244de7ce"><code title="820409fc842cb1e2becd5ca121862960244de7ce">820409fc</code></a></td></tr>
+<tr><td><a href="https://github.com/Sahvendra7/umami/pull/62">#62</a></td><td>test:GET /api/websites/{websiteId}/attribution</td><td>test</td><td><code title="717c51fad5d399202b5b62e52081efae41a68ebf">717c51fa</code></td><td>pass, 1 new</td><td>ok</td><td><a href="https://sonarcloud.io/summary/new_code?id=Sahvendra7_umami&amp;pullRequest=62">OK</a> · <span title="analyzed 717c51fad5d399202b5b62e52081efae41a68ebf">✓ SHA match</span></td><td><a href="https://github.com/Sahvendra7/umami/commit/32860e5b33ab29e89dd785e83a4c1a2a78bebba3"><code title="32860e5b33ab29e89dd785e83a4c1a2a78bebba3">32860e5b</code></a></td></tr>
+<tr><td><a href="https://github.com/Sahvendra7/umami/pull/63">#63</a></td><td>test:GET /api/websites/{websiteId}/errors/stats</td><td>test</td><td><code title="04fbbe69f483136af394436b77900e26689ce3dd">04fbbe69</code></td><td>pass, 1 new</td><td>ok</td><td><a href="https://sonarcloud.io/summary/new_code?id=Sahvendra7_umami&amp;pullRequest=63">OK</a> · <span title="analyzed 04fbbe69f483136af394436b77900e26689ce3dd">✓ SHA match</span></td><td><a href="https://github.com/Sahvendra7/umami/commit/5e0699adb9e0e8dfdfbd9b8432b88c09e54cb32e"><code title="5e0699adb9e0e8dfdfbd9b8432b88c09e54cb32e">5e0699ad</code></a></td></tr>
+<tr><td><a href="https://github.com/Sahvendra7/umami/pull/64">#64</a></td><td>test:GET /api/websites/{websiteId}/errors/values</td><td>test</td><td><code title="e2645fb335088aebc25e702496db42c6168cd115">e2645fb3</code></td><td>pass, 1 new</td><td>ok</td><td><a href="https://sonarcloud.io/summary/new_code?id=Sahvendra7_umami&amp;pullRequest=64">OK</a> · <span title="analyzed e2645fb335088aebc25e702496db42c6168cd115">✓ SHA match</span></td><td><a href="https://github.com/Sahvendra7/umami/commit/1dfa8c0cfc9254b940a236addb9cdbfba0145b9a"><code title="1dfa8c0cfc9254b940a236addb9cdbfba0145b9a">1dfa8c0c</code></a></td></tr>
+<tr><td><a href="https://github.com/Sahvendra7/umami/pull/65">#65</a></td><td>test:GET /api/websites/{websiteId}/event-data-pivot</td><td>test</td><td><code title="6ba6b825b8fb9be5653d39197dbb24d351fc90ab">6ba6b825</code></td><td>pass, 1 new</td><td>ok</td><td><a href="https://sonarcloud.io/summary/new_code?id=Sahvendra7_umami&amp;pullRequest=65">OK</a> · <span title="analyzed 6ba6b825b8fb9be5653d39197dbb24d351fc90ab">✓ SHA match</span></td><td><a href="https://github.com/Sahvendra7/umami/commit/ae8ffabe8b5fc8c7a64f7890268c750499e894ee"><code title="ae8ffabe8b5fc8c7a64f7890268c750499e894ee">ae8ffabe</code></a></td></tr>
+<tr><td><a href="https://github.com/Sahvendra7/umami/pull/66">#66</a></td><td>test:GET /api/websites/{websiteId}/event-data-pivot/array-series</td><td>test</td><td><code title="dd678e3d7a6b279298d79a5c56cc58f6a07af203">dd678e3d</code></td><td>pass, 1 new</td><td>ok</td><td><a href="https://sonarcloud.io/summary/new_code?id=Sahvendra7_umami&amp;pullRequest=66">OK</a> · <span title="analyzed dd678e3d7a6b279298d79a5c56cc58f6a07af203">✓ SHA match</span></td><td><a href="https://github.com/Sahvendra7/umami/commit/1fbd0b143b94f8f36a27cc774f2fccc8921c604c"><code title="1fbd0b143b94f8f36a27cc774f2fccc8921c604c">1fbd0b14</code></a></td></tr>
+</tbody>
+</table></div>
+</section>
+<section>
+<h2>Provider ladder</h2>
+<div class="scroll"><table>
+<thead><tr><th scope="col">Profile</th><th scope="col">Model</th><th scope="col">Units</th><th scope="col">Session starts</th></tr></thead>
+<tbody>
+<tr><td>github-copilot</td><td>gpt-4.1</td><td>2</td><td>2</td></tr>
+<tr><td>claude_code</td><td>claude-sonnet-5-5</td><td>14</td><td>14</td></tr>
+</tbody>
+</table></div>
+<h3>Fallbacks</h3>
+<div class="scroll"><table>
+<thead><tr><th scope="col">From → to</th><th scope="col">Reason</th><th scope="col">Unit</th><th scope="col">Time</th></tr></thead>
+<tbody>
+<tr><td>github-copilot → claude_code</td><td>exit 1: rate or usage limit: provider request failed: GitHub Copilot 429 Too Many Requests: Sorry, you&#39;ve exceeded your rate limit for utility models. Please review our [Terms of Service](https&#58;//docs.github.com/en/site-policy/gi...</td><td>test:GET /api/pixels/{pixelId}/shares</td><td>2026-12-20T00:31:37.705Z</td></tr>
+<tr><td>github-copilot → claude_code</td><td>exit 1: rate or usage limit: provider request failed: GitHub Copilot 429 Too Many Requests: Sorry, you&#39;ve exceeded your rate limit for utility models. Please review our [Terms of Service](https&#58;//docs.github.com/en/site-policy/gi...</td><td>test:POST /api/websites/{websiteId}/annotations/{annotationId}</td><td>2026-12-20T01:36:20.850Z</td></tr>
+</tbody>
+</table></div>
+<h3>Escalated to Claude</h3>
+<p class="empty">None recorded.</p>
+<h3>Slept through cooldowns</h3>
+<p class="empty">None recorded.</p>
+</section>
+<section>
+<h2>Lessons learned</h2>
+<div class="scroll"><table>
+<thead><tr><th scope="col">Lesson</th><th scope="col">Unit</th><th scope="col">Recorded</th><th scope="col">Recalls that injected it</th></tr></thead>
+<tbody>
+<tr><td>test:GET /api/websites/{websiteId}/event-data-pivot/array-series merged: new test in tests/api/event-data.spec.ts using expect, test from ./fixtures.</td><td>test:GET /api/websites/{websiteId}/event-data-pivot/array-series</td><td>2026-12-20T02:08:01.997Z</td><td>0</td></tr>
+<tr><td>test:GET /api/websites/{websiteId}/event-data-pivot merged: new test in tests/api/event-data.spec.ts using expect, test from ./fixtures.</td><td>test:GET /api/websites/{websiteId}/event-data-pivot</td><td>2026-12-20T02:03:15.410Z</td><td>1</td></tr>
+<tr><td>test:GET /api/websites/{websiteId}/errors/values merged: new test in tests/api/errors.spec.ts using expect, test from ./fixtures.</td><td>test:GET /api/websites/{websiteId}/errors/values</td><td>2026-12-20T01:58:05.532Z</td><td>2</td></tr>
+<tr><td>test:GET /api/websites/{websiteId}/errors/stats merged: new test in tests/api/errors.spec.ts using expect, test from ./fixtures.</td><td>test:GET /api/websites/{websiteId}/errors/stats</td><td>2026-12-20T01:51:43.380Z</td><td>3</td></tr>
+<tr><td>test:GET /api/websites/{websiteId}/attribution merged: new test in tests/api/analytics.spec.ts using expect, test from ./fixtures.</td><td>test:GET /api/websites/{websiteId}/attribution</td><td>2026-12-20T01:47:07.326Z</td><td>3</td></tr>
+<tr><td>test:POST /api/websites/{websiteId}/annotations/{annotationId} merged: new test in tests/api/annotations.spec.ts using expect, test from ./fixtures.</td><td>test:POST /api/websites/{websiteId}/annotations/{annotationId}</td><td>2026-12-20T01:42:02.516Z</td><td>3</td></tr>
+<tr><td>test:GET /api/websites/{websiteId}/annotations/{annotationId} merged: new test in tests/api/annotations.spec.ts using expect, test from ./fixtures.</td><td>test:GET /api/websites/{websiteId}/annotations/{annotationId}</td><td>2026-12-20T01:36:14.639Z</td><td>3</td></tr>
+<tr><td>test:DELETE /api/websites/{websiteId}/annotations/{annotationId} merged: new test in tests/api/annotations.spec.ts using expect, test from ./fixtures.</td><td>test:DELETE /api/websites/{websiteId}/annotations/{annotationId}</td><td>2026-12-20T01:31:03.420Z</td><td>3</td></tr>
+<tr><td>test:GET /api/teams/{teamId}/websites merged: new test in tests/api/teams.spec.ts using expect, test from ./fixtures.</td><td>test:GET /api/teams/{teamId}/websites</td><td>2026-12-20T01:24:31.391Z</td><td>3</td></tr>
+<tr><td>test:DELETE /api/teams/{teamId}/users/{userId} merged: new test in tests/api/teams.spec.ts using expect, test from ./fixtures.</td><td>test:DELETE /api/teams/{teamId}/users/{userId}</td><td>2026-12-20T01:19:44.397Z</td><td>3</td></tr>
+<tr><td>test:POST /api/teams/{teamId}/users merged: new test in tests/api/teams.spec.ts using expect, test from ./fixtures.</td><td>test:POST /api/teams/{teamId}/users</td><td>2026-12-20T01:13:20.714Z</td><td>3</td></tr>
+<tr><td>test:GET /api/teams/{teamId}/pixels merged: new test in tests/api/teams.spec.ts using expect, test from ./fixtures.</td><td>test:GET /api/teams/{teamId}/pixels</td><td>2026-12-20T01:07:11.402Z</td><td>3</td></tr>
+<tr><td>test:GET /api/teams/{teamId}/links merged: new test in tests/api/teams.spec.ts using expect, test from ./fixtures.</td><td>test:GET /api/teams/{teamId}/links</td><td>2026-12-20T01:01:42.567Z</td><td>3</td></tr>
+<tr><td>test:GET /api/pixels/{pixelId}/shares failed the Sonar gate: gate TIMEOUT.</td><td>test:GET /api/pixels/{pixelId}/shares</td><td>2026-12-20T00:47:20.845Z</td><td>3</td></tr>
+</tbody>
+</table></div>
+</section>
+<section>
+<h2>Needs you</h2>
+<div class="scroll"><table>
+<thead><tr><th scope="col">What</th><th scope="col">Subject</th><th scope="col">Detail</th></tr></thead>
+<tbody>
+<tr><td>Held unit</td><td>test:GET /api/pixels/{pixelId}/shares</td><td>Sonar quality gate status is TIMEOUT, not OK; Sonar analyzed nothing, not head e820cf0d14249f220e9d24fee4dd72b89dbf41c7</td></tr>
+<tr><td>Escalation</td><td>test:GET /api/pixels/{pixelId}/shares</td><td>SonarQube gate for PR #53 at e820cf0d14249f220e9d24fee4dd72b89dbf41c7 timed out after 900000 ms (PR not analyzed yet)</td></tr>
+<tr><td>Escalation</td><td>test:GET /api/pixels/{pixelId}/shares</td><td>test PR #53 for test:GET /api/pixels/{pixelId}/shares held: Sonar quality gate status is TIMEOUT, not OK; Sonar analyzed nothing, not head e820cf0d14249f220e9d24fee4dd72b89dbf41c7</td></tr>
+</tbody>
+</table></div>
+</section>
+</body>
+</html>
