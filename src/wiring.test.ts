@@ -101,6 +101,23 @@ describe("wiring and stubs", () => {
     expect(merged).toEqual({ kind: "merged", mergeSha: "m1" });
   });
 
+  it("createCrewIntegrator opens PRs against the given base, master by default", async () => {
+    const bases: string[] = [];
+    const gh = {
+      ...createStubGitHub(state),
+      push: async () => {},
+      findOpenPr: async () => undefined,
+      createPr: async ({ base }: { base: string }) => {
+        bases.push(base);
+        return { number: 1, headSha: "h" };
+      },
+    };
+    const input = { unitId: "u", branch: "crosscheck/u", title: "t", body: "b" };
+    await createCrewIntegrator({ gh, ledger }).openPr(input);
+    await createCrewIntegrator({ gh, ledger, base: "main" }).openPr(input);
+    expect(bases).toEqual(["master", "main"]);
+  });
+
   it("createCrewIntegrator pushes a fix-up to the same PR without recording a second one", async () => {
     const pushes: string[] = [];
     const gh = { ...createStubGitHub(state), push: async (branch: string) => void pushes.push(branch) };

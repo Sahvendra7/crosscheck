@@ -23,6 +23,7 @@ import {
 import { renderMorningReport } from "./report.js";
 import { renderHtmlReport } from "./report-html.js";
 import { openState } from "./state.js";
+import { bundledTarget } from "./target.js";
 import { openUnitQueue, queueUnits, writePolicy, type Policy, type PolicyRule } from "./surveyor.js";
 import { createCrewIntegrator } from "./wiring.js";
 import { verifyRun } from "./verify.js";
@@ -246,6 +247,13 @@ describe("runCrew", () => {
     expect(byUnit[`test:${RULE_A.id}`]).toBe(buildPrompt(RULE_A, "test", []).replace(/Before-probe evidence: [^\n]*/, "Before-probe evidence: no per-identity statuses were recorded."));
     expect(byUnit[`swap:${RULE_A.id}`]).toContain("pins the parent-swap denial");
     expect(byUnit[`view-only:${RULE_A.id}`]).toContain("pins the view-only denial");
+  });
+
+  it("writes the patch prompts from the target it was given", async () => {
+    seed([RULE_A]);
+    const bundled = bundledTarget();
+    await runCrew(options({ target: { ...bundled, prompt: { ...bundled.prompt, stack: "The repository is Shop." } } }));
+    expect(prompts[0]).toContain("The repository is Shop. API tests live in");
   });
 
   it("turns an aspect unit whose rule breaches into a fix, as for a hostile unit", async () => {

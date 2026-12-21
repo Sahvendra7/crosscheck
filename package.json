@@ -16,8 +16,7 @@
   },
   "dependencies": {
     "@future-agi/omega-core": "1.5.0",
-    "@future-agi/omega-memory": "1.5.0",
-    "@future-agi/omega-sdk": "1.5.0"
+    "@future-agi/omega-memory": "1.5.0"
   },
   "devDependencies": {
     "@types/node": "26.6.12",

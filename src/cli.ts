@@ -9,7 +9,7 @@ import { realDoctorFs, runDoctorCommand } from "./doctor.js";
 import { runEvalCommand } from "./eval.js";
 import { createSonarClient } from "./gatekeeper.js";
 import { INSTALL_DIR, writeGuardHooks } from "./guard.js";
-import { createGhClient, FORK_REPO } from "./integrator.js";
+import { assertForkOfUpstream, createGhClient } from "./integrator.js";
 import { createLadder, parseTiers, type SpawnTirion } from "./ladder.js";
 import { openLedger } from "./ledger.js";
 import { exportLedger } from "./ledger-jsonl.js";
@@ -39,10 +39,10 @@ import {
   type Aspect,
   type OpenApiSpec,
 } from "./surveyor.js";
+import { bundledTarget, loadTarget, type Target } from "./target.js";
 import { verifyExport, verifyRun } from "./verify.js";
 import {
   DEFAULT_REPO_DIR,
-  DEFAULT_SONAR_PROJECT,
   createCrewGate,
   createCrewIntegrator,
   createCrewPatcher,
@@ -59,12 +59,14 @@ const USAGE = `crosscheck <command>
   run    --db <file> --policy <file> --policy-sha <sha> [--stub-tirion] [--max-units N]
          [--stop-at <iso time>] [--repo <fork checkout>] [--lock <path>]... [--umami-url <url>] [--sonar-project <key>]
          [--spec <openapi.json>] (live probes build valid requests from the spec)
-         (default sonar project: Sahvendra7_umami; SONAR_TOKEN, if set, authenticates the Sonar reads)
+         [--target <file>] (the fork, upstream, base branch, sonar project and prompt facts; also for doctor and report;
+          default: the bundled fixtures/umami/target.json)
+         (default sonar project: the target's; SONAR_TOKEN, if set, authenticates the Sonar reads)
          [--seed-sonar-red] (live demo: adds a known Sonar bug to the first patched unit, then fixes it)
          [--soak N] (passing test runs in a row a live unit needs; default 2, ignored by --stub-tirion)
          [--tiers <profile:model>[,...]] (replaces the ladder's order for every unit kind)
          [--no-escalate] (never retry a failed test unit on Claude)
-  doctor [--repo <fork checkout>] [--umami-url <url>] [--json] (checks this machine before a run)
+  doctor [--repo <fork checkout>] [--umami-url <url>] [--target <file>] [--json] (checks this machine before a run)
   probe  --policy <file> --policy-sha <sha> --spec <openapi.json> --umami-url <url> [--admin-user admin] [--limit N] [--rule <id>]...
          [--json <file>] (writes every probe outcome as evidence)
          (local only: localhost, 127.0.0.1 or [::1]; admin password from CROSSCHECK_ADMIN_PASSWORD)
@@ -72,7 +74,8 @@ const USAGE = `crosscheck <command>
   verify (--db <file> | --ledger <ledger.jsonl>) (exactly one; the JSONL needs no SQLite file; exit 1 if it fails)
   export --db <file> --out <ledger.jsonl>
          (writes every ledger entry as one JSON line; refuses a broken chain; prints the entry count and head hash)
-  report --db <file> [--html <file>] (markdown to stdout; --html also writes a self-contained HTML report)
+  report --db <file> [--html <file>] [--target <file>]
+         (markdown to stdout; --html also writes a self-contained HTML report)
   eval   [--json <file>] [--md <file>] [--policy <file>]
          (offline oracle scorecard on the bundled fixtures: no network or credentials; exit 1 on any mismatch)
 `;
@@ -102,6 +105,7 @@ const OPTIONS = {
   "admin-user": { type: "string" },
   "umami-url": { type: "string" },
   "sonar-project": { type: "string" },
+  target: { type: "string" },
   json: { type: "string" },
   html: { type: "string" },
   md: { type: "string" },
@@ -137,6 +141,11 @@ function parseSoak(values: Values): number | undefined {
 
 function readSpec(path: string): OpenApiSpec {
   return JSON.parse(readFileSync(safePath(path), "utf8")) as OpenApiSpec;
+}
+
+/** The bundled file belongs to this install, so only a path the user names is checked against the cwd. */
+function readTarget(path: string | undefined): Target {
+  return path === undefined ? bundledTarget() : loadTarget(safePath(path));
 }
 
 function parseAspects(values: Values): Aspect[] {
@@ -192,6 +201,7 @@ async function run(values: Values): Promise<number> {
   const soak = parseSoak(values);
   const tiers = values.tiers === undefined ? undefined : parseTiers(values.tiers);
   const escalate = values["no-escalate"] !== true;
+  const target = readTarget(values.target);
   // Before anything is opened or recorded: no run starts without Tirion's guard.
   const hooksConfig = writeGuardHooks(dirname(db));
 
@@ -227,7 +237,9 @@ async function run(values: Values): Promise<number> {
       const adminUser = process.env["UMAMI_ADMIN_USER"];
       const adminPassword = process.env["UMAMI_ADMIN_PASSWORD"];
       if (!adminUser || !adminPassword) throw new Error("set UMAMI_ADMIN_USER and UMAMI_ADMIN_PASSWORD");
-      const gh = createGhClient({ repo: FORK_REPO, exec: execReal, cwd: repo });
+      // Before anything can be pushed: the allowed repository really is a fork of the configured upstream.
+      await assertForkOfUpstream(target, execReal, repo);
+      const gh = createGhClient({ repo: target.fork, exec: execReal, cwd: repo, target });
       const umamiUrl = values["umami-url"] ?? "http://localhost:3100";
       const client = createFetchClient(umamiUrl);
       const resetCmd = process.env["CROSSCHECK_RESET_CMD"];
@@ -257,6 +269,7 @@ async function run(values: Values): Promise<number> {
           lockedPaths: values.lock ?? [],
           timeoutSec: 1800,
           ledger,
+          baseRef: `origin/${target.baseBranch}`,
           testRunner: createCrewTestRunner({
             exec: execReal,
             baseUrl: umamiUrl,
@@ -268,13 +281,13 @@ async function run(values: Values): Promise<number> {
         }),
         gate: createCrewGate({
           sonar: createSonarClient(undefined, fetch, process.env["SONAR_TOKEN"]),
-          projectKey: values["sonar-project"] ?? DEFAULT_SONAR_PROJECT,
+          projectKey: values["sonar-project"] ?? target.sonarProject,
           ledger,
           now: nowDate,
           sleep: (ms) => sleep(ms),
           gh,
         }),
-        integrator: createCrewIntegrator({ gh, ledger }),
+        integrator: createCrewIntegrator({ gh, ledger, base: target.baseBranch }),
       };
     }
 
@@ -288,6 +301,7 @@ async function run(values: Values): Promise<number> {
       now,
       ...deps,
       mode: stub ? "stub" : "live",
+      target,
       ...(tiers ? { tiers } : {}),
       escalate,
       ...(stub ? {} : { lessons: new LessonsMemory(join(dirname(db), "lessons")) }),
@@ -308,10 +322,16 @@ async function run(values: Values): Promise<number> {
 function doctor(argv: string[]): Promise<number> {
   const { values } = parseArgs({
     args: argv,
-    options: { repo: { type: "string" }, "umami-url": { type: "string" }, json: { type: "boolean" } },
+    options: {
+      repo: { type: "string" },
+      "umami-url": { type: "string" },
+      target: { type: "string" },
+      json: { type: "boolean" },
+    },
     allowPositionals: false,
   });
   const umamiUrl = values["umami-url"];
+  const target = readTarget(values.target);
   return runDoctorCommand(
     {
       exec: execReal,
@@ -321,6 +341,7 @@ function doctor(argv: string[]): Promise<number> {
       nodeVersion: process.versions.node,
       installDir: INSTALL_DIR,
       repo: safePath(values.repo ?? DEFAULT_REPO_DIR),
+      target,
       ...(umamiUrl !== undefined ? { umamiUrl } : {}),
     },
     { json: values.json === true, log: (text) => console.log(text) },
@@ -501,10 +522,11 @@ async function main(argv: string[]): Promise<number> {
       if (!existsSync(db)) throw new Error(`no such db: ${db}`);
       const html = values.html === undefined ? undefined : safePath(values.html);
       if (html === db) throw new Error("--html must not be the ledger database");
+      const target = readTarget(values.target);
       process.stdout.write(renderMorningReport(db));
       if (html !== undefined) {
         mkdirSync(dirname(html), { recursive: true });
-        writeFileSync(html, renderHtmlReport(db));
+        writeFileSync(html, renderHtmlReport(db, target));
       }
       return 0;
     }
