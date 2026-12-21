@@ -184,18 +184,33 @@ export function createReviewerFromEnv(env: Readonly<Record<string, string | unde
   return createReviewer({ keys, ...(baseUrl ? { baseUrl } : {}), ...(model ? { model } : {}) });
 }
 
+/** The answer in the shape the request asks for: Omega streams, and reads plain JSON as a cut stream. */
+function stubReply(answer: string, request: unknown): Response {
+  const { stream } = JSON.parse(String(request)) as { stream?: boolean };
+  if (stream !== true) {
+    return Response.json({ choices: [{ message: { role: "assistant", content: answer }, finish_reason: "stop" }] });
+  }
+  const chunks = [
+    { choices: [{ index: 0, delta: { role: "assistant", content: answer }, finish_reason: null }] },
+    { choices: [{ index: 0, delta: {}, finish_reason: "stop" }] },
+  ];
+  const events = [...chunks.map((chunk) => JSON.stringify(chunk)), "[DONE]"];
+  return new Response(events.map((data) => `data: ${data}\n\n`).join(""), {
+    headers: { "content-type": "text/event-stream" },
+  });
+}
+
 /** The offline, deterministic provider of stub runs: the same agent step, no key and no network. */
 export function createStubReviewer(
   answer: string = JSON.stringify({ verdict: "approve", reasons: ["stub review"] }),
 ): CrewReviewer {
-  const reply = { choices: [{ message: { role: "assistant", content: answer }, finish_reason: "stop" }] };
   const provider = chatCompletionsModel({
     id: PROVIDER_ID,
     baseUrl: "http://stub.invalid/v1",
     model: "stub-reviewer",
     apiKey: "stub",
     retry: false,
-    fetch: async () => Response.json(reply),
+    fetch: async (_url, init) => stubReply(answer, init?.body),
   });
   return { provider, model: "stub-reviewer" };
 }

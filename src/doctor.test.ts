@@ -21,6 +21,7 @@ import {
 } from "./doctor.js";
 import { INSTALL_DIR } from "./guard.js";
 import { execReal, type ExecResult } from "./patcher.js";
+import { bundledTarget } from "./target.js";
 
 const done = (stdout = "", code = 0): ExecResult => ({ code, stdout, stderr: code === 0 ? "" : "secret-stderr" });
 
@@ -129,6 +130,14 @@ describe("doctor checks", () => {
     const result = await checkRepo(deps({ commands }));
     expectFix(result, "fail");
     expect(result.detail).toContain(detail);
+  });
+
+  it("checks the fork and the Sonar project of the given target", async () => {
+    const target = { ...bundledTarget(), fork: "acme/shop", sonarProject: "acme_shop" };
+    const d = deps({ commands: { "get-url": done("git@github.com:acme/shop.git\n") } }, { target });
+    expect(await checkRepo(d)).toMatchObject({ status: "ok", detail: "clean, origin is acme/shop" });
+    expect(await checkSonar(d)).toMatchObject({ status: "ok", detail: "UP, acme_shop gate OK" });
+    expect((await checkRepo(deps({}, { target }))).detail).toContain("not acme/shop");
   });
 
   it("never shows credentials from the remote URL", async () => {

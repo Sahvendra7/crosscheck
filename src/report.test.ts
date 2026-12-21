@@ -31,6 +31,21 @@ describe("renderMorningReport", () => {
     expect(md).toContain("OK: 0 events, hash chain intact");
   });
 
+  it("shows the reviews, the handoffs and the resumed workflows", () => {
+    const review = { type: "REVIEW_VERDICT" as const, at: at(1), model: "m" };
+    seed([
+      { ...review, unitId: "u1", pr: 7, headSha: "a1a1a1a1a1", verdict: "approve", reasons: [] },
+      { ...review, unitId: "u2", pr: 8, headSha: "b2b2b2b2b2", verdict: "hold", reasons: ["weak", "skipped"] },
+      { type: "HANDOFF", at: at(1), unitId: "u1", from: "prober", to: "patcher", summary: "probe before: pass" },
+      { type: "WORKFLOW_RESUMED", at: at(2), unitId: "u2", runId: "w1", completedSteps: ["input", "patcher"] },
+    ]);
+    const md = renderMorningReport(db);
+    expect(md).toContain("## Reviews (1 approved, 1 held)");
+    expect(md).toContain("- #7 for `u1` at `a1a1a1a1`: approve\n");
+    expect(md).toContain("- #8 for `u2` at `b2b2b2b2`: hold (weak; skipped)");
+    expect(md).toContain("- Handoffs: 1\n- Resumed workflows: 1\n  - `u2`: 2 completed step(s) kept");
+  });
+
   it("renders fallbacks, merges, breaches and Needs-you from a seeded ledger", () => {
     seed([
       { type: "RUN_STARTED", at: at(0), runId: "r1" },

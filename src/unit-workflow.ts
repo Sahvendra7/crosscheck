@@ -3,7 +3,7 @@
  * run continues from its last checkpoint: completed steps stay done and only the interrupted one runs again.
  */
 import { createHash } from "node:crypto";
-import { renameSync } from "node:fs";
+import { existsSync, renameSync } from "node:fs";
 import {
   SqliteWorkflowRunStore,
   agentStep,
@@ -15,6 +15,7 @@ import {
   outputStep,
   toolStep,
   workflowEdge,
+  workflowRunStoreToolJournal,
   type WorkflowRunStore,
 } from "@future-agi/omega-core";
 import type { UnitEnd } from "./journal.js";
@@ -76,6 +77,8 @@ function buildWorkflow(run: StepRunner, unreachable: () => boolean) {
         name: `cc_${id}`,
         description: `CrossCheck ${id} step`,
         inputSchema: { type: "object", additionalProperties: true },
+        // `progress` and the ledger make a repeat safe, so the journal lets an interrupted step run again.
+        annotations: { idempotent: true },
         execute: async (input) => run(id, input as Record<string, unknown>),
       }),
     ),
@@ -116,12 +119,26 @@ function handoff(ctx: UnitContext, from: Role, to: Role, summary: string): void 
 /** Next to the run db and still `*.db`, so the same ignore rules cover it. */
 export const workflowDbPath = (dbPath: string): string => `${dbPath.replace(/\.db$/, "")}.workflow.db`;
 
+/** The steps the unit's newest saved run had completed; its input step is not crew work. */
+export async function completedSteps(dbPath: string, unitId: string): Promise<string[]> {
+  const path = workflowDbPath(dbPath);
+  if (!existsSync(path)) return [];
+  const store = await openWorkflowStore(path);
+  try {
+    const head = (await store.listByThread(threadOf(unitId), { limit: 1 }))[0];
+    const done = head?.run.checkpoints.at(-1)?.completedNodeIds ?? [];
+    return done.filter((node) => node !== "input");
+  } finally {
+    store.close();
+  }
+}
+
 /** An unreadable store is set aside: `progress` and the ledger still skip the finished work. */
 export async function openWorkflowStore(path: string): Promise<SqliteWorkflowRunStore> {
   try {
     return await SqliteWorkflowRunStore.open(path);
   } catch {
-    renameSync(path, `${path}.unreadable`);
+    renameSync(path, `${path.replace(/\.db$/, "")}.unreadable.db`);
     return SqliteWorkflowRunStore.open(path);
   }
 }
@@ -185,7 +202,7 @@ interface Trace {
   started: boolean;
   paused?: number;
   crash?: { error: unknown };
-  ended?: UnitEnd;
+  failed?: { node: string | undefined; error: string | undefined };
 }
 
 function stepRunner(opts: UnitWorkflowOptions, trace: Trace): StepRunner {
@@ -204,7 +221,6 @@ function stepRunner(opts: UnitWorkflowOptions, trace: Trace): StepRunner {
       throw new Error("paused");
     }
     if (result.next !== "output") handoff(ctx, ROLES[id], ROLES[result.next], result.summary);
-    else trace.ended = ctx.progress.end;
     opts.onStep?.(id, "end");
     return { next: result.next, ...("output" in result ? result.output : {}) };
   };
@@ -221,7 +237,15 @@ function stepRunner(opts: UnitWorkflowOptions, trace: Trace): StepRunner {
 
 async function execute(opts: UnitWorkflowOptions, saved: SavedRun | undefined, trace: Trace) {
   const { ctx, reviewer, store } = opts;
-  const app = createOmega({ providers: [reviewer.provider], agents: [reviewerAgent] });
+  // No model retries inside Omega: a failed review pauses the unit and the crew does the waiting.
+  // The durable tool journal is a table in the same SQLite file as the checkpoints.
+  const journal = workflowRunStoreToolJournal(store, threadOf(ctx.unitId));
+  const app = createOmega({
+    providers: [reviewer.provider],
+    agents: [reviewerAgent],
+    modelRetry: false,
+    ...(journal ? { journal } : {}),
+  });
   const unreachable = (): boolean => (ctx.progress.reviewPauses ?? 0) >= MAX_REVIEW_PAUSES;
   const checkpointer = createWorkflowCheckpointer({
     store: keepingLastCheckpoint(store, saved === undefined),
@@ -231,6 +255,8 @@ async function execute(opts: UnitWorkflowOptions, saved: SavedRun | undefined, t
     threadId: threadOf(ctx.unitId),
     checkpointer,
     onEvent: (event) => {
+      // A resumed run that fails hands back its last checkpoint, so only the event names the failed step.
+      if (event.kind === "workflow.step.failed") trace.failed = { node: event.nodeId, error: event.step?.error };
       if (event.kind !== "workflow.step.started" || trace.started) return;
       trace.started = true;
       if (saved) {
@@ -263,12 +289,13 @@ export async function runUnitWorkflow(opts: UnitWorkflowOptions): Promise<UnitWo
   const run = await resumeOrStart(opts, trace);
   if (trace.paused !== undefined) return { paused: trace.paused };
   if (trace.crash) throw trace.crash.error;
-  if (run.status === "succeeded" && trace.ended) return { ended: trace.ended };
-  const failed = run.steps.find((s) => s.status === "failed");
-  if (failed?.nodeId === "reviewer" || failed?.nodeId === "reviewer_retry") {
+  // From `progress`, not from the step: the tool journal may have replayed `finish` without running it.
+  if (run.status === "succeeded" && ctx.progress.end) return { ended: ctx.progress.end };
+  const { failed } = trace;
+  if (failed?.node === "reviewer" || failed?.node === "reviewer_retry") {
     ctx.progress.reviewPauses = (ctx.progress.reviewPauses ?? 0) + 1;
     await ctx.save();
     return { paused: now() + REVIEW_PAUSE_MS };
   }
-  throw new Error(`unit workflow ${run.status} at ${failed?.nodeId ?? "an unknown step"}: ${failed?.error ?? ""}`);
+  throw new Error(`unit workflow ${run.status} at ${failed?.node ?? "an unknown step"}: ${failed?.error ?? ""}`);
 }

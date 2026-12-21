@@ -1,15 +1,16 @@
 import { waitForGate, type SonarClient } from "./gatekeeper.js";
-import { BASE_BRANCH, mergeIfProven, openOrReuse, type GitHubClient } from "./integrator.js";
+import { mergeIfProven, openOrReuse, type GitHubClient } from "./integrator.js";
 import type { Ledger } from "./ledger.js";
 import { deleteUnitBranch, pruneWorktrees, runPatchUnit, seedUnitCommit, type Exec } from "./patcher.js";
 import type { ProbeOverrides } from "./probe-request.js";
 import { probeRule, type HttpClient, type SeedResult } from "./prober.js";
 import type { CrewGate, CrewIntegrator, CrewPatcher, CrewProber } from "./run.js";
 import type { OpenApiSpec } from "./surveyor.js";
+import { bundledTarget } from "./target.js";
 import { createPlaywrightTestRunner, type PlaywrightTestRunnerOptions, type TestRunner } from "./test-runner.js";
 
 /** PRs go to the fork, so the quality gate reads the fork's SonarQube project. */
-export const DEFAULT_SONAR_PROJECT = "Sahvendra7_umami";
+export const DEFAULT_SONAR_PROJECT = bundledTarget().sonarProject;
 
 /** Passing test runs in a row a live run asks of a unit (`run --soak`). */
 export const DEFAULT_SOAK = 2;
@@ -23,7 +24,7 @@ export function createCrewTestRunner(opts: PlaywrightTestRunnerOptions): TestRun
 }
 
 /** Units start from the fork's latest base: the clone's local branch never moves. */
-export const CREW_BASE_REF = `origin/${BASE_BRANCH}`;
+export const CREW_BASE_REF = `origin/${bundledTarget().baseBranch}`;
 
 /** Binds the integrator's PR and merge functions to a GitHub client and the ledger. */
 export function createCrewIntegrator(opts: {
@@ -31,11 +32,14 @@ export function createCrewIntegrator(opts: {
   ledger: Ledger;
   autoMergeFixes?: boolean;
   now?: () => Date;
+  /** The branch PRs are opened against. Defaults to the bundled target's. */
+  base?: string;
 }): CrewIntegrator {
   const { gh, ledger } = opts;
   const now = opts.now ? { now: opts.now } : {};
+  const base = opts.base !== undefined ? { base: opts.base } : {};
   return {
-    openPr: (input) => openOrReuse({ gh, ledger, ...input, ...now }),
+    openPr: (input) => openOrReuse({ gh, ledger, ...input, ...base, ...now }),
     merge: (input) =>
       mergeIfProven({ gh, ledger, ...input, autoMergeFixes: opts.autoMergeFixes ?? false, ...now }),
     pushFixup: async ({ pr, branch, headSha }) => {

@@ -18,6 +18,7 @@ import { isAlwaysDenied, type ProbeIdentity, type ProbeVerdict, type RuleOutcome
 import type { CrewReviewer } from "./reviewer.js";
 import { openState, type State } from "./state.js";
 import { ASPECTS, fixGroupFor, loadPolicy, type Aspect, type PolicyRule } from "./surveyor.js";
+import { bundledTarget, type Target } from "./target.js";
 import { asProbeVerdict, type NodeId, type ReviewRecord, type UnitContext, type UnitProgress } from "./unit-steps.js";
 import { openWorkflowStore, runUnitWorkflow, workflowDbPath } from "./unit-workflow.js";
 
@@ -105,6 +106,8 @@ export interface RunCrewOptions {
   seedSonarRed?: boolean;
   /** Test seam: called as each workflow step starts and ends. */
   onStep?: (node: NodeId, moment: "start" | "end") => void;
+  /** The repository's prompt facts; defaults to the bundled target. */
+  target?: Target;
 }
 
 export type RunFinishReason =
@@ -182,8 +185,8 @@ function aspectTask(rule: PolicyRule, aspect: Exclude<Aspect, "hostile">): strin
   ];
 }
 
-function taskFor(rule: PolicyRule, kind: UnitKind, aspect: Aspect): string[] {
-  if (kind === "fix") return fixTask(rule);
+function taskFor(rule: PolicyRule, kind: UnitKind, aspect: Aspect, routeTestRule: string): string[] {
+  if (kind === "fix") return fixTask(rule, routeTestRule);
   return aspect === "hostile" ? testTask(rule) : aspectTask(rule, aspect);
 }
 
@@ -191,20 +194,12 @@ function taskFor(rule: PolicyRule, kind: UnitKind, aspect: Aspect): string[] {
 const aspectOf = (payload: Readonly<Record<string, unknown>>): Aspect =>
   ASPECTS.find((aspect) => aspect === payload["aspect"]) ?? "hostile";
 
-/** Umami's Sonar gate wants coverage on new `src/` code, and only its Vitest unit tests produce it. */
-const ROUTE_TEST_RULE =
-  "If your change adds 20 or more lines under src/, also add or update the Vitest unit test next to the route file (`route.test.ts` in the same folder), written like the existing `src/app/api/**/route.test.ts` files (same mocking of `@/queries/prisma`, `@/permissions` and `parseRequest`), so the new lines are covered. Do not run it.";
-
-/** For a red coverage condition: the changed file need not be a route, so it names every changed `src/` file. */
-const COVERAGE_RULE =
-  "Coverage is red. Sonar coverage comes only from Vitest unit tests under `src/` (the API tests under `tests/` do not count). Run `git diff --name-only origin/master...HEAD` (one plain command) to find the non-test files under `src/` this branch adds or changes. For each, add or extend a Vitest unit test next to it (`<name>.test.ts`, following the style of the existing `src/**/*.test.ts` files) that executes every new or changed line. Do not run the test suite (the worktree has no dependencies).";
-
-function fixTask(rule: PolicyRule): string[] {
+function fixTask(rule: PolicyRule, routeTestRule: string): string[] {
   const routeTest = rule.routeFile.replace(/route\.ts$/, "route.test.ts");
   return [
     `Task: a cross-user authorization gap was proven for ${rule.id}. Fix it with a minimal change.`,
     `Edit only the route file ${rule.routeFile}, its sibling unit test ${routeTest} and, if needed, the permission file ${fixGroupFor(rule)}.`,
-    ROUTE_TEST_RULE,
+    routeTestRule,
     "Do not edit any other test, policy.json or any locked file.",
   ];
 }
@@ -216,32 +211,38 @@ export function buildPrompt(
   evidence: readonly ProbeEvidence[] | string,
   lessons: readonly string[] = [],
   aspect: Aspect = "hostile",
+  { name, prompt: facts }: Target = bundledTarget(),
 ): string {
   const e = rule.expect;
   const breached = (identity: ProbeIdentity): boolean =>
     Array.isArray(evidence) && evidence.some((r) => r.identity === identity && r.verdict === "breach");
   return [
-    "The repository is Umami (Next.js + Prisma). API tests live in `tests/api/*.spec.ts`.",
-    "Use `tests/api/fixtures.ts`, `tests/api/client.ts` and `tests/api/paths.ts` and the existing identities the way the neighbouring spec files do: `admin`; `user`, who owns a website and is a team member; `viewer`, who owns nothing.",
-    "Umami answers a denied signed-in user with 401.",
+    `${facts.stack} ${facts.apiTests}`,
+    facts.identities,
+    facts.denied,
     "",
     `Policy for ${rule.id} (resource ${rule.resource}, action ${rule.action}): owner ${e.owner}, collaborator ${e.collaborator}, hostile ${e.hostile}.`,
-    "Policy roles: owner owns the resource, collaborator is a team member, hostile is an unrelated signed-in user (`viewer` in the tests).",
+    facts.policyRoles,
     `Before-probe evidence: ${describeEvidence(rule, evidence)}.`,
     ...(breached("hostile-swap") ? [SWAP_HINT] : []),
     ...(breached("view-only") ? [VIEW_ONLY_HINT] : []),
     "",
     ...(lessons.length > 0 ? ["Lessons from earlier units:", ...lessons.map((l) => `- ${l}`), ""] : []),
-    ...taskFor(rule, kind, aspect),
+    ...taskFor(rule, kind, aspect, facts.routeTestRule),
     "",
-    "Never install packages, never use the network, and never run the Umami test suite (the worktree has no dependencies).",
+    `Never install packages, never use the network, and never run the ${name} test suite (the worktree has no dependencies).`,
     "Do not run commands whose effect cannot be bounded statically: no `node -e`, no `$(...)`, no `eval`.",
     "Finish with a one-paragraph summary.",
   ].join("\n");
 }
 
 /** The one fix-up round: every failed condition and finding of the red receipt, and nothing else to do. */
-export function buildSonarFixupPrompt(rule: PolicyRule, kind: UnitKind, receipt: SonarReceipt): string {
+export function buildSonarFixupPrompt(
+  rule: PolicyRule,
+  kind: UnitKind,
+  receipt: SonarReceipt,
+  { name, prompt: facts }: Target = bundledTarget(),
+): string {
   const oneLine = (text: string): string => text.replace(/\s+/g, " ").trim();
   const failed = receipt.conditions.filter((c) => c.status === "ERROR");
   const conditions = failed.map(
@@ -253,7 +254,7 @@ export function buildSonarFixupPrompt(rule: PolicyRule, kind: UnitKind, receipt:
   });
   const work = kind === "fix" ? "authorization fix" : "regression test";
   return [
-    "The repository is Umami (Next.js + Prisma). API tests live in `tests/api/*.spec.ts`.",
+    `${facts.stack} ${facts.apiTests}`,
     `The SonarQube quality gate failed on this branch, which holds the ${work} for ${rule.id} (route ${rule.routeFile}).`,
     "",
     "Failed conditions:",
@@ -265,9 +266,9 @@ export function buildSonarFixupPrompt(rule: PolicyRule, kind: UnitKind, receipt:
     "Task: fix exactly those findings on this branch with a minimal change.",
     "Do not weaken, skip or delete the unit's tests, and do not touch unrelated files.",
     "Do not edit policy.json or any locked file.",
-    ...(failed.some((c) => c.metricKey.includes("coverage")) ? [COVERAGE_RULE] : []),
+    ...(failed.some((c) => c.metricKey.includes("coverage")) ? [facts.coverageRule] : []),
     "",
-    "Never install packages, never use the network, and never run the Umami test suite (the worktree has no dependencies).",
+    `Never install packages, never use the network, and never run the ${name} test suite (the worktree has no dependencies).`,
     "Do not run commands whose effect cannot be bounded statically: no `node -e`, no `$(...)`, no `eval`.",
     "Finish with a one-paragraph summary.",
   ].join("\n");
@@ -427,7 +428,12 @@ export async function runCrew(opts: RunCrewOptions): Promise<CrewResult> {
       integrator: opts.integrator,
       ladder: opts.ladder,
       reviewModel: opts.reviewer.model,
-      prompts: { patch: buildPrompt, fixup: buildSonarFixupPrompt, prBody: buildPrBody },
+      prompts: {
+        patch: (patchRule, kind, evidence, lessons, aspect) =>
+          buildPrompt(patchRule, kind, evidence, lessons, aspect, opts.target),
+        fixup: (fixRule, kind, receipt) => buildSonarFixupPrompt(fixRule, kind, receipt, opts.target),
+        prBody: buildPrBody,
+      },
       iso,
       claimSeed,
     };

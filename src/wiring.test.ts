@@ -102,6 +102,23 @@ describe("wiring and stubs", () => {
     expect(merged).toEqual({ kind: "merged", mergeSha: "m1" });
   });
 
+  it("createCrewIntegrator opens PRs against the given base, master by default", async () => {
+    const bases: string[] = [];
+    const gh = {
+      ...createStubGitHub(state),
+      push: async () => {},
+      findOpenPr: async () => undefined,
+      createPr: async ({ base }: { base: string }) => {
+        bases.push(base);
+        return { number: 1, headSha: "h" };
+      },
+    };
+    const input = { unitId: "u", branch: "crosscheck/u", title: "t", body: "b" };
+    await createCrewIntegrator({ gh, ledger }).openPr(input);
+    await createCrewIntegrator({ gh, ledger, base: "main" }).openPr(input);
+    expect(bases).toEqual(["master", "main"]);
+  });
+
   it("createCrewIntegrator pushes a fix-up to the same PR without recording a second one", async () => {
     const pushes: string[] = [];
     const gh = { ...createStubGitHub(state), push: async (branch: string) => void pushes.push(branch) };
@@ -260,6 +277,20 @@ describe("wiring and stubs", () => {
 
     const plain = createCrewPatcher({ repoDir: dir, exec, timeoutSec: 5 });
     expect(await plain.patch({ unit: { id: "test:y" }, rule: RULE, prompt: "p", ladder })).toMatchObject({ kind: "failed" });
+  });
+
+  it("createCrewPatcher reads the unit's diff against the base, and fails when git does", async () => {
+    const calls: { args: string[]; cwd: string | undefined }[] = [];
+    let code = 0;
+    const exec: Exec = async (_cmd, args, options) => {
+      calls.push({ args, cwd: options?.cwd });
+      return { code, stdout: "+added\n", stderr: "bad revision\n" };
+    };
+    const patcher = createCrewPatcher({ repoDir: dir, exec, timeoutSec: 5, baseRef: "origin/main" });
+    expect(await patcher.diff?.({ branch: "b", headSha: "abc" })).toBe("+added\n");
+    expect(calls).toEqual([{ args: ["diff", "--no-color", "--no-ext-diff", "origin/main...abc"], cwd: dir }]);
+    code = 128;
+    await expect(patcher.diff?.({ branch: "b", headSha: "abc" })).rejects.toThrow("git diff failed (exit 128): bad revision");
   });
 
   it("createCrewPatcher prunes worktrees, drops branches and passes the test runner on", async () => {
