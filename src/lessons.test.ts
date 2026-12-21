@@ -70,6 +70,64 @@ describe("lessonFromOutcome", () => {
     );
   });
 
+  it("names the failing tests and the first assertion line of a test-run failure", () => {
+    const lesson = lessonFromOutcome(
+      input({
+        outcome: "test_run_failed",
+        reason: "generated_test_failed: websites › viewer is denied",
+        assertion: "expect(received).toBe(expected) // Expected: 404 Received: 200",
+      }),
+    );
+    expect(lesson.text).toBe(
+      "test:GET /a failed TEST_RUN: generated_test_failed: websites › viewer is denied; assertion: expect(received).toBe(expected) // Expected: 404 Received: 200.",
+    );
+    expect(lessonFromOutcome(input({ outcome: "test_run_failed", reason: "no_test_added" })).text).toBe(
+      "test:GET /a failed TEST_RUN: no_test_added.",
+    );
+  });
+
+  it("names the Sonar rule keys and conditions of a gate failure", () => {
+    const lesson = lessonFromOutcome(
+      input({
+        outcome: "sonar_failed",
+        reason: "gate ERROR",
+        sonarFailures: ["new_coverage"],
+        sonarConditions: ["new_coverage 40 (threshold 80)"],
+        sonarRules: ["typescript:S5332", "typescript:S1481", "typescript:S5332"],
+      }),
+    );
+    expect(lesson.text).toBe(
+      "test:GET /a failed the Sonar gate: typescript:S1481, typescript:S5332, new_coverage 40 (threshold 80).",
+    );
+  });
+
+  it("names the reviewer's hold reasons, and the refusal reason otherwise", () => {
+    const held = lessonFromOutcome(
+      input({ outcome: "failed", reason: "held_for_review: x", holdReasons: ["sent by admin", "weak\nassertion"] }),
+    );
+    expect(held.text).toBe("test:GET /a was not merged, reviewer held: sent by admin; weak assertion.");
+    for (const reason of ["untrusted_node_modules", "locked_file_changed: package.json"]) {
+      expect(lessonFromOutcome(input({ outcome: "failed", reason })).text).toBe(`test:GET /a failed: ${reason}.`);
+    }
+  });
+
+  it("says in one line what a merge did differently from the failure before it", () => {
+    const earlier = lessonFromOutcome(
+      input({ unitId: "test:GET /old", outcome: "failed", files: ["tests/api/a.spec.ts"], helpers: [{ from: "./fixtures", names: ["admin"] }] }),
+    );
+    const merged = (over: Partial<LessonInput>): string =>
+      lessonFromOutcome(input({ after: earlier, files: ["tests/api/a.spec.ts"], ...over })).text;
+    expect(merged({ helpers: [{ from: "./fixtures", names: ["admin", "viewer"] }] })).toBe(
+      "test:GET /a merged: unlike the failed test:GET /old it used viewer; new test in tests/api/a.spec.ts using admin, viewer from ./fixtures.",
+    );
+    expect(merged({ files: ["tests/api/a.spec.ts", "tests/api/b.spec.ts"], helpers: [{ from: "./fixtures", names: ["admin"] }] })).toContain(
+      "unlike the failed test:GET /old it changed tests/api/b.spec.ts;",
+    );
+    expect(merged({ helpers: [{ from: "./fixtures", names: ["admin"] }] })).toContain(
+      "it used the same helpers and files with other code;",
+    );
+  });
+
   it("keeps the text within the limit", () => {
     const lesson = lessonFromOutcome(input({ outcome: "failed", reason: "x".repeat(900), unitId: "u".repeat(200) }));
     expect(lesson.text.length).toBeLessThanOrEqual(MAX_LESSON_TEXT);
@@ -139,6 +197,24 @@ describe("LessonsMemory", () => {
     await add(memory, "resource", { kind: "fix", resource: "website", at: "2026-01-01T00:00:00.000Z" });
     expect(await ids(memory, 10)).toEqual(["resource", "spec", "folder", "kind", "other-new", "other-old"]);
     expect(await ids(memory)).toEqual(["resource", "spec", "folder"]);
+  });
+
+  it("keeps a related failure among the top three when merges would crowd it out", async () => {
+    const memory = new LessonsMemory(join(dir, "lessons"));
+    await add(memory, "failure", { outcome: "failed", reason: "boom", resource: "website", kind: "fix", at: "2026-01-01T00:00:00.000Z" });
+    for (const id of ["m1", "m2", "m3"]) {
+      await add(memory, id, { resource: "website", at: `2026-02-0${id.slice(1)}T00:00:00.000Z` });
+    }
+    const found = await memory.recall(RULE, 3, "test");
+    expect(found.map((l) => l.unitId)).toEqual(["m3", "m2", "failure"]);
+    expect(found.map((l) => l.outcome)).toEqual(["merged", "merged", "failed"]);
+  });
+
+  it("has no failure to keep when none relates to the rule", async () => {
+    const memory = new LessonsMemory(join(dir, "lessons"));
+    await add(memory, "far", { outcome: "failed", reason: "boom", resource: "team", at: "2026-01-01T00:00:00.000Z" });
+    for (const id of ["m1", "m2", "m3"]) await add(memory, id, { resource: "website", at: `2026-02-0${id.slice(1)}T00:00:00.000Z` });
+    expect((await memory.recall(RULE, 3, "test")).map((l) => l.unitId)).toEqual(["m3", "m2", "m1"]);
   });
 
   it("returns a unit's own earlier lessons", async () => {

@@ -61,11 +61,28 @@ OpenAPI Spec + ROLE_PERMISSIONS
                       Morning Report (MD + self-contained HTML)
 ```
 
+### Who does what, and what survives a crash
+
+Each unit runs as its own Omega workflow (`src/unit-workflow.ts`), checkpointed to SQLite after every step:
+
+| Role | Does | Hands over |
+|---|---|---|
+| Surveyor | turns the API spec into locked rules and queues one unit per rule | the queued unit |
+| Prober | sends the real requests, before and after a fix | allowed/denied results |
+| Patcher | has Tirion write the test or fix, then runs it twice | a tested commit |
+| Integrator | opens the PR; at the end, merges it | the PR and its head SHA |
+| Gatekeeper | waits for SonarQube Cloud on that exact SHA; a red gate goes back to Tirion once | the Sonar verdict |
+| Reviewer | an Omega model agent that reads the diff for weak or unrelated tests | approve or hold |
+
+- Every handover is a `HANDOFF` event in the ledger. Code decides everything except the Reviewer's opinion, and **the Reviewer can only hold a PR**: it cannot merge, or overrule a red gate or a failed test.
+- After a crash the unit continues from its last finished step (`WORKFLOW_RESUMED` lists the steps it did not repeat). `verify` fails a run that merged without the Reviewer's approval of that exact commit.
+- The workflow and the Reviewer were added on 2026-12-21/22. Runs published before that used the same gates and ledger, without them.
+
 ### Unplug Any Sponsor (Nothing Is Bolted On)
 
 | Unplug This | What Halts Cleanly | Code |
 |---|---|---|
-| **Omega** (`@future-agi/omega-core`, `-memory` `1.5.0`) | No durable work queue, no `SqliteByteStore` per-model cooldown state, no `LocalSandbox({inheritEnv:false})` isolation, no `FileMemoryStore` cross-unit lessons across restarts. | `src/surveyor.ts`, `src/state.ts`, `src/patcher.ts`, `src/lessons.ts` |
+| **Omega** (`@future-agi/omega-core`, `-memory` `1.5.0`) | No unit workflow or checkpoints, no Reviewer agent, no durable work queue, no `SqliteByteStore` per-model cooldown state, no `LocalSandbox({inheritEnv:false})` isolation, no `FileMemoryStore` cross-unit lessons across restarts. | `src/unit-workflow.ts`, `src/reviewer.ts`, `src/surveyor.ts`, `src/state.ts`, `src/patcher.ts`, `src/lessons.ts` |
 | **Tirion** (`tirion` headless CLI) | Zero regression tests or patches written. 100% of `crosscheck/src/` and `tests/` and every fork PR are authored by Tirion. | `src/ladder.ts`, `src/patcher.ts`, [`runs/build-sessions/`](./runs/build-sessions/) |
 | **SonarQube Cloud** (`Sahvendra7_crosscheck`, `Sahvendra7_umami`) | `Gatekeeper` blocks merge unless `analyzedSha === headSha` and gate is `OK` (and drives live RED → Tirion fix-up → GREEN); `Integrator` refuses uncertified merges. | `src/gatekeeper.ts`, `src/integrator.ts`, `.github/workflows/sonar.yml` |
 

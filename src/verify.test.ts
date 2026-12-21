@@ -66,6 +66,32 @@ describe("verifyRun", () => {
     expect(verifyRun(db)).toMatchObject({ ok: false, uncertifiedMerges: ["PR #5"] });
   });
 
+  const omega: LedgerEvent = { type: "RUN_STARTED", at: AT, runId: "r", workflow: "omega" };
+  const review = (headSha: string, verdict: "approve" | "hold" = "approve"): LedgerEvent => ({
+    type: "REVIEW_VERDICT", at: AT, unitId: "u1", pr: 5, headSha, verdict, reasons: [], model: "m",
+  });
+
+  it("accepts an Omega run's merge with an earlier approval of the gated head", () => {
+    seed([omega, gate(5, "a"), review("a"), cert(5, "a"), merged]);
+    expect(verifyRun(db)).toMatchObject({ ok: true, unreviewedMerges: [] });
+  });
+
+  it.each<[string, LedgerEvent[]]>([
+    ["no review", [gate(5, "a"), cert(5, "a"), merged]],
+    ["a hold", [gate(5, "a"), review("a", "hold"), cert(5, "a"), merged]],
+    ["a later hold after an approval", [gate(5, "a"), review("a"), review("a", "hold"), cert(5, "a"), merged]],
+    ["an approval of another head", [gate(5, "a"), review("b"), cert(5, "a"), merged]],
+    ["an approval only after the merge", [gate(5, "a"), cert(5, "a"), merged, review("a")]],
+  ])("fails on an Omega run's merge with %s", (_name, events) => {
+    seed([omega, ...events]);
+    expect(verifyRun(db)).toMatchObject({ ok: false, unreviewedMerges: ["PR #5"] });
+  });
+
+  it("still verifies an older ledger, and merges made before the first Omega run", () => {
+    seed([{ type: "RUN_STARTED", at: AT, runId: "old" }, gate(5, "a"), cert(5, "a"), merged, omega]);
+    expect(verifyRun(db)).toMatchObject({ ok: true, unreviewedMerges: [] });
+  });
+
   it("accepts an empty ledger", () => {
     expect(verifyRun(db)).toEqual({
       ok: true,
@@ -73,6 +99,7 @@ describe("verifyRun", () => {
       duplicatePrs: [],
       duplicateMerges: [],
       uncertifiedMerges: [],
+      unreviewedMerges: [],
       unitsQueued: 0,
       unitsDone: 0,
       unitsFailed: 0,

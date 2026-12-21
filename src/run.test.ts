@@ -8,6 +8,7 @@ import type { GitHubClient, PrState } from "./integrator.js";
 import type { Ladder } from "./ladder.js";
 import { openLedger, type Ledger, type LedgerEvent } from "./ledger.js";
 import { LessonsMemory, type Lessons } from "./lessons.js";
+import { createStubReviewer } from "./reviewer.js";
 import type { PatchOutcome } from "./patcher.js";
 import type { RuleOutcome, RuleVerdict } from "./prober.js";
 import {
@@ -175,6 +176,7 @@ describe("runCrew", () => {
       patcher,
       gate,
       integrator: createCrewIntegrator({ gh, ledger, now: () => new Date(clock) }),
+      reviewer: createStubReviewer(),
       now: () => clock,
       ...over,
     };
@@ -504,9 +506,19 @@ describe("runCrew", () => {
       seed([RULE_A]);
       const started = Date.now();
       const realClock = (): number => T0 + (Date.now() - started);
-      patchScript = () => ({ kind: "paused", resumeAt: realClock() + 60_000 });
-      const res = await runCrew(options({ now: realClock, stopAt: T0 + 40 }));
+      // The real-time window opens when the unit pauses, so slow set-up cannot eat it.
+      const WINDOW_MS = 100;
+      let pausedAt: number | undefined;
+      const opts = options({ now: realClock });
+      patchScript = () => {
+        pausedAt = realClock();
+        opts.stopAt = pausedAt + WINDOW_MS;
+        return { kind: "paused", resumeAt: pausedAt + 60_000 };
+      };
+      const res = await runCrew(opts);
       expect(res.reason).toBe("stop_at");
+      expect(pausedAt).toBeDefined();
+      expect(realClock()).toBeGreaterThanOrEqual((pausedAt ?? 0) + WINDOW_MS);
       expect(events("RUN_SLEPT")).toHaveLength(1);
     });
 
@@ -1044,6 +1056,37 @@ describe("runCrew", () => {
       expect(report).toContain("(injected into 1 prompt(s))");
       expect(report).toContain("Prompts that received lessons: 1");
       expect(report.indexOf(lessonsOf()[1]?.text ?? "?")).toBeLessThan(report.indexOf(lessonsOf()[0]?.text ?? "?"));
+    });
+
+    it("teaches why a unit failed and what a later merge did differently, and counts failure lessons", async () => {
+      seed([RULE_A, RULE_B]);
+      const ok = patchScript;
+      patchScript = (id) => {
+        if (id === `test:${RULE_A.id}`) {
+          const first = { type: "TEST_RUN" as const, at: "a", unitId: id, command: "c", files: [], newTests: [] };
+          ledger.append({ ...first, passed: [], failed: ["x"], verdict: "fail", assertion: "expected 404 but got 200" });
+          return { kind: "failed", reason: "generated_test_failed: x" };
+        }
+        const changes = { files: ["tests/api/b.spec.ts"], helpers: [{ from: "./fixtures", names: ["viewer"] }] };
+        return { ...(ok(id) as Extract<PatchOutcome, { kind: "ok" }>), changes };
+      };
+      await runCrew(options({ lessons: memory() }));
+      const [failure, merged] = lessonsOf();
+      expect(failure?.text).toBe(
+        `test:${RULE_A.id} failed TEST_RUN: generated_test_failed: x; assertion: expected 404 but got 200.`,
+      );
+      expect(merged?.text).toContain(`unlike the failed test:${RULE_A.id} it used viewer`);
+      expect(events("LESSONS_RECALLED")).toEqual([
+        expect.objectContaining({ unitId: `test:${RULE_B.id}`, lessonUnitIds: [`test:${RULE_A.id}`], results: ["failure"] }),
+      ]);
+      expect(renderMorningReport(db)).toContain("Prompts that received a failure lesson: 1");
+    });
+
+    it("names the reviewer's hold reasons in the lesson of a held unit", async () => {
+      seed([RULE_A]);
+      const reviewer = createStubReviewer(JSON.stringify({ verdict: "hold", reasons: ["hostile sent by admin"] }));
+      await runCrew(options({ reviewer, lessons: memory() }));
+      expect(lessonsOf()[0]?.text).toBe(`test:${RULE_A.id} was not merged, reviewer held: hostile sent by admin.`);
     });
 
     it("classifies test-run, other, Sonar and held endings", async () => {

@@ -95,9 +95,10 @@ describe("wiring and stubs", () => {
     const receipt = { pr: 1, headSha: "h1", analyzedSha: "h1", status: "OK" as const, conditions: [], at: "t" };
     const testRun = { command: "c", newTests: ["t"], verdict: "pass" as const };
     const certificate = makeCertificate({ unitId: "u", ruleId: RULE.id, kind: "test", after: "pass", testRun });
-    const held = await integrator.merge({ unitId: "u", pr: pr.number, certificate, receipt, kind: "fix" });
+    const review = { headSha: "h1", verdict: "approve" as const, reasons: [] };
+    const held = await integrator.merge({ unitId: "u", pr: pr.number, certificate, receipt, kind: "fix", review });
     expect(held.kind).toBe("held");
-    const merged = await integrator.merge({ unitId: "u", pr: pr.number, certificate, receipt, kind: "test" });
+    const merged = await integrator.merge({ unitId: "u", pr: pr.number, certificate, receipt, kind: "test", review });
     expect(merged).toEqual({ kind: "merged", mergeSha: "m1" });
   });
 
@@ -276,6 +277,20 @@ describe("wiring and stubs", () => {
 
     const plain = createCrewPatcher({ repoDir: dir, exec, timeoutSec: 5 });
     expect(await plain.patch({ unit: { id: "test:y" }, rule: RULE, prompt: "p", ladder })).toMatchObject({ kind: "failed" });
+  });
+
+  it("createCrewPatcher reads the unit's diff against the base, and fails when git does", async () => {
+    const calls: { args: string[]; cwd: string | undefined }[] = [];
+    let code = 0;
+    const exec: Exec = async (_cmd, args, options) => {
+      calls.push({ args, cwd: options?.cwd });
+      return { code, stdout: "+added\n", stderr: "bad revision\n" };
+    };
+    const patcher = createCrewPatcher({ repoDir: dir, exec, timeoutSec: 5, baseRef: "origin/main" });
+    expect(await patcher.diff?.({ branch: "b", headSha: "abc" })).toBe("+added\n");
+    expect(calls).toEqual([{ args: ["diff", "--no-color", "--no-ext-diff", "origin/main...abc"], cwd: dir }]);
+    code = 128;
+    await expect(patcher.diff?.({ branch: "b", headSha: "abc" })).rejects.toThrow("git diff failed (exit 128): bad revision");
   });
 
   it("createCrewPatcher prunes worktrees, drops branches and passes the test runner on", async () => {

@@ -88,6 +88,22 @@ describe("renderHtmlReport", () => {
     expect(kpi(html, "PRs merged")).toBe("1");
   });
 
+  it("shows the reviews, the handoffs and the resumed workflows", () => {
+    const html = seed([
+      {
+        type: "REVIEW_VERDICT", at: at(1), unitId: "u1", pr: 7, headSha: "a1a1a1a1a1",
+        verdict: "hold", reasons: ["<weak>"], model: "m",
+      },
+      { type: "HANDOFF", at: at(1), unitId: "u1", from: "prober", to: "patcher", summary: "probe before: pass" },
+      { type: "WORKFLOW_RESUMED", at: at(2), unitId: "u1", runId: "w1", completedSteps: ["input", "patcher"] },
+    ]);
+    expect(html).toContain("<h2>Reviews</h2>");
+    expect(html).toContain("<td>hold</td><td>&lt;weak&gt;</td>");
+    expect(html).toContain("/commit/a1a1a1a1a1");
+    expect(html).toContain("<p>Handoffs: 1 · Resumed workflows: 1</p>");
+    expect(html).toContain(`<td>u1</td><td>2</td><td>${at(2)}</td>`);
+  });
+
   it("lists each PR with its receipts and links", () => {
     const html = seed(fixture);
     expect(html).toContain('<a href="https://github.com/Sahvendra7/umami/pull/12">#12</a></td><td>u1</td><td>fix</td>');

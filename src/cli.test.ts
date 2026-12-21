@@ -110,6 +110,33 @@ describe("crosscheck survey --only", () => {
       expect(fromDb.lines).toEqual(verified.lines);
     });
 
+    it("prints the timeline of a finished run from --db or --ledger, then the count and head hash", async () => {
+      const ledger = openLedger(db);
+      ledger.append({ type: "UNIT_STARTED", at: AT, unitId: "test:GET /a", attempt: 1 });
+      ledger.append({ type: "UNIT_FAILED", at: AT, unitId: "test:GET /a", reason: "no_test_added" });
+      ledger.close();
+      await cli("export", "--db", db, "--out", jsonl);
+      const head = (JSON.parse(readFileSync(jsonl, "utf8").trimEnd().split("\n").at(-1)!) as { hash: string }).hash;
+      const expected = [
+        "2026-01-01T00:00:00Z | 2 unit(s) queued",
+        "2026-01-01T00:00:00Z GET /a | started, attempt 1",
+        "2026-01-01T00:00:00Z GET /a | failed: no_test_added",
+        "4 entries",
+        `head hash: ${head}`,
+      ];
+      expect(await cli("log", "--db", db)).toEqual({ code: 0, lines: expected });
+      expect(await cli("log", "--ledger", jsonl)).toEqual({ code: 0, lines: expected });
+    });
+
+    it("refuses log without exactly one source, and a missing one", async () => {
+      expect(await cli("log")).toEqual({ code: 1, lines: ["log needs exactly one of --db or --ledger"] });
+      expect(await cli("log", "--db", db, "--ledger", jsonl)).toMatchObject({ code: 1 });
+      expect(await cli("log", "--db", join(dir, "none.db"))).toEqual({
+        code: 1,
+        lines: [`no such db: ${join(dir, "none.db")}`],
+      });
+    });
+
     it("refuses a missing db, a missing --out and --out equal to the db", async () => {
       expect(await cli("export", "--db", join(dir, "none.db"), "--out", jsonl)).toEqual({
         code: 1,
@@ -226,6 +253,33 @@ describe("crosscheck survey --only", () => {
       const res = await cli("run", "--db", file, "--policy", file, "--policy-sha", "0", "--target", target);
       expect(res).toEqual({ code: 1, lines: ['refusing repository "acme/shop": it is not a fork'] });
       expect(calls).toEqual(["gh repo view acme/shop --json isFork,parent"]);
+    } finally {
+      vi.doUnmock("./patcher.js");
+    }
+  });
+
+  it("starts no live run without a reviewer key", async () => {
+    vi.doMock("./patcher.js", async (original) => ({
+      ...(await original<typeof import("./patcher.js")>()),
+      execReal: async () => ({
+        code: 0,
+        stdout: '{"isFork":true,"parent":{"owner":{"login":"umami-software"},"name":"umami"}}',
+        stderr: "",
+      }),
+    }));
+    vi.stubEnv("UMAMI_ADMIN_USER", "admin");
+    vi.stubEnv("UMAMI_ADMIN_PASSWORD", "not-a-real-one");
+    for (const name of ["GEMINI_API_KEY", "GEMINI_API_KEY_2", "GEMINI_API_KEY_3"]) vi.stubEnv(name, "");
+    try {
+      const file = join(dir, "x.db");
+      const res = await cli("run", "--db", file, "--policy", file, "--policy-sha", "0");
+      expect(res).toEqual({
+        code: 1,
+        lines: ["a live run needs a reviewer key: set GEMINI_API_KEY or GEMINI_API_KEY_2 or GEMINI_API_KEY_3"],
+      });
+      const ledger = openLedger(file);
+      expect(ledger.list()).toEqual([]);
+      ledger.close();
     } finally {
       vi.doUnmock("./patcher.js");
     }

@@ -95,6 +95,12 @@ export function createCrewPatcher(opts: {
 }): CrewPatcher {
   return {
     prune: () => pruneWorktrees(opts.repoDir, opts.exec),
+    diff: async ({ headSha }) => {
+      const range = `${opts.baseRef ?? CREW_BASE_REF}...${headSha}`;
+      const res = await opts.exec("git", ["diff", "--no-color", "--no-ext-diff", range], { cwd: opts.repoDir });
+      if (res.code !== 0) throw new Error(`git diff failed (exit ${res.code}): ${res.stderr.trim()}`);
+      return res.stdout;
+    },
     dropBranch: (unitId) => deleteUnitBranch(opts.repoDir, unitId, opts.exec),
     seedCommit: ({ unitId }) =>
       seedUnitCommit({ repoDir: opts.repoDir, unitId, exec: opts.exec, baseRef: opts.baseRef ?? CREW_BASE_REF }),

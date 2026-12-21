@@ -107,16 +107,38 @@ export function collectFixups(events: readonly LedgerEvent[]): FixupRow[] {
   return [...rows.values()];
 }
 
+/** What the Omega workflows added: the Reviewer's verdicts, the handoffs and the resumed runs. */
+export function collectCrew(events: readonly LedgerEvent[]): {
+  reviews: Of<"REVIEW_VERDICT">[];
+  approved: number;
+  handoffs: number;
+  resumed: Of<"WORKFLOW_RESUMED">[];
+} {
+  const reviews = events.filter((e): e is Of<"REVIEW_VERDICT"> => e.type === "REVIEW_VERDICT");
+  return {
+    reviews,
+    approved: reviews.filter((r) => r.verdict === "approve").length,
+    handoffs: events.filter((e) => e.type === "HANDOFF").length,
+    resumed: events.filter((e): e is Of<"WORKFLOW_RESUMED"> => e.type === "WORKFLOW_RESUMED"),
+  };
+}
+
 export interface LessonRow {
   event: Of<"LESSON_RECORDED">;
   recalls: number;
 }
 
 /** A recall counts for the latest lesson its named unit had recorded by then. */
-export function collectLessons(events: readonly LedgerEvent[]): { lessons: LessonRow[]; injections: number } {
+export function collectLessons(events: readonly LedgerEvent[]): {
+  lessons: LessonRow[];
+  injections: number;
+  /** Prompts that got at least one lesson of a unit that had not merged. */
+  failureInjections: number;
+} {
   const lessons: LessonRow[] = [];
   const byUnit = new Map<string, LessonRow>();
   let injections = 0;
+  let failureInjections = 0;
   for (const e of events) {
     if (e.type === "LESSON_RECORDED") {
       const row = { event: e, recalls: 0 };
@@ -124,13 +146,22 @@ export function collectLessons(events: readonly LedgerEvent[]): { lessons: Lesso
       byUnit.set(e.unitId, row);
     } else if (e.type === "LESSONS_RECALLED") {
       injections++;
+      if (e.results?.includes("failure")) failureInjections++;
       for (const id of new Set(e.lessonUnitIds)) {
         const row = byUnit.get(id);
         if (row) row.recalls++;
       }
     }
   }
-  return { lessons, injections };
+  return { lessons, injections, failureInjections };
+}
+
+/** Units that added nothing because an existing test already pins their denial. */
+export function collectCovered(events: readonly LedgerEvent[]): { unitId: string; spec: string; title: string }[] {
+  return events.flatMap((e) => {
+    if (e.type !== "UNIT_DONE" || e.detail?.["alreadyCovered"] !== true) return [];
+    return [{ unitId: e.unitId, spec: String(e.detail["spec"]), title: String(e.detail["title"]) }];
+  });
 }
 
 /** The Morning Report, built only from the ledger (no clock, no network, no other state). */
@@ -216,7 +247,7 @@ export function renderMorningReport(dbPath: string): string {
         }, ${f.outcome}${tag(f.unitId)}`,
     );
 
-    const { lessons, injections } = collectLessons(events);
+    const { lessons, injections, failureInjections } = collectLessons(events);
     const lessonErrors = of("LESSON_ERROR").length;
     const learned = lessons
       .slice(-20)
@@ -245,6 +276,10 @@ export function renderMorningReport(dbPath: string): string {
       `- Failed: ${failed.size}`,
       ...failedEvents.map((e) => `  - ${code(e.unitId)}: ${e.reason}`),
     ]);
+    const covered = collectCovered(events).map(
+      (c) => `${code(c.unitId)}: ${code(c.spec)} :: ${code(c.title)}${tag(c.unitId)}`,
+    );
+    section(`Already covered (${covered.length})`, bullets(covered, "None."));
     section(`Breaches found (${breaches.length})`, bullets(breaches, "None."));
     section(`PRs opened (${opened.length})`, bullets(opened, "None."));
     section(`PRs merged (${merged.length})`, bullets(merged, "None."));
@@ -258,6 +293,21 @@ export function renderMorningReport(dbPath: string): string {
             ...bullets(fixupLines, ""),
           ],
     );
+    const crew = collectCrew(events);
+    const verdicts = crew.reviews.map(
+      (r) =>
+        `#${r.pr} for ${code(r.unitId)} at ${short(r.headSha)}: ${r.verdict}${
+          r.reasons.length > 0 ? ` (${r.reasons.join("; ")})` : ""
+        }${tag(r.unitId)}`,
+    );
+    section(`Reviews (${crew.approved} approved, ${crew.reviews.length - crew.approved} held)`, bullets(verdicts, "None."));
+    section("Crew workflows", [
+      `- Handoffs: ${crew.handoffs}`,
+      `- Resumed workflows: ${crew.resumed.length}`,
+      ...crew.resumed.map(
+        (r) => `  - ${code(r.unitId)}: ${r.completedSteps.length} completed step(s) kept${tag(r.unitId)}`,
+      ),
+    ]);
     const overrides = ladderOverrides(events).map(
       (o) => `${code(o.runId)}: tiers ${code(o.tiers)}, escalation to Claude ${o.escalate ? "on" : "off"}`,
     );
@@ -270,6 +320,7 @@ export function renderMorningReport(dbPath: string): string {
       ...bullets(learned, "None."),
       "",
       `Prompts that received lessons: ${injections}`,
+      `Prompts that received a failure lesson: ${failureInjections}`,
       ...(lessonErrors > 0 ? [`Lessons memory errors: ${lessonErrors}`] : []),
     ]);
     section("Needs you", bullets(needsYou, "Nothing needs you."));

@@ -321,6 +321,9 @@ export interface OpenOrReuseOptions {
   gh: GitHubClient;
   ledger: Ledger;
   unitId: string;
+  /** Recorded with the PR, so a later unit of the same rule knows a fix is already proposed. */
+  ruleId?: string;
+  kind?: "test" | "fix";
   branch: string;
   title: string;
   body: string;
@@ -330,13 +333,21 @@ export interface OpenOrReuseOptions {
 
 /** Push the branch, reuse an already-open PR for it or create one; `PR_OPENED` is recorded once per unit. */
 export async function openOrReuse(opts: OpenOrReuseOptions): Promise<PrRef> {
-  const { gh, ledger, unitId, branch, title, body } = opts;
+  const { gh, ledger, unitId, ruleId, kind, branch, title, body } = opts;
   const now = opts.now ?? (() => new Date());
   await gh.push(branch);
   const pr =
     (await gh.findOpenPr(branch)) ?? (await gh.createPr({ head: branch, base: opts.base ?? bundledTarget().baseBranch, title, body }));
   if (!hasEvent(ledger, "PR_OPENED", (e) => e["unitId"] === unitId)) {
-    ledger.append({ type: "PR_OPENED", at: now().toISOString(), unitId, number: pr.number, headSha: pr.headSha });
+    ledger.append({
+      type: "PR_OPENED",
+      at: now().toISOString(),
+      unitId,
+      number: pr.number,
+      headSha: pr.headSha,
+      ...(ruleId ? { ruleId } : {}),
+      ...(kind ? { kind } : {}),
+    });
   }
   return { number: pr.number, headSha: pr.headSha };
 }
@@ -354,13 +365,22 @@ export interface MergeIfProvenOptions {
   certificate: DifferentialAuthCertificate;
   receipt: SonarReceipt;
   kind: "test" | "fix";
+  /** The Reviewer's verdict; without an approval of the gated head nothing merges. */
+  review?: { headSha: string; verdict: "approve" | "hold"; reasons: string[] };
   autoMergeFixes?: boolean;
   now?: () => Date;
 }
 
+/** Why the review does not let `headSha` merge, if it does not. */
+function reviewObjection(review: MergeIfProvenOptions["review"], headSha: string): string | undefined {
+  if (!review) return "no reviewer approval for the gated head";
+  if (review.verdict !== "approve") return `reviewer held: ${review.reasons.join(", ") || "no reason given"}`;
+  return review.headSha === headSha ? undefined : `review is for ${review.headSha}, not gated head ${headSha}`;
+}
+
 /**
- * Merge only with both proofs: an ok certificate and a Sonar OK verdict for the exact head SHA, which
- * must still be the PR's head. The merge is pinned to that SHA. Idempotent: a merged PR is never merged twice.
+ * Merge only with all proofs: an ok certificate, a Sonar OK verdict and a reviewer approval for the exact
+ * head SHA, which must still be the PR's head. The merge is pinned to that SHA. Idempotent: a merged PR is never merged twice.
  */
 export async function mergeIfProven(opts: MergeIfProvenOptions): Promise<MergeOutcome> {
   const { gh, ledger, unitId, pr, certificate, receipt, kind } = opts;
@@ -385,6 +405,8 @@ export async function mergeIfProven(opts: MergeIfProvenOptions): Promise<MergeOu
     reasons.push(`PR head moved to ${current.headSha} since the gate verdict for ${receipt.headSha}`);
   }
   if (kind === "fix" && !autoMergeFixes) reasons.push("fix PRs are not auto-merged (autoMergeFixes is off)");
+  const objection = reviewObjection(opts.review, receipt.headSha);
+  if (objection) reasons.push(objection);
 
   // Recorded before acting, so every merge and refusal can be audited from the ledger.
   ledger.append({ type: "CERTIFICATE", at: now().toISOString(), unitId, pr, headSha: receipt.headSha, certificate });

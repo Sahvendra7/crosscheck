@@ -212,7 +212,18 @@ describe("integrator", () => {
 
   describe("mergeIfProven", () => {
     const merge = (over: Partial<Parameters<typeof mergeIfProven>[0]> = {}) =>
-      mergeIfProven({ gh, ledger, unitId: "u1", pr: 41, certificate: cert(), receipt: receipt(), kind: "test", now, ...over });
+      mergeIfProven({
+        gh,
+        ledger,
+        unitId: "u1",
+        pr: 41,
+        certificate: cert(),
+        receipt: receipt(),
+        kind: "test",
+        review: { headSha: HEAD, verdict: "approve", reasons: [] },
+        now,
+        ...over,
+      });
 
     beforeEach(async () => {
       await open();
@@ -263,6 +274,23 @@ describe("integrator", () => {
       expect(await merge()).toEqual({ kind: "already_merged" });
       expect(gh.merges).toEqual([]);
       expect(ledger.list({ type: "MERGED" })).toEqual([]);
+    });
+
+    it.each([
+      ["no review", undefined, "no reviewer approval for the gated head"],
+      ["a review that holds", { headSha: HEAD, verdict: "hold" as const, reasons: ["weak"] }, "reviewer held: weak"],
+      ["a hold without reasons", { headSha: HEAD, verdict: "hold" as const, reasons: [] }, "reviewer held: no reason given"],
+      [
+        "an approval of an older head",
+        { headSha: MOVED, verdict: "approve" as const, reasons: [] },
+        `review is for ${MOVED}, not gated head ${HEAD}`,
+      ],
+    ])("does not merge with %s", async (_name, review, reason) => {
+      // Not through `merge`, which approves by default.
+      const proofs = { gh, ledger, unitId: "u1", pr: 41, certificate: cert(), receipt: receipt(), kind: "test" as const, now };
+      const out = await mergeIfProven({ ...proofs, ...(review ? { review } : {}) });
+      expect(out).toEqual({ kind: "held", reasons: [reason] });
+      expect(gh.merges).toEqual([]);
     });
 
     it("holds when the certificate is not ok", async () => {

@@ -4,6 +4,8 @@
  */
 import { openLedger, type LedgerEvent } from "./ledger.js";
 import {
+  collectCovered,
+  collectCrew,
   collectFixups,
   collectLessons,
   distinctBreaches,
@@ -76,6 +78,7 @@ function verifyFailures(v: VerifyResult): string[] {
   if (v.duplicatePrs.length > 0) out.push(`duplicate PRs: ${v.duplicatePrs.join(", ")}`);
   if (v.duplicateMerges.length > 0) out.push(`duplicate merges: ${v.duplicateMerges.join(", ")}`);
   if (v.uncertifiedMerges.length > 0) out.push(`uncertified merges: ${v.uncertifiedMerges.join(", ")}`);
+  if (v.unreviewedMerges.length > 0) out.push(`unreviewed merges: ${v.unreviewedMerges.join(", ")}`);
   return out;
 }
 
@@ -259,10 +262,22 @@ export function renderHtmlReport(dbPath: string, target: Target = bundledTarget(
   ]);
   const sleepRows = of("RUN_SLEPT").map((e) => [text(e.at), text(e.until), duration(e.at, e.until), text(e.reason)]);
 
-  const lessonRows = collectLessons(events)
-    .lessons.slice(-MAX_LESSONS)
+  const { lessons, failureInjections } = collectLessons(events);
+  const coveredRows = collectCovered(events).map((c) => [unitCell(c.unitId), text(c.spec), text(c.title)]);
+  const lessonRows = lessons
+    .slice(-MAX_LESSONS)
     .reverse()
     .map(({ event, recalls }) => [text(event.lesson?.text), unitCell(event.unitId), text(event.at), String(recalls)]);
+
+  const crew = collectCrew(events);
+  const reviewRows = crew.reviews.map((r) => [
+    `#${text(r.pr)}`,
+    unitCell(r.unitId),
+    shaCell(r.headSha, isStub(r.unitId) ? undefined : github),
+    text(r.verdict),
+    text(r.reasons.join("; ")),
+  ]);
+  const resumedRows = crew.resumed.map((r) => [unitCell(r.unitId), String(r.completedSteps.length), text(r.at)]);
 
   const needs: string[][] = [];
   const seen = new Set<string>();
@@ -282,6 +297,7 @@ export function renderHtmlReport(dbPath: string, target: Target = bundledTarget(
     need("Escalation", unitCell(e.unitId), `all providers exhausted at ${text(e.at)}`);
   }
   for (const pr of verify.uncertifiedMerges) need("Uncertified merge", escapeHtml(pr), "no ok certificate for the gated head");
+  for (const pr of verify.unreviewedMerges) need("Unreviewed merge", escapeHtml(pr), "no approving review of the gated head");
   for (const failure of verifyFailures(verify)) need("Verify failure", "ledger", escapeHtml(failure));
   // A red verdict that a fix-up turned green no longer needs anyone.
   const fixed = new Set(of("SONAR_FIXUP_PASSED").map((e) => JSON.stringify([e.pr, e.fromSha])));
@@ -322,9 +338,19 @@ ${section(
     DASH,
   ),
 )}
+${section("Already covered", table(["Unit", "Spec", "Test"], coveredRows, "None recorded."))}
 ${section(
   "Sonar fix-ups (red → green)",
   table(["PR", "Unit", "From → head", "Issue rules", "Outcome"], fixupRows, NO_FIXUPS),
+)}
+${section(
+  "Reviews",
+  table(["PR", "Unit", "Head SHA", "Verdict", "Reasons"], reviewRows, "None recorded."),
+)}
+${section(
+  "Crew workflows",
+  `<p>Handoffs: ${crew.handoffs} · Resumed workflows: ${crew.resumed.length}</p>`,
+  table(["Unit", "Completed steps kept", "Time"], resumedRows, "None resumed."),
 )}
 ${section(
   "Provider ladder",
@@ -337,7 +363,11 @@ ${section(
   "<h3>Slept through cooldowns</h3>",
   table(["From", "Until", "Duration", "Reason"], sleepRows, "None recorded."),
 )}
-${section("Lessons learned", table(["Lesson", "Unit", "Recorded", "Recalls that injected it"], lessonRows, "None recorded."))}
+${section(
+  "Lessons learned",
+  `<p>Prompts that received a failure lesson: ${failureInjections}</p>`,
+  table(["Lesson", "Unit", "Recorded", "Recalls that injected it"], lessonRows, "None recorded."),
+)}
 ${section("Needs you", table(["What", "Subject", "Detail"], needs, "Nothing needs you."))}
 </body>
 </html>

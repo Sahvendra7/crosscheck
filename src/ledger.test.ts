@@ -39,6 +39,19 @@ describe("ledger", () => {
   });
   afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
+  it("tells the append hook each event once it is committed, and nothing for a read", () => {
+    const seen: string[] = [];
+    const ledger = openLedger(path, (event) => {
+      // Committed already: the ledger can be read from inside the hook.
+      seen.push(`${event.type}:${ledger.list().length}`);
+    });
+    ledger.append(queued("a"));
+    ledger.append(queued("b"));
+    ledger.list();
+    ledger.close();
+    expect(seen).toEqual(["UNIT_QUEUED:1", "UNIT_QUEUED:2"]);
+  });
+
   function tamper(sql: string, ...params: (string | number)[]): void {
     const db = new DatabaseSync(path);
     db.prepare(sql).run(...params);

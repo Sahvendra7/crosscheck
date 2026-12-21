@@ -439,6 +439,33 @@ export const ASPECTS = ["hostile", "swap", "view-only"] as const;
 
 export type Aspect = (typeof ASPECTS)[number];
 
+/** What a unit's test has to pin. The patch prompt and the Reviewer's prompt share this wording. */
+export function denialOf(
+  { method, path, expect }: Pick<PolicyRule, "method" | "path" | "expect">,
+  aspect: Aspect,
+): { what: string; assertion: string; setup: string } {
+  const target = `\`${method.toUpperCase()} ${path}\``;
+  const hostile =
+    expect.hostile === "public"
+      ? `asserting that ${target} is public by contract: the hostile identity gets 2xx`
+      : `asserting the hostile identity is denied on ${target} using an ID owned by another identity, and the allowed identities in the policy get 2xx`;
+  const pins: Record<Aspect, { what: string; assertion: string; setup: string }> = {
+    hostile: { what: "hostile denial (an unrelated signed-in user is refused)", assertion: hostile, setup: "" },
+    swap: {
+      what: "parent-swap denial",
+      assertion: `asserting that the hostile identity, sending its OWN parent ID (websiteId or teamId) in the path with the owner's child ID on ${target}, is denied with 401 or 404 as the route answers (or gets nothing of the owner's), and that after a write the owner's object is unchanged`,
+      setup: "",
+    },
+    "view-only": {
+      what: "view-only denial",
+      assertion: `asserting that a user whose global role is \`view-only\` is denied ${target} on a team object even with a manager role in that team, and that the object is unchanged`,
+      setup:
+        ". The test must create that user itself (add it to the team as `team-manager`, set its global role to `view-only`, then log in) and clean it up afterwards",
+    },
+  };
+  return pins[aspect];
+}
+
 export interface QueueUnitsInput {
   policy: Policy;
   ledger: Ledger;

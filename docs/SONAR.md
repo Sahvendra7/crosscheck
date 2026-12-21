@@ -24,13 +24,14 @@ Two more issues show as closed but were **not** fixed in code. They came from th
 
 Session 14 wrote its patch and then stopped at a permission prompt before running the tests (`runs/build-sessions/14-sonar-fixes-claude_code.json`, `permission_fail`). The tests were run afterwards, before the commit.
 
-## Quality gate: red, then green, three times
+## Quality gate: red, then green
 
 | Went red on | Why | Went green on | Fix |
 |---|---|---|---|
 | `8292eb2` (12-19 03:34, first gated analysis) | the vulnerabilities and bugs above | `81a8e29` (12-19 11:41) | sessions 14 and 16 |
 | `8975c82` (12-19 12:07) | new `S2871` bug in `src/test-runner.ts` | `0f759ca` (12-19 12:09) | session 21 |
 | `84a53d6` (12-20 13:46) | new `S2068` hard-coded password in `src/eval.ts` | `d9a6c92` (12-20 13:50) | session 39 |
+| `d42abf1` (12-21, PR #2) | new `S5850` bug in `src/target.ts` (ambiguous regex precedence) | `34ef241` | session 46, in 35 seconds, before the merge |
 
 The gate itself was never changed or weakened.
 
