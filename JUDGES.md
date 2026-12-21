@@ -3,7 +3,7 @@
 > **WeMakeDevs Night Shift 2026** | Repo: [`Sahvendra7/crosscheck`](https://github.com/Sahvendra7/crosscheck) | Target Fork: `Sahvendra7/umami` *(upstream `umami-software/umami` is never touched and is refused in code and `.tirion/hooks.json`)*
 
 **Sponsor Quick-Jump:**
-- **Sonar Judges (25 pts + Tie-Breaker):** Jump to [Criterion 1](#criterion-1-tirion--sonarqube-25-pts--sonar), [Merge Acceptance Contract](#2-fail-closed-merge-acceptance-contract-6-conditions), [`runs/sonar-red-to-green/`](./runs/sonar-red-to-green/), and [`runs/build-sessions/`](./runs/build-sessions/).
+- **Sonar Judges (25 pts + Tie-Breaker):** Jump to [Criterion 1](#criterion-1-tirion--sonarqube-25-pts--sonar), [Merge Acceptance Contract](#2-fail-closed-merge-acceptance-contract-7-conditions), [`runs/sonar-red-to-green/`](./runs/sonar-red-to-green/), and [`runs/build-sessions/`](./runs/build-sessions/).
 - **Future AGI Judges (25 pts + Tie-Breaker):** Jump to [Criterion 2](#criterion-2-omega-25-pts--future-agi), the [60-Second `SIGKILL` Drill](#a-automated-pull-the-plug-sigkill-crash-resume-drill), and [Unplug Any Sponsor](#3-unplug-any-sponsor-proof-why-none-are-bolted-on).
 - **WeMakeDevs Judges (20 pts Real-Team + Best Morning Report):** Jump to [Criterion 4](#criterion-4-would-a-real-team-leave-this-running-20-pts--wemakedevs), [`runs/benchmarks/2026-12-19-a6c909f3/`](./runs/benchmarks/2026-12-19-a6c909f3/), [`docs/EVALS.md`](./docs/EVALS.md), and [`runs/overnight-2-2026-12-20/report.html`](./runs/overnight-2-2026-12-20/report.html).
 
@@ -34,7 +34,7 @@ mkdir -p .crosscheck/judge-drill
 node dist/cli.js survey --spec fixtures/umami/openapi.json --roles fixtures/umami/constants.ts --out .crosscheck/judge-drill --db .crosscheck/judge-drill/run.db
 node dist/cli.js drill --db .crosscheck/judge-drill/run.db --policy .crosscheck/judge-drill/policy.json --policy-sha "$(shasum -a 256 .crosscheck/judge-drill/policy.json | cut -d' ' -f1)" --max-units 6
 ```
-Expected result: `drill: PASS (no lost work, no duplicate PR or merge)`, `duplicatePrs: []`, `duplicateMerges: []`, `uncertifiedMerges: []`.
+The killed unit continues from its last finished Omega step, and PASS also requires that every unit finished. Expected result: `drill: PASS (no lost work, no duplicate PR or merge)`, `duplicatePrs: []`, `duplicateMerges: []`, `uncertifiedMerges: []`.
 
 ### C. Cryptographic Hash-Chain Tamper Proof (2-Line Check)
 Flip 1 character in the SQLite `cc_ledger` table and confirm `crosscheck verify` immediately catches the tamper:
@@ -55,9 +55,9 @@ Head hashes for all six ledgers are in the [README](./README.md#verify-the-real-
 
 ---
 
-## 2. Fail-Closed Merge Acceptance Contract (6 Conditions)
+## 2. Fail-Closed Merge Acceptance Contract (7 Conditions)
 
-No PR can ever be merged unless **all 6 conditions** pass simultaneously. Missing, failed, or stale evidence fails closed:
+No PR can ever be merged unless **all 7 conditions** pass simultaneously. Missing, failed, or stale evidence fails closed:
 
 | # | Gate Condition | Enforced By | Failure Behavior |
 |---|---|---|---|
@@ -67,6 +67,7 @@ No PR can ever be merged unless **all 6 conditions** pass simultaneously. Missin
 | 4 | SonarQube Cloud `commit.sha === headSha` AND `status === OK` (or live RED → Tirion fix-up → GREEN) | `src/gatekeeper.ts` | Stale SHAs ignored; `ERROR` triggers coverage-aware fix-up or holds fail-closed; timeout → `NEEDS_YOU` |
 | 5 | `DifferentialAuthCertificate` written to hash-chained `cc_ledger` + Attack Replay Card in PR body | `src/integrator.ts`, `src/verify.ts` | `crosscheck verify` fails any uncertified merge |
 | 6 | Merge pinned via `gh pr merge --match-head-commit <headSha>` (`autoMergeFixes: false` for `src/` fixes) | `src/integrator.ts` | Refuses merge if branch moved; `src/` fixes held for human review |
+| 7 | Reviewer agent approved this exact `headSha` *(added 2026-12-22; earlier runs did not have it)* | `src/reviewer.ts`, `src/unit-steps.ts` | Held with its reasons; no answer after 3 tries → held as `reviewer_unavailable` |
 
 ---
 
@@ -74,7 +75,7 @@ No PR can ever be merged unless **all 6 conditions** pass simultaneously. Missin
 
 | Sponsor Component Unplugged | Exact Failure Mode in CrossCheck | Where It Lives in Code |
 |---|---|---|
-| **Unplug Omega** (`@future-agi/omega-core`, `-memory` `1.5.0`) | No durable work queue (`openUnitQueue`), no `SqliteByteStore` per-model cooldown state, no `SubagentSupervisor` + `LocalSandbox({inheritEnv:false})` token-isolated execution, and no `FileMemoryStore` cross-unit lessons recall across restarts. | `src/surveyor.ts`, `src/state.ts`, `src/patcher.ts`, `src/lessons.ts` |
+| **Unplug Omega** (`@future-agi/omega-core`, `-memory` `1.5.0`) | No unit workflow or checkpoints, no Reviewer agent, no durable work queue (`openUnitQueue`), no `SqliteByteStore` per-model cooldown state, no `SubagentSupervisor` + `LocalSandbox({inheritEnv:false})` token-isolated execution, and no `FileMemoryStore` cross-unit lessons recall across restarts. | `src/unit-workflow.ts`, `src/reviewer.ts`, `src/surveyor.ts`, `src/state.ts`, `src/patcher.ts`, `src/lessons.ts` |
 | **Unplug Tirion** (`tirion` headless CLI) | Zero code or Playwright regression tests are generated. All **saved build sessions** of CrossCheck itself (`runs/build-sessions/`) and every PR on `Sahvendra7/umami` are authored by Tirion via `createShellSubagentProfile`. | `src/ladder.ts`, `src/patcher.ts`, `runs/build-sessions/` |
 | **Unplug SonarQube Cloud** (`Sahvendra7_crosscheck` & `Sahvendra7_umami`) | `Gatekeeper` refuses to issue a `SonarReceipt` unless `api/project_pull_requests/list` confirms `commit.sha === headSha` and `status === OK` (and cannot drive the live RED → Tirion fix-up → GREEN loop). `Integrator` fails closed without both `DifferentialAuthCertificate` and `SonarReceipt`. | `src/gatekeeper.ts`, `src/integrator.ts`, `.github/workflows/sonar.yml` |
 
@@ -91,6 +92,8 @@ No PR can ever be merged unless **all 6 conditions** pass simultaneously. Missin
 
 ### Criterion 2: Omega (25 pts — Future AGI)
 - **Correct Packages:** Uses `@future-agi/omega-core` and `@future-agi/omega-memory` at **`1.5.0`** (zero `@omega/*` imports).
+- **One Omega workflow per unit (`src/unit-workflow.ts`):** Surveyor → Prober → Patcher → Integrator → Gatekeeper → Reviewer → Integrator, checkpointed to SQLite after every step, each handover a `HANDOFF` ledger event. After `SIGKILL` the unit continues from its last finished step (`WORKFLOW_RESUMED`). See [the role table](./README.md#who-does-what-and-what-survives-a-crash). Added 2026-12-21/22.
+- **Reviewer agent (`src/reviewer.ts`):** an Omega model agent that reads each diff and can only hold it, never merge it or overrule a gate.
 - **Durable Execution & State:** `SqliteByteStore` persists per-model (`profile:model`) provider-ladder cooldowns and active tier state; Omega's durable work queue deduplicates units by idempotency key and resumes mid-unit after `SIGKILL`.
 - **Sandboxed Subagent Execution:** `SubagentSupervisor` + `createShellSubagentProfile` + `LocalSandbox({inheritEnv:false})` executes both Tirion and Tirion-generated 2× Playwright soak tests without exposing GitHub/Sonar tokens.
 - **Live Cross-Unit Learning (`@future-agi/omega-memory`):** `FileMemoryStore` persists structured lessons in `<db-dir>/lessons/lessons.json` across restarts. Across Overnight Shift #1 (47 lessons → 46 prompts), Morning Requeue (14 → 13), Rerun `#53` (1), Overnight Shift #2 (**75 lessons → 74 prompts**), and Redo `#97` (1), Omega recorded **138 runtime lessons** and injected them into **133 downstream worker prompts**.
@@ -121,8 +124,8 @@ No PR can ever be merged unless **all 6 conditions** pass simultaneously. Missin
 
 | Artifact / PR | What It Proves | Reference / Path |
 |---|---|---|
-| `Sahvendra7_crosscheck` Sonar Gate | 93.9% Sonar coverage, 0 bugs, 0 vulns, 0% dup; local `015aba7`: 679 tests, 99.8% cov, 0 smells | SonarQube Cloud project `Sahvendra7_crosscheck` |
-| Sonar issues found and fixed in our own code | Each issue, the commit and Tirion session that closed it, and three red-to-green gates | [`docs/SONAR.md`](./docs/SONAR.md) |
+| `Sahvendra7_crosscheck` Sonar Gate | 93.9% Sonar coverage, 0 bugs, 0 vulns, 0% dup, 0 open issues | SonarQube Cloud project `Sahvendra7_crosscheck` |
+| Sonar issues found and fixed in our own code | Each issue, the commit and Tirion session that closed it, and every red-to-green gate | [`docs/SONAR.md`](./docs/SONAR.md) |
 | View-only benchmark | A real Umami bug class our first probe missed (0 found), then caught (23) after adding an identity | [`runs/benchmarks/2026-12-21-view-only/`](./runs/benchmarks/2026-12-21-view-only/) |
 | Offline Oracle Evals (`crosscheck eval`) | 16/16 deterministic fixtures, 100% precision/recall, 0% FPR | [`docs/EVALS.md`](./docs/EVALS.md) |
 | `Sahvendra7/umami` PRs #3–#5 | Plumbing: E2E PR, Vitest `lcov` Sonar CI (1,559 tests), pre-PR sandboxed `TEST_RUN` | Merge commits `fe92c94`, `397ba61`, `4173df8` |
