@@ -1,0 +1,21 @@
+{
+  "ok": true,
+  "chain": {
+    "ok": true,
+    "checked": 760
+  },
+  "duplicatePrs": [],
+  "duplicateMerges": [],
+  "uncertifiedMerges": [],
+  "unitsQueued": 134,
+  "unitsDone": 48,
+  "unitsFailed": 4,
+  "prsOpened": 43,
+  "prsMerged": 29,
+  "prsHeldSonarTimeout": 14,
+  "fallbacks": 6,
+  "escalationsToClaude": 4,
+  "providerExhaustedEscalations": 0,
+  "omegaLessons": 47,
+  "omegaPromptsInjected": 46
+}

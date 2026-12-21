@@ -1,0 +1,43 @@
+{
+  "project": "CrossCheck",
+  "commit": "f49196b",
+  "mode": "VERIFIED_SNAPSHOT",
+  "forkRepo": "Sahvendra7/umami",
+  "upstreamBlocked": "umami-software/umami",
+  "kpis": {
+    "unitTests": 513,
+    "sonarCoverage": 93.3,
+    "sonarBugs": 0,
+    "sonarVulnerabilities": 0,
+    "totalObjectIdOps": 147,
+    "baselineCovered": 82,
+    "originalGap": 65,
+    "probePass": 126,
+    "probeBreach": 0,
+    "probeBroken": 0,
+    "ledgerEvents": 760,
+    "rehearsalLedgerEvents": 193,
+    "uncertifiedMerges": 0,
+    "duplicatePrs": 0,
+    "duplicateMerges": 0,
+    "prsOpened": 43,
+    "prsMerged": 29,
+    "prsHeldSonarTimeout": 14,
+    "unitsDone": 48,
+    "unitsFailed": 4,
+    "providerFallbacks": 6,
+    "escalatedToClaude": 4,
+    "omegaLessons": 47,
+    "omegaPromptsInjected": 46,
+    "benchmarkCatches": "3/3"
+  },
+  "overnightWindow": {
+    "status": "COMPLETED",
+    "startedUtc": "2026-12-19T17:45:53.020Z",
+    "finishedUtc": "2026-12-20T00:21:11.529Z",
+    "stopAtIst": "05:51:11 IST",
+    "durationLabel": "6h 35m",
+    "queuedUnits": 134,
+    "dbPath": ".crosscheck/overnight-2026-12-19/run.db"
+  }
+}
