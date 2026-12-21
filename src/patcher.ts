@@ -9,7 +9,8 @@ import type { TestRunSummary } from "./integrator.js";
 import type { Ladder, SpawnResult, SpawnTirion } from "./ladder.js";
 import type { Ledger } from "./ledger.js";
 import { helpersFromDiff, type PatchChanges } from "./lessons.js";
-import { isSpecFile, type TestRunner } from "./test-runner.js";
+import type { Aspect } from "./surveyor.js";
+import { declaresTest, isSpecFile, parseExistingTest, type ExistingTest, type TestRunner } from "./test-runner.js";
 import { safeUnitId } from "./unit-id.js";
 
 export interface ExecResult {
@@ -300,6 +301,8 @@ export interface PatchUnit {
   id: string;
   kind?: "test" | "fix";
   summary?: string;
+  /** Set for a `swap` or `view-only` unit, which may find its test already there. */
+  aspect?: Exclude<Aspect, "hostile">;
 }
 
 export interface RunPatchUnitOptions {
@@ -326,6 +329,8 @@ export type PatchOutcome =
   /** `committed`: the branch carries commits beyond its base, from this attempt or an earlier one. */
   | { kind: "ok"; branch: string; headSha: string; committed: boolean; testRun?: TestRunSummary; changes?: PatchChanges }
   | { kind: "failed"; reason: string; changes?: PatchChanges }
+  /** Nothing was added: an existing test, which passes, already pins the unit's denial. */
+  | ({ kind: "covered" } & ExistingTest)
   | { kind: "paused"; resumeAt: number };
 
 /** The tier a test unit is retried on when a cheaper one did not produce a passing test. */
@@ -450,6 +455,8 @@ async function patchInWorktree(
   if (testRunner) {
     // A `node_modules` that appeared during the Tirion run could hold a fake test binary.
     if (!hadModules && existsSync(modules)) return fail("untrusted_node_modules");
+    const covered = dirty ? undefined : await coveredBy(options, wt.path, outcome.finalText);
+    if (covered) return { kind: "covered", ...covered };
     const base = await exec("git", ["-C", wt.path, "merge-base", baseRef, "HEAD"], { cwd: wt.path });
     if (base.code !== 0) return fail(`git_merge_base_failed: ${base.stderr.trim()}`);
     const tested = await testRunner.run({
@@ -502,6 +509,25 @@ async function patchInWorktree(
     ...(testRun ? { testRun } : {}),
     ...touched,
   };
+}
+
+/**
+ * The existing test that lets a `swap` or `view-only` test unit add nothing: Tirion named it, the branch holds
+ * no commit of its own, the spec declares it and it passes. Anything else is left to fail as usual.
+ */
+async function coveredBy(
+  options: RunPatchUnitOptions,
+  worktree: string,
+  finalText: string | undefined,
+): Promise<ExistingTest | undefined> {
+  const { unit, repoDir, exec, testRunner } = options;
+  if (unit.kind === "fix" || !unit.aspect || !testRunner?.runExisting) return undefined;
+  const named = parseExistingTest(finalText ?? "");
+  if (!named || !declaresTest(worktree, named)) return undefined;
+  const range = `${options.baseRef ?? "master"}..HEAD`;
+  const ahead = await exec("git", ["-C", worktree, "rev-list", "--count", range], { cwd: worktree });
+  if (ahead.code !== 0 || ahead.stdout.trim() !== "0") return undefined;
+  return (await testRunner.runExisting({ unitId: unit.id, repoDir, worktree, ...named })) ? named : undefined;
 }
 
 /** The paths the branch changes and the helpers its specs import. Best effort: never fails a unit. */

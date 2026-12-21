@@ -129,10 +129,16 @@ export interface LessonRow {
 }
 
 /** A recall counts for the latest lesson its named unit had recorded by then. */
-export function collectLessons(events: readonly LedgerEvent[]): { lessons: LessonRow[]; injections: number } {
+export function collectLessons(events: readonly LedgerEvent[]): {
+  lessons: LessonRow[];
+  injections: number;
+  /** Prompts that got at least one lesson of a unit that had not merged. */
+  failureInjections: number;
+} {
   const lessons: LessonRow[] = [];
   const byUnit = new Map<string, LessonRow>();
   let injections = 0;
+  let failureInjections = 0;
   for (const e of events) {
     if (e.type === "LESSON_RECORDED") {
       const row = { event: e, recalls: 0 };
@@ -140,13 +146,22 @@ export function collectLessons(events: readonly LedgerEvent[]): { lessons: Lesso
       byUnit.set(e.unitId, row);
     } else if (e.type === "LESSONS_RECALLED") {
       injections++;
+      if (e.results?.includes("failure")) failureInjections++;
       for (const id of new Set(e.lessonUnitIds)) {
         const row = byUnit.get(id);
         if (row) row.recalls++;
       }
     }
   }
-  return { lessons, injections };
+  return { lessons, injections, failureInjections };
+}
+
+/** Units that added nothing because an existing test already pins their denial. */
+export function collectCovered(events: readonly LedgerEvent[]): { unitId: string; spec: string; title: string }[] {
+  return events.flatMap((e) => {
+    if (e.type !== "UNIT_DONE" || e.detail?.["alreadyCovered"] !== true) return [];
+    return [{ unitId: e.unitId, spec: String(e.detail["spec"]), title: String(e.detail["title"]) }];
+  });
 }
 
 /** The Morning Report, built only from the ledger (no clock, no network, no other state). */
@@ -232,7 +247,7 @@ export function renderMorningReport(dbPath: string): string {
         }, ${f.outcome}${tag(f.unitId)}`,
     );
 
-    const { lessons, injections } = collectLessons(events);
+    const { lessons, injections, failureInjections } = collectLessons(events);
     const lessonErrors = of("LESSON_ERROR").length;
     const learned = lessons
       .slice(-20)
@@ -261,6 +276,10 @@ export function renderMorningReport(dbPath: string): string {
       `- Failed: ${failed.size}`,
       ...failedEvents.map((e) => `  - ${code(e.unitId)}: ${e.reason}`),
     ]);
+    const covered = collectCovered(events).map(
+      (c) => `${code(c.unitId)}: ${code(c.spec)} :: ${code(c.title)}${tag(c.unitId)}`,
+    );
+    section(`Already covered (${covered.length})`, bullets(covered, "None."));
     section(`Breaches found (${breaches.length})`, bullets(breaches, "None."));
     section(`PRs opened (${opened.length})`, bullets(opened, "None."));
     section(`PRs merged (${merged.length})`, bullets(merged, "None."));
@@ -301,6 +320,7 @@ export function renderMorningReport(dbPath: string): string {
       ...bullets(learned, "None."),
       "",
       `Prompts that received lessons: ${injections}`,
+      `Prompts that received a failure lesson: ${failureInjections}`,
       ...(lessonErrors > 0 ? [`Lessons memory errors: ${lessonErrors}`] : []),
     ]);
     section("Needs you", bullets(needsYou, "Nothing needs you."));

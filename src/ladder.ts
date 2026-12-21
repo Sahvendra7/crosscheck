@@ -181,7 +181,8 @@ export interface LadderTask {
 }
 
 export type LadderOutcome =
-  | { kind: "ok"; profile: string; model?: string; resultFile: string }
+  /** `finalText` is Tirion's closing answer, when its result file holds one. */
+  | { kind: "ok"; profile: string; model?: string; resultFile: string; finalText?: string }
   | { kind: "unit_failed"; profile: string; reason: string }
   | { kind: "paused"; resumeAt: number };
 
@@ -385,9 +386,13 @@ export function createLadder(options: LadderOptions): Ladder {
         });
         const spawned = await spawnTirion(args, env);
         const file = spawned.resultFile || resultFile;
-        const verdict = classifyTirionExit(spawned.code, readResult(file), spawned.stderr);
+        const result = readResult(file);
+        const verdict = classifyTirionExit(spawned.code, result, spawned.stderr);
 
-        if (verdict.kind === "ok") return { kind: "ok", profile: tier.profile, model: tier.model, resultFile: file };
+        if (verdict.kind === "ok") {
+          const said = typeof result?.final_text === "string" ? { finalText: result.final_text } : {};
+          return { kind: "ok", profile: tier.profile, model: tier.model, resultFile: file, ...said };
+        }
         const failed = (why: string): LadderOutcome => {
           const tail = spawned.stderr.trim().slice(-STDERR_TAIL_LENGTH).replace(/\s+/g, " ");
           const reason = tail === "" ? why : `${why} | stderr: ${tail}`;

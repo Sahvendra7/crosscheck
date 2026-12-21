@@ -6,7 +6,7 @@ import { createHash } from "node:crypto";
 import { agent, chatCompletionsModel, type ModelProvider } from "@future-agi/omega-core";
 import type { SonarReceipt } from "./gatekeeper.js";
 import type { TestRunSummary } from "./integrator.js";
-import type { PolicyRule } from "./surveyor.js";
+import { denialOf, type Aspect, type PolicyRule } from "./surveyor.js";
 
 export const DEFAULT_REVIEW_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai";
 export const DEFAULT_REVIEW_MODEL = "gemini-3.5-flash-lite";
@@ -32,7 +32,7 @@ export interface Verdict {
 
 const INSTRUCTIONS = [
   "You review one authorization change before it is merged. You can only approve or hold.",
-  "Check: does the new test really assert the denial named by the policy rule; could it pass when the route is broken",
+  "Check: does the new test really assert the denial named for this unit; could it pass when the route is broken",
   "(weak assertions, wrong identity, skipped or conditional assertions); does the change weaken or delete existing tests",
   "or touch unrelated files; for a fix, does it block too much or too little.",
   "Hold when you are not sure, or when a truncated or missing diff keeps you from judging.",
@@ -51,6 +51,9 @@ export const reviewerAgent = agent({
 export interface ReviewInput {
   rule: PolicyRule;
   kind: "test" | "fix";
+  /** Which denial the unit's test has to pin. */
+  aspect: Aspect;
+  /** The probe's verdict and, when known, what each identity saw. */
   before: string;
   after: string;
   testRun: TestRunSummary | undefined;
@@ -65,7 +68,9 @@ function capDiff(diff: string): string {
 }
 
 export function buildReviewPrompt(input: ReviewInput): string {
-  const { rule, kind, before, after, testRun, receipt } = input;
+  const { rule, kind, aspect, before, after, testRun, receipt } = input;
+  const { what, assertion } = denialOf(rule, aspect);
+  const task = kind === "test" ? "The new test has to pin it" : "The fix has to close it; a test it adds pins it";
   const diff = capDiff(input.diff ?? "(no diff available)");
   // Derived from the content, so the diff cannot contain its own closing line.
   const mark = createHash("sha256").update(diff).digest("hex").slice(0, 16);
@@ -77,6 +82,9 @@ export function buildReviewPrompt(input: ReviewInput): string {
     `Unit kind: ${kind}`,
     `Policy rule: ${rule.id} (resource ${rule.resource}, action ${rule.action}, route ${rule.routeFile})`,
     `Expectations: owner ${e.owner}, collaborator ${e.collaborator}, hostile ${e.hostile}`,
+    `Unit aspect: ${aspect}. The denial under review is the ${what}.`,
+    `${task}, ${assertion}.`,
+    "Do not hold it for not also pinning the denial of another aspect.",
     `Probe before the patch: ${before}`,
     `Probe after the patch: ${after}`,
     testRun ? `Test run: ${testRun.verdict} (${testRun.command})` : "Test run: none",

@@ -17,7 +17,8 @@ import type { PatchOutcome, PatchUnit, SeededCommit } from "./patcher.js";
 import { isAlwaysDenied, type ProbeIdentity, type ProbeVerdict, type RuleOutcome, type RuleVerdict } from "./prober.js";
 import type { CrewReviewer } from "./reviewer.js";
 import { openState, type State } from "./state.js";
-import { ASPECTS, fixGroupFor, loadPolicy, type Aspect, type PolicyRule } from "./surveyor.js";
+import type { Heartbeat } from "./timeline.js";
+import { ASPECTS, denialOf, fixGroupFor, loadPolicy, type Aspect, type PolicyRule } from "./surveyor.js";
 import { bundledTarget, type Target } from "./target.js";
 import { asProbeVerdict, type NodeId, type ReviewRecord, type UnitContext, type UnitProgress } from "./unit-steps.js";
 import { openWorkflowStore, runUnitWorkflow, workflowDbPath } from "./unit-workflow.js";
@@ -58,7 +59,14 @@ export interface CrewGate {
 
 /** Idempotent PR open and proof-gated merge. */
 export interface CrewIntegrator {
-  openPr(input: { unitId: string; branch: string; title: string; body: string }): Promise<PrRef>;
+  openPr(input: {
+    unitId: string;
+    ruleId: string;
+    kind: UnitKind;
+    branch: string;
+    title: string;
+    body: string;
+  }): Promise<PrRef>;
   /** Pushes a new commit of the unit's branch to its already open PR. */
   pushFixup(input: { unitId: string; pr: number; branch: string; headSha: string }): Promise<PrRef>;
   merge(input: {
@@ -106,6 +114,8 @@ export interface RunCrewOptions {
   seedSonarRed?: boolean;
   /** Test seam: called as each workflow step starts and ends. */
   onStep?: (node: NodeId, moment: "start" | "end") => void;
+  /** Told what the run is waiting on, so a long wait can be announced. */
+  heartbeat?: Pick<Heartbeat, "enter" | "leave">;
   /** The repository's prompt facts; defaults to the bundled target. */
   target?: Target;
 }
@@ -130,7 +140,7 @@ export type ProbeEvidence = Pick<RuleOutcome["results"][number], "identity" | "s
   expect?: RuleOutcome["results"][number]["expect"];
 };
 
-function describeEvidence(rule: PolicyRule, evidence: readonly ProbeEvidence[] | string): string {
+export function describeEvidence(rule: PolicyRule, evidence: readonly ProbeEvidence[] | string): string {
   if (typeof evidence === "string") return evidence || "no per-identity statuses were recorded";
   if (evidence.length === 0) return "no per-identity statuses were recorded";
   return evidence
@@ -144,14 +154,9 @@ function describeEvidence(rule: PolicyRule, evidence: readonly ProbeEvidence[] |
 }
 
 function testTask(rule: PolicyRule): string[] {
-  const target = `\`${rule.method.toUpperCase()} ${rule.path}\``;
-  const open = rule.expect.hostile === "public";
-  const assertion = open
-    ? `asserting that ${target} is public by contract: the hostile identity gets 2xx`
-    : `asserting the hostile identity is denied on ${target} using an ID owned by another identity, and the allowed identities in the policy get 2xx`;
   return [
     `Task: add a regression test that pins the authorization behavior of ${rule.id}.`,
-    `Add ONE focused test to the spec file that matches the route's area (for example \`admin.spec.ts\` or \`teams.spec.ts\`), ${assertion}.`,
+    `Add ONE focused test to the spec file that matches the route's area (for example \`admin.spec.ts\` or \`teams.spec.ts\`), ${denialOf(rule, "hostile").assertion}.`,
     ...(rule.path.startsWith("/api/admin/") ? ["This is an admin route: the `admin` identity is the allowed one."] : []),
     `The route lives in ${rule.routeFile}. Edit files under \`tests/\` only.`,
   ];
@@ -165,22 +170,12 @@ const VIEW_ONLY_HINT =
 
 /** What a `swap` or `view-only` unit's one test has to pin, beyond the hostile denial. */
 function aspectTask(rule: PolicyRule, aspect: Exclude<Aspect, "hostile">): string[] {
-  const target = `\`${rule.method.toUpperCase()} ${rule.path}\``;
-  const pins: Record<typeof aspect, { what: string; assertion: string }> = {
-    swap: {
-      what: "parent-swap denial",
-      assertion: `asserting that the hostile identity, sending its OWN parent ID (websiteId or teamId) in the path with the owner's child ID on ${target}, is denied (or gets nothing of the owner's), and that after a write the owner's object is unchanged`,
-    },
-    "view-only": {
-      what: "view-only denial",
-      assertion: `asserting that a user whose global role is \`view-only\` is denied ${target} on a team object even with a manager role in that team, and that the object is unchanged. The test must create that user itself (add it to the team as \`team-manager\`, set its global role to \`view-only\`, then log in) and clean it up afterwards`,
-    },
-  };
-  const { what, assertion } = pins[aspect];
+  const { what, assertion, setup } = denialOf(rule, aspect);
   return [
     `Task: add a regression test that pins the ${what} of ${rule.id}.`,
     "First look for an existing test that already pins exactly this. If there is one, add nothing and say so.",
-    `Otherwise add ONE focused test to the spec file that matches the route's area (for example \`admin.spec.ts\` or \`teams.spec.ts\`), ${assertion}.`,
+    "Name that test on a line of its own in your final answer, in the exact form `EXISTING_TEST: <spec file> :: <test title>` (the spec file's path from the repository root).",
+    `Otherwise add ONE focused test to the spec file that matches the route's area (for example \`admin.spec.ts\` or \`teams.spec.ts\`), ${assertion}${setup}.`,
     `The route lives in ${rule.routeFile}. Edit files under \`tests/\` only.`,
   ];
 }
@@ -401,7 +396,8 @@ export async function runCrew(opts: RunCrewOptions): Promise<CrewResult> {
     if (!prior) return false;
     if (prior.type === "UNIT_FAILED") queue.fail(leaseId, prior.reason, { now: now(), retryable: false });
     else queue.complete(leaseId, { now: now() });
-    if (prior.type === "UNIT_FAILED" || (prior.type === "UNIT_DONE" && prior.detail?.["merged"] === true)) {
+    const spent = prior.type === "UNIT_DONE" && (prior.detail?.["merged"] === true || prior.detail?.["alreadyCovered"] === true);
+    if (prior.type === "UNIT_FAILED" || spent) {
       await patcher.dropBranch?.(unitId);
     }
     return true;
@@ -433,6 +429,7 @@ export async function runCrew(opts: RunCrewOptions): Promise<CrewResult> {
           buildPrompt(patchRule, kind, evidence, lessons, aspect, opts.target),
         fixup: (fixRule, kind, receipt) => buildSonarFixupPrompt(fixRule, kind, receipt, opts.target),
         prBody: buildPrBody,
+        evidence: describeEvidence,
       },
       iso,
       claimSeed,
@@ -459,15 +456,21 @@ export async function runCrew(opts: RunCrewOptions): Promise<CrewResult> {
       store: workflows,
       reviewer: opts.reviewer,
       now,
-      ...(opts.onStep ? { onStep: opts.onStep } : {}),
+      onStep: (node, moment) => {
+        if (moment === "start") opts.heartbeat?.enter(unitId, node);
+        else opts.heartbeat?.leave();
+        opts.onStep?.(node, moment);
+      },
     });
+    // A paused step never reports its end.
+    opts.heartbeat?.leave();
     if ("paused" in result) return { paused: result.paused };
     settle(leaseId, result.ended);
     return {};
   };
 
   /** Defers the paused unit. With time left before `stopAt` it sleeps and reports true: go on leasing. */
-  const waitOut = async (leaseId: string, until: number): Promise<boolean> => {
+  const waitOut = async ({ leaseId, item }: LeasedWork, until: number): Promise<boolean> => {
     queue.defer(leaseId, "providers_cooling_down", { now: now(), retryInMs: Math.max(0, until - now()) });
     if (opts.stopAt === undefined || now() >= opts.stopAt) return false;
     // The unit will be leased again, so it must not count twice (or use up `maxUnits`).
@@ -480,7 +483,9 @@ export async function runCrew(opts: RunCrewOptions): Promise<CrewResult> {
       reason: "all_tiers_cooling_down",
     });
     // A timer may fire a little early; the deferred unit is only leasable once `wake` is reached.
+    opts.heartbeat?.enter(item.idempotencyKey, "cooldown");
     while (now() < wake) await sleep(wake - now());
+    opts.heartbeat?.leave();
     return true;
   };
 
@@ -498,7 +503,7 @@ export async function runCrew(opts: RunCrewOptions): Promise<CrewResult> {
       if (!work) return queue.list({ state: "queued" }).length > 0 ? "units_deferred" : "queue_empty";
       count("processed");
       const { paused } = await processUnit(work);
-      if (paused !== undefined && !(await waitOut(work.leaseId, paused))) {
+      if (paused !== undefined && !(await waitOut(work, paused))) {
         counts["deferred"] = 1;
         return "providers_cooling_down";
       }

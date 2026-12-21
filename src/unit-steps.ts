@@ -14,6 +14,7 @@ import type {
   buildPrompt,
   buildPrBody,
   buildSonarFixupPrompt,
+  describeEvidence,
   CrewGate,
   CrewIntegrator,
   CrewPatcher,
@@ -34,6 +35,7 @@ export interface UnitProgress {
   evidence?: ProbeEvidence[];
   patch?: { branch: string; headSha: string; committed: boolean; testRun?: TestRunSummary; changes?: PatchChanges };
   after?: RuleVerdict;
+  afterEvidence?: ProbeEvidence[];
   pr?: PrRef;
   receipt?: SonarReceipt;
   /** Set while this unit still has to get its seeded Sonar bug. */
@@ -42,6 +44,7 @@ export interface UnitProgress {
   fixup?: {
     patch?: { headSha: string; testRun?: TestRunSummary; changes?: PatchChanges };
     after?: RuleVerdict;
+    afterEvidence?: ProbeEvidence[];
     receipt?: SonarReceipt;
   };
   review?: ReviewRecord;
@@ -67,7 +70,12 @@ export interface UnitContext {
   integrator: CrewIntegrator;
   ladder: Ladder;
   reviewModel: string;
-  prompts: { patch: typeof buildPrompt; fixup: typeof buildSonarFixupPrompt; prBody: typeof buildPrBody };
+  prompts: {
+    patch: typeof buildPrompt;
+    fixup: typeof buildSonarFixupPrompt;
+    prBody: typeof buildPrBody;
+    evidence: typeof describeEvidence;
+  };
   iso(): string;
   /** True once per run when `seedSonarRed` is on. */
   claimSeed(): boolean;
@@ -113,6 +121,7 @@ export function describeEnd(end: UnitEnd): string {
   const oneLine = (text: string): string => text.replace(/\s+/g, " ").slice(0, 120);
   if (end.status === "failed") return oneLine(`unit failed: ${end.reason}`);
   if (end.detail["skipped"] === true) return "unit skipped";
+  if (end.detail["alreadyCovered"] === true) return "already covered by an existing test";
   const pr = `PR #${String(end.detail["pr"])}`;
   return end.held === true ? `${pr} held` : `${pr} merged`;
 }
@@ -122,8 +131,17 @@ const changesOf = (progress: UnitProgress): { changes?: PatchChanges } => {
   return changes ? { changes } : {};
 };
 
-const failingMetrics = (receipt: SonarReceipt): string[] =>
-  receipt.conditions.filter((c) => c.status !== "OK").map((c) => c.metricKey);
+/** What a red receipt teaches: the failed conditions and the rule keys of its findings. */
+function sonarFacts(receipt: SonarReceipt): { sonarFailures: string[]; sonarConditions: string[]; sonarRules: string[] } {
+  const failed = receipt.conditions.filter((c) => c.status !== "OK");
+  return {
+    sonarFailures: failed.map((c) => c.metricKey),
+    sonarConditions: failed.map(({ metricKey, actualValue, errorThreshold }) =>
+      actualValue === undefined ? metricKey : `${metricKey} ${actualValue} (threshold ${errorThreshold ?? "unknown"})`,
+    ),
+    sonarRules: [...new Set((receipt.issues ?? []).map((i) => i.rule))],
+  };
+}
 
 /** Saves how the unit ends and routes to the finishing step. */
 async function endWith(ctx: UnitContext, end: UnitEnd): Promise<StepResult> {
@@ -138,19 +156,23 @@ function describeProbe(outcome: RuleOutcome): string {
   return detail || outcome.reason || "";
 }
 
+/** The per-identity results, as they are saved. */
+const evidenceOf = (outcome: RuleOutcome): ProbeEvidence[] =>
+  outcome.results.map(({ identity, expect, status, verdict, reason }) => ({
+    identity,
+    expect,
+    status,
+    verdict,
+    ...(reason ? { reason } : {}),
+  }));
+
 const proberBefore: Step = async (ctx) => {
   const { progress, rule } = ctx;
   if (progress.before === undefined) {
     const outcome = await ctx.prober.probe(rule, "before", {});
     progress.before = outcome.verdict;
     progress.note = describeProbe(outcome);
-    progress.evidence = outcome.results.map(({ identity, expect, status, verdict, reason }) => ({
-      identity,
-      expect,
-      status,
-      verdict,
-      ...(reason ? { reason } : {}),
-    }));
+    progress.evidence = evidenceOf(outcome);
     await ctx.save();
   }
   if (progress.before === "skipped") {
@@ -168,13 +190,19 @@ async function firstPatch(ctx: UnitContext, kind: UnitKind): Promise<StepResult 
   const { unitId, rule, progress } = ctx;
   const lessons = await ctx.journal.recallFor(unitId, rule, kind);
   const evidence = progress.evidence ?? progress.note ?? "";
+  const { aspect } = ctx;
   const outcome = await ctx.patcher.patch({
-    unit: { id: unitId, kind, summary: `${kind} for ${rule.id}` },
+    unit: { id: unitId, kind, summary: `${kind} for ${rule.id}`, ...(aspect === "hostile" ? {} : { aspect }) },
     rule,
-    prompt: ctx.prompts.patch(rule, kind, evidence, lessons, ctx.aspect),
+    prompt: ctx.prompts.patch(rule, kind, evidence, lessons, aspect),
     ladder: ctx.ladder,
   });
   if (outcome.kind === "paused") return { paused: outcome.resumeAt };
+  if (outcome.kind === "covered") {
+    const { spec, title } = outcome;
+    const detail = { kind, ruleId: rule.id, alreadyCovered: true, spec, title };
+    return endWith(ctx, { status: "done", detail });
+  }
   const changes = outcome.changes ? { changes: outcome.changes } : {};
   if (outcome.kind === "failed") return endWith(ctx, { status: "failed", reason: outcome.reason, ...changes });
   if (!outcome.committed) {
@@ -207,10 +235,35 @@ async function seedRed(ctx: UnitContext, patch: NonNullable<UnitProgress["patch"
   }
 }
 
+/** The PR of another unit's fix for this rule, open or merged, as far as the ledger knows. */
+function proposedFix(ctx: UnitContext): number | undefined {
+  const { ledger, unitId, ruleId } = ctx;
+  for (const { event } of ledger.list({ type: "PR_OPENED" })) {
+    if (event.type !== "PR_OPENED" || event.unitId === unitId) continue;
+    if (event.kind === "fix" && event.ruleId === ruleId) return event.number;
+  }
+  // Ledgers written before PR_OPENED named the rule still say it in the unit's ending.
+  for (const { event } of ledger.list({ type: "UNIT_DONE" })) {
+    if (event.type !== "UNIT_DONE" || event.unitId === unitId) continue;
+    const { kind, ruleId: fixed, pr } = event.detail ?? {};
+    if (kind === "fix" && fixed === ruleId && typeof pr === "number") return pr;
+  }
+  return undefined;
+}
+
+/** One fix per rule: a later unit of a rule that already has a fix PR is held. */
+function holdAsProposed(ctx: UnitContext, pr: number): Promise<StepResult> {
+  const reasons = [`fix_already_proposed: PR #${pr}`];
+  const detail = { kind: "fix", ruleId: ctx.rule.id, pr, held: true, reasons };
+  return endWith(ctx, { status: "done", held: true, detail });
+}
+
 const patcher: Step = async (ctx) => {
   const { progress } = ctx;
   const kind = kindOf(progress, ctx.queuedKind);
   if (progress.patch === undefined) {
+    const proposed = kind === "fix" ? proposedFix(ctx) : undefined;
+    if (proposed !== undefined) return holdAsProposed(ctx, proposed);
     const stopped = await firstPatch(ctx, kind);
     if (stopped) return stopped;
   }
@@ -230,6 +283,7 @@ const proberAfter: Step = async (ctx) => {
   if (progress.after === undefined) {
     const outcome = await ctx.prober.probe(ctx.rule, "after", { branch: patch.branch, headSha: patch.headSha });
     progress.after = outcome.verdict;
+    progress.afterEvidence = evidenceOf(outcome);
     await ctx.save();
   }
   return { next: "integrator_open_pr", summary: `probe after: ${progress.after} on ${short(patch.headSha)}` };
@@ -250,6 +304,8 @@ async function ensurePr(ctx: UnitContext): Promise<PrRef> {
     ? { number: opened.number, headSha: opened.headSha }
     : await ctx.integrator.openPr({
         unitId,
+        ruleId: rule.id,
+        kind,
         branch: patch.branch,
         title: `crosscheck(${kind}): ${rule.id}`,
         body: ctx.prompts.prBody({
@@ -346,9 +402,11 @@ async function fixupPatch(ctx: UnitContext, red: SonarReceipt, round: Round): Pr
   });
   if (outcome.kind === "paused") return outcome;
   if (outcome.kind === "failed") return failFixup(ctx, round, outcome.reason);
+  const noCommit = "no_changes: tirion produced no new commit";
+  if (outcome.kind === "covered") return failFixup(ctx, round, noCommit);
   // `committed` also counts the first patch, so the head must really have moved.
   const unmoved = outcome.headSha === round.fromSha || outcome.headSha === round.firstHead;
-  if (!outcome.committed || unmoved) return failFixup(ctx, round, "no_changes: tirion produced no new commit");
+  if (!outcome.committed || unmoved) return failFixup(ctx, round, noCommit);
   if (kind === "test" && outcome.testRun?.verdict !== "pass") return failFixup(ctx, round, "test_run_not_pass");
   fixup.patch = {
     headSha: outcome.headSha,
@@ -363,7 +421,9 @@ async function fixupProbe(ctx: UnitContext, round: Round, headSha: string): Prom
   if (kindOf(ctx.progress, ctx.queuedKind) !== "fix") return undefined;
   const fixup = ctx.progress.fixup as NonNullable<UnitProgress["fixup"]>;
   if (fixup.after === undefined) {
-    fixup.after = (await ctx.prober.probe(ctx.rule, "after", { branch: round.branch, headSha })).verdict;
+    const outcome = await ctx.prober.probe(ctx.rule, "after", { branch: round.branch, headSha });
+    fixup.after = outcome.verdict;
+    fixup.afterEvidence = evidenceOf(outcome);
     await ctx.save();
   }
   return fixup.after === "pass" ? undefined : failFixup(ctx, round, `after_probe ${fixup.after} on ${headSha}`);
@@ -423,19 +483,26 @@ const sonarFixup: Step = async (ctx) => {
     status: "done",
     held: true,
     detail: { kind: kindOf(progress, ctx.queuedKind), ruleId: rule.id, pr, held: true, reasons: [reason] },
-    lesson: { outcome: "sonar_failed", reason: `gate ${last.status}`, sonarFailures: failingMetrics(last) },
+    lesson: { outcome: "sonar_failed", reason: `gate ${last.status}`, ...sonarFacts(last) },
     ...changesOf(progress),
   });
 };
 
 /** The proofs the merge is decided on: a passed fix-up replaces them with the new head's. */
-function proofOf(ctx: UnitContext): { receipt: SonarReceipt; after: ProbeVerdict; testRun: TestRunSummary | undefined } {
+function proofOf(ctx: UnitContext): {
+  receipt: SonarReceipt;
+  after: ProbeVerdict;
+  afterEvidence: ProbeEvidence[] | undefined;
+  testRun: TestRunSummary | undefined;
+} {
   const { progress } = ctx;
   if (lastOf(ctx.ledger, "SONAR_FIXUP_PASSED", ctx.unitId)) {
     const fixup = progress.fixup as NonNullable<UnitProgress["fixup"]>;
-    return { receipt: fixup.receipt as SonarReceipt, after: "pass", testRun: fixup.patch?.testRun };
+    const { afterEvidence, patch } = fixup;
+    return { receipt: fixup.receipt as SonarReceipt, after: "pass", afterEvidence, testRun: patch?.testRun };
   }
-  return { receipt: progress.receipt as SonarReceipt, after: firstAfter(ctx), testRun: progress.patch?.testRun };
+  const { afterEvidence, patch } = progress;
+  return { receipt: progress.receipt as SonarReceipt, after: firstAfter(ctx), afterEvidence, testRun: patch?.testRun };
 }
 
 /** Records the verdict once per head; a verdict already in the ledger wins over a replayed one. */
@@ -455,7 +522,10 @@ async function recordReview(ctx: UnitContext, verdict: Verdict): Promise<StepRes
 
 const reviewInput: Step = async (ctx) => {
   const { rule, progress } = ctx;
-  const { receipt, after, testRun } = proofOf(ctx);
+  const { receipt, after, afterEvidence, testRun } = proofOf(ctx);
+  // The verdict, plus what each probed identity saw.
+  const probed = (verdict: string, evidence: ProbeEvidence[] | undefined): string =>
+    evidence?.length ? `${verdict} (${ctx.prompts.evidence(rule, evidence)})` : verdict;
   if (progress.review?.headSha === receipt.headSha) return recordReview(ctx, progress.review);
   const branch = (progress.patch as NonNullable<UnitProgress["patch"]>).branch;
   let diff: string | undefined;
@@ -468,8 +538,9 @@ const reviewInput: Step = async (ctx) => {
   const prompt = buildReviewPrompt({
     rule,
     kind: kindOf(progress, ctx.queuedKind),
-    before: progress.before as RuleVerdict,
-    after,
+    aspect: ctx.aspect,
+    before: probed(progress.before as RuleVerdict, progress.evidence),
+    after: probed(after, afterEvidence),
     testRun,
     receipt,
     diff,
@@ -521,7 +592,7 @@ const merge: Step = async (ctx) => {
     lesson: {
       outcome: gateFailed ? "sonar_failed" : "failed",
       reason: gateFailed ? `gate ${receipt.status}` : `held_for_review: ${result.reasons.join("; ")}`,
-      sonarFailures: failingMetrics(receipt),
+      ...sonarFacts(receipt),
     },
     ...changesOf(progress),
   });

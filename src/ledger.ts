@@ -79,9 +79,20 @@ export type LedgerEvent =
       failed: string[];
       verdict: "pass" | "fail";
       soak?: { runs: number; required: number };
+      /** The first assertion line of a run that failed. */
+      assertion?: string;
     }
   | { type: "WORKTREES_PRUNED"; at: string; removed: string[] }
-  | { type: "PR_OPENED"; at: string; unitId: string; number: number; headSha: string }
+  | {
+      type: "PR_OPENED";
+      at: string;
+      unitId: string;
+      number: number;
+      headSha: string;
+      /** Absent in old events. */
+      ruleId?: string;
+      kind?: "test" | "fix";
+    }
   | {
       type: "GATE_VERDICT";
       at: string;
@@ -118,8 +129,15 @@ export type LedgerEvent =
   /** `run --seed-sonar-red` added a deliberate Sonar bug to the unit's branch. */
   | { type: "SONAR_RED_SEEDED"; at: string; unitId: string; branch: string; headSha: string; file: string }
   | { type: "LESSON_RECORDED"; at: string; unitId: string; lesson: Lesson }
-  /** The units whose lessons went into this unit's prompt. */
-  | { type: "LESSONS_RECALLED"; at: string; unitId: string; lessonUnitIds: string[] }
+  /** The units whose lessons went into this unit's prompt; `results` says, in the same order, how each had ended. */
+  | {
+      type: "LESSONS_RECALLED";
+      at: string;
+      unitId: string;
+      lessonUnitIds: string[];
+      /** Absent in old events. */
+      results?: ("success" | "failure")[];
+    }
   | { type: "LESSON_ERROR"; at: string; unitId: string; error: string }
   | { type: "NEEDS_YOU"; at: string; unitId: string; reason: string }
   | {
@@ -241,7 +259,8 @@ export function readLedgerRows(dbPath: string): LedgerRow[] {
   }
 }
 
-export function openLedger(dbPath: string): Ledger {
+/** `onAppend` is told every event once it is committed: the one hook a live log needs. */
+export function openLedger(dbPath: string, onAppend?: (event: LedgerEvent) => void): Ledger {
   const db = new DatabaseSync(dbPath);
   db.exec(
     "CREATE TABLE IF NOT EXISTS cc_ledger (seq INTEGER PRIMARY KEY, prev_hash TEXT NOT NULL, hash TEXT NOT NULL, event TEXT NOT NULL)",
@@ -263,9 +282,12 @@ export function openLedger(dbPath: string): Ledger {
         const hash = computeHash(seq, prev, JSON.parse(canonical));
         insertStmt.run(seq, prev, hash, canonical);
         db.exec("COMMIT");
-        return { seq, prev_hash: prev, hash, event: JSON.parse(canonical) as LedgerEvent };
+        const entry = { seq, prev_hash: prev, hash, event: JSON.parse(canonical) as LedgerEvent };
+        onAppend?.(entry.event);
+        return entry;
       } catch (err) {
-        db.exec("ROLLBACK");
+        // A failing hook comes after the commit, when there is nothing left to roll back.
+        if (db.isTransaction) db.exec("ROLLBACK");
         throw err;
       }
     },

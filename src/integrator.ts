@@ -321,6 +321,9 @@ export interface OpenOrReuseOptions {
   gh: GitHubClient;
   ledger: Ledger;
   unitId: string;
+  /** Recorded with the PR, so a later unit of the same rule knows a fix is already proposed. */
+  ruleId?: string;
+  kind?: "test" | "fix";
   branch: string;
   title: string;
   body: string;
@@ -330,13 +333,21 @@ export interface OpenOrReuseOptions {
 
 /** Push the branch, reuse an already-open PR for it or create one; `PR_OPENED` is recorded once per unit. */
 export async function openOrReuse(opts: OpenOrReuseOptions): Promise<PrRef> {
-  const { gh, ledger, unitId, branch, title, body } = opts;
+  const { gh, ledger, unitId, ruleId, kind, branch, title, body } = opts;
   const now = opts.now ?? (() => new Date());
   await gh.push(branch);
   const pr =
     (await gh.findOpenPr(branch)) ?? (await gh.createPr({ head: branch, base: opts.base ?? bundledTarget().baseBranch, title, body }));
   if (!hasEvent(ledger, "PR_OPENED", (e) => e["unitId"] === unitId)) {
-    ledger.append({ type: "PR_OPENED", at: now().toISOString(), unitId, number: pr.number, headSha: pr.headSha });
+    ledger.append({
+      type: "PR_OPENED",
+      at: now().toISOString(),
+      unitId,
+      number: pr.number,
+      headSha: pr.headSha,
+      ...(ruleId ? { ruleId } : {}),
+      ...(kind ? { kind } : {}),
+    });
   }
   return { number: pr.number, headSha: pr.headSha };
 }

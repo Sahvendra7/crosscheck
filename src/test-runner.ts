@@ -1,4 +1,4 @@
-import { existsSync, lstatSync, rmSync, symlinkSync } from "node:fs";
+import { existsSync, lstatSync, readFileSync, rmSync, symlinkSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { buildSandboxEnv, SECRET_ENV } from "./child-env.js";
 import { compareCodePoints } from "./compare.js";
@@ -18,6 +18,8 @@ export interface TestCaseResult {
   title: string;
   file: string;
   status: TestStatus;
+  /** The first line of the failure, when there was one. */
+  error?: string;
 }
 
 export interface TestRunInput {
@@ -34,17 +36,49 @@ export type TestRunResult =
   | { kind: "pass"; testRun?: TestRunSummary }
   | { kind: "failed"; reason: string };
 
+/** A test already in the repository, as Tirion names it. */
+export interface ExistingTest {
+  spec: string;
+  title: string;
+}
+
+export type ExistingTestInput = ExistingTest & Pick<TestRunInput, "unitId" | "repoDir" | "worktree">;
+
 export interface TestRunner {
   run(input: TestRunInput): Promise<TestRunResult>;
+  /** Runs the one spec of a named test; true only when the spec and that test pass. */
+  runExisting?(input: ExistingTestInput): Promise<boolean>;
 }
 
 export function isSpecFile(path: string): boolean {
   return path.startsWith("tests/api/") && path.endsWith(".spec.ts");
 }
 
+const EXISTING_TEST = /^EXISTING_TEST: (\S+) :: (\S.*)$/gm;
+
+/** The one `EXISTING_TEST: <spec file> :: <test title>` line of an answer; none or several name nothing. */
+export function parseExistingTest(text: string): ExistingTest | undefined {
+  const found = [...text.matchAll(EXISTING_TEST)];
+  const [, spec, title] = found.length === 1 ? (found[0] as RegExpExecArray) : [];
+  return spec && title ? { spec, title: title.trimEnd() } : undefined;
+}
+
+/** `test("…")` and `test.only("…")`; a skipped or fixme test pins nothing. */
+const TEST_DECLARATION = /(?<![\w.$])test(?:\.only)?\s*\(\s*(["'`])((?:\\.|(?!\1)[^\\])*)\1/g;
+
+/** Whether the spec file exists in the worktree and declares a test of exactly this title. */
+export function declaresTest(worktree: string, { spec, title }: ExistingTest): boolean {
+  if (!isSpecFile(spec) || spec.split("/").includes("..")) return false;
+  const path = join(worktree, spec);
+  if (!lstatSync(path, { throwIfNoEntry: false })?.isFile()) return false;
+  const declared = readFileSync(path, "utf8").matchAll(TEST_DECLARATION);
+  return [...declared].some((m) => (m[2] as string).replace(/\\(.)/g, "$1") === title);
+}
+
 interface JsonTest {
   status?: string;
   expectedStatus?: string;
+  results?: { error?: { message?: string } }[];
 }
 interface JsonSpec {
   title?: string;
@@ -71,10 +105,22 @@ function statusOf(test: JsonTest): TestStatus {
   return test.status === "expected" && expectedPass ? "passed" : "failed";
 }
 
+/** Terminal colour codes: an escape character, then `[…m`. */
+const COLOUR = /\p{Cc}\[[\d;]*m/gu;
+
+function errorLineOf(test: JsonTest): string | undefined {
+  const message = test.results?.map((r) => r.error?.message).find(Boolean);
+  const line = message?.replace(COLOUR, "").split("\n").find((l) => l.trim() !== "");
+  return line?.trim().slice(0, 200);
+}
+
 function collect(suite: JsonSuite, describes: string[], file: string, out: TestCaseResult[]): void {
   for (const spec of suite.specs ?? []) {
     const title = [...describes, spec.title ?? ""].join(" › ");
-    for (const test of spec.tests ?? []) out.push({ title, file: spec.file ?? file, status: statusOf(test) });
+    for (const test of spec.tests ?? []) {
+      const error = errorLineOf(test);
+      out.push({ title, file: spec.file ?? file, status: statusOf(test), ...(error ? { error } : {}) });
+    }
   }
   for (const child of suite.suites ?? []) {
     collect(child, [...describes, child.title ?? ""], child.file ?? file, out);
@@ -109,6 +155,10 @@ function repoFile(reported: string, files: readonly string[]): string | undefine
 }
 
 const label = (t: { file: string; title: string }): string => `${t.file} › ${t.title}`;
+
+/** The failure line of the first of these tests that has one. */
+const assertionOf = (run: PlaywrightReport, keys: readonly string[]): string | undefined =>
+  run.tests.find((t) => t.error !== undefined && keys.includes(label(t)))?.error;
 
 /** label -> did every instance (project, repeat) of that test pass? */
 function passedByLabel(tests: readonly TestCaseResult[]): Map<string, boolean> {
@@ -257,17 +307,19 @@ export function createPlaywrightTestRunner(options: PlaywrightTestRunnerOptions)
     worktree: string,
     files: readonly string[],
     first: Execution,
-  ): Promise<{ runs: number; reason?: string }> => {
+  ): Promise<{ runs: number; reason?: string; assertion?: string | undefined }> => {
     if (required === 1) return { runs: 1 };
-    const failedAt = (k: number, why: string): { runs: number; reason: string } => ({
+    const failedAt = (k: number, why: string, run: Execution) => ({
       runs: k - 1,
       reason: `soak_failed: run ${k}/${required}: ${why}`,
+      assertion: assertionOf(run, [why]),
     });
     const flaky = first.tests.find((t) => t.status === "flaky");
-    if (flaky) return failedAt(1, label(flaky));
+    if (flaky) return failedAt(1, label(flaky), first);
     for (let k = 2; k <= required; k++) {
-      const why = soakFailure(await playwright(worktree, files), first);
-      if (why !== undefined) return failedAt(k, why);
+      const run = await playwright(worktree, files);
+      const why = soakFailure(run, first);
+      if (why !== undefined) return failedAt(k, why, run);
     }
     return { runs: required };
   };
@@ -305,11 +357,13 @@ export function createPlaywrightTestRunner(options: PlaywrightTestRunnerOptions)
     }
 
     let soak: { runs: number; required: number } | undefined;
+    let assertion = reason === undefined ? undefined : assertionOf(branch, broken);
     if (present.length > 0) {
       // A first run that already failed counts no passing run and is not repeated.
-      const soaked: { runs: number; reason?: string } =
+      const soaked: { runs: number; reason?: string; assertion?: string | undefined } =
         reason === undefined ? await soakRuns(worktree, present, branch) : { runs: 0 };
       reason ??= soaked.reason;
+      assertion ??= soaked.assertion;
       soak = { runs: soaked.runs, required };
     }
 
@@ -326,12 +380,40 @@ export function createPlaywrightTestRunner(options: PlaywrightTestRunnerOptions)
       failed,
       verdict,
       ...(soak ? { soak } : {}),
+      ...(assertion ? { assertion } : {}),
     });
     if (reason !== undefined) return { kind: "failed", reason };
     return { kind: "pass", testRun: { command, newTests, verdict, ...(soak ? { soak } : {}) } };
   };
 
+  const runExisting = async ({ unitId, repoDir, worktree, spec, title }: ExistingTestInput): Promise<boolean> => {
+    const unlink = linkDeps(repoDir, worktree);
+    if (!unlink) return false;
+    try {
+      const run = await playwright(worktree, [spec]);
+      const named = run.tests.filter((t) => t.title === title || t.title.endsWith(` › ${title}`));
+      const clean = run.readable && run.code === 0 && run.errors.length === 0;
+      const ok = clean && named.length > 0 && named.every((t) => t.status === "passed");
+      const results = [...passedByLabel(run.tests)];
+      ledger?.append({
+        type: "TEST_RUN",
+        at: now().toISOString(),
+        unitId,
+        command: [PLAYWRIGHT_BIN, ...playwrightArgs([spec])].join(" "),
+        files: [spec],
+        newTests: [],
+        passed: results.filter(([, passed]) => passed).map(([key]) => key),
+        failed: results.filter(([, passed]) => !passed).map(([key]) => key),
+        verdict: ok ? "pass" : "fail",
+      });
+      return ok;
+    } finally {
+      unlink();
+    }
+  };
+
   return {
+    runExisting,
     async run(input) {
       const { unitId, kind, worktree } = input;
       const files = await touchedSpecs(worktree, input.baseSha);

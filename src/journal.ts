@@ -4,7 +4,9 @@
 import type { Ledger, LedgerEvent } from "./ledger.js";
 import {
   failureOutcome,
+  isRelatedFailure,
   lessonFromOutcome,
+  type LessonInput,
   type LessonOutcome,
   type Lessons,
   type PatchChanges,
@@ -21,7 +23,13 @@ export type UnitEnd =
       held?: boolean;
       changes?: PatchChanges;
       /** What a held unit teaches; a merged one needs no extra facts. */
-      lesson?: { outcome: LessonOutcome; reason: string; sonarFailures: string[] };
+      lesson?: {
+        outcome: LessonOutcome;
+        reason: string;
+        sonarFailures: string[];
+        sonarConditions?: string[];
+        sonarRules?: string[];
+      };
     };
 
 export interface UnitSubject {
@@ -54,10 +62,33 @@ export function createJournal(deps: { ledger: Ledger; patcher: CrewPatcher; less
     ledger.append({ type: "LESSON_ERROR", at: iso(), unitId, error });
   };
 
+  /** What the ledger and the memory add to a lesson: the concrete cause, or what a merge did differently. */
+  const whyOf = async (
+    memory: Lessons,
+    { unitId, rule, kind }: UnitSubject,
+    { outcome, reason = "" }: { outcome: LessonOutcome; reason?: string },
+  ): Promise<Pick<LessonInput, "after" | "assertion" | "holdReasons">> => {
+    if (outcome === "merged") {
+      if (!rule) return {};
+      // A store that cannot be read was already logged by the recall for the prompt.
+      const found = await memory.recall(rule, 3, kind).catch(() => []);
+      const after = found.find((l) => isRelatedFailure(l, rule));
+      return after ? { after } : {};
+    }
+    if (/^(generated_test_failed|soak_failed)\b/.test(reason)) {
+      const assertion = lastOf(ledger, "TEST_RUN", unitId)?.assertion;
+      return assertion ? { assertion } : {};
+    }
+    const review = reason.startsWith("held_for_review") ? lastOf(ledger, "REVIEW_VERDICT", unitId) : undefined;
+    return review?.verdict === "hold" ? { holdReasons: review.reasons } : {};
+  };
+
   /** Records what a finished unit learned. Memory trouble is logged and never fails the unit. */
   const learn = async (
     subject: UnitSubject,
-    end: { outcome: LessonOutcome; reason?: string; changes?: PatchChanges | undefined; sonarFailures?: string[] },
+    end: NonNullable<Extract<UnitEnd, { status: "done" }>["lesson"] | { outcome: LessonOutcome; reason?: string }> & {
+      changes?: PatchChanges | undefined;
+    },
   ): Promise<void> => {
     if (!lessons) return;
     const { unitId, ruleId, rule, kind } = subject;
@@ -76,6 +107,7 @@ export function createJournal(deps: { ledger: Ledger; patcher: CrewPatcher; less
           ...(rule ? { routeFile: rule.routeFile } : {}),
           files,
           helpers: changes?.helpers ?? [],
+          ...(await whyOf(lessons, subject, end)),
         }),
       );
       ledger.append({ type: "LESSON_RECORDED", at: iso(), unitId, lesson });
@@ -89,7 +121,13 @@ export function createJournal(deps: { ledger: Ledger; patcher: CrewPatcher; less
     try {
       const found = await lessons.recall(rule, 3, kind);
       if (found.length === 0) return [];
-      ledger.append({ type: "LESSONS_RECALLED", at: iso(), unitId, lessonUnitIds: found.map((l) => l.unitId) });
+      ledger.append({
+        type: "LESSONS_RECALLED",
+        at: iso(),
+        unitId,
+        lessonUnitIds: found.map((l) => l.unitId),
+        results: found.map((l) => (l.outcome === "merged" ? "success" : "failure")),
+      });
       return found.map((l) => l.text);
     } catch (err) {
       lessonError(unitId, err);
@@ -126,6 +164,9 @@ export function createJournal(deps: { ledger: Ledger; patcher: CrewPatcher; less
       await patcher.dropBranch?.(unitId);
     } else if (end.lesson) {
       await learn(subject, { ...end.lesson, changes: end.changes });
+    } else if (end.detail["alreadyCovered"] === true) {
+      // No PR was opened, so nothing needs the branch.
+      await patcher.dropBranch?.(unitId);
     }
   };
 

@@ -12,8 +12,8 @@ import { createSonarClient } from "./gatekeeper.js";
 import { INSTALL_DIR, writeGuardHooks } from "./guard.js";
 import { assertForkOfUpstream, createGhClient } from "./integrator.js";
 import { createLadder, parseTiers, type SpawnTirion } from "./ladder.js";
-import { openLedger } from "./ledger.js";
-import { exportLedger } from "./ledger-jsonl.js";
+import { openLedger, readLedgerRows, toEntries, GENESIS_HASH, type Ledger } from "./ledger.js";
+import { exportLedger, readLedgerJsonl } from "./ledger-jsonl.js";
 import { LessonsMemory } from "./lessons.js";
 import { createSandboxedSpawn, execReal } from "./patcher.js";
 import { createFetchClient, seedIdentities } from "./prober.js";
@@ -42,6 +42,7 @@ import {
   type OpenApiSpec,
 } from "./surveyor.js";
 import { bundledTarget, loadTarget, type Target } from "./target.js";
+import { createHeartbeat, createTimelinePrinter, renderTimeline, type Heartbeat } from "./timeline.js";
 import { verifyExport, verifyRun } from "./verify.js";
 import {
   DEFAULT_REPO_DIR,
@@ -76,6 +77,7 @@ const USAGE = `crosscheck <command>
          (local only: localhost, 127.0.0.1 or [::1]; admin password from CROSSCHECK_ADMIN_PASSWORD)
   drill  --db <file> --policy <file> --policy-sha <sha> [--max-units N]
   verify (--db <file> | --ledger <ledger.jsonl>) (exactly one; the JSONL needs no SQLite file; exit 1 if it fails)
+  log    (--db <file> | --ledger <ledger.jsonl>) (exactly one; the run's timeline, then the entry count and head hash)
   export --db <file> --out <ledger.jsonl>
          (writes every ledger entry as one JSON line; refuses a broken chain; prints the entry count and head hash)
   report --db <file> [--html <file>] [--target <file>]
@@ -193,6 +195,24 @@ const spawnSandboxed: SpawnTirion = (args, env) => {
   return createSandboxedSpawn({ worktree: cd })(args, env);
 };
 
+/** A live run prints each event as it is ledgered; a stub run stays quiet. */
+function openRunLedger(db: string, stub: boolean): Ledger {
+  if (stub) return openLedger(db);
+  const printer = createTimelinePrinter((line) => console.log(line));
+  const ledger = openLedger(db, (event) => printer.print(event));
+  // A resumed run's PRs were opened by an earlier process.
+  for (const { event } of ledger.list({ type: "PR_OPENED" })) printer.remember(event);
+  return ledger;
+}
+
+/** Announces long waits of a live run; `stop` ends the timer. */
+function startHeartbeat(): { heartbeat: Heartbeat; stop: () => void } {
+  const heartbeat = createHeartbeat({ log: (line) => console.log(line), now: () => Date.now() });
+  const timer = setInterval(() => heartbeat.beat(), 15_000);
+  timer.unref();
+  return { heartbeat, stop: () => clearInterval(timer) };
+}
+
 async function run(values: Values): Promise<number> {
   const db = safePath(need(values, "db"));
   const policyPath = safePath(need(values, "policy"));
@@ -209,9 +229,10 @@ async function run(values: Values): Promise<number> {
   // Before anything is opened or recorded: no run starts without Tirion's guard.
   const hooksConfig = writeGuardHooks(dirname(db));
 
-  const ledger = openLedger(db);
+  const ledger = openRunLedger(db, stub);
   const state = openState(db);
   const queue = openUnitQueue(db);
+  const waits = stub ? undefined : startHeartbeat();
   try {
     const now = (): number => Date.now();
     const nowDate = (): Date => new Date();
@@ -312,6 +333,7 @@ async function run(values: Values): Promise<number> {
       ...(tiers ? { tiers } : {}),
       escalate,
       ...(stub ? {} : { lessons: new LessonsMemory(join(dirname(db), "lessons")) }),
+      ...(waits ? { heartbeat: waits.heartbeat } : {}),
       ...(maxUnits !== undefined ? { maxUnits } : {}),
       ...(stopAt !== undefined ? { stopAt } : {}),
       ...(seedSonarRed ? { seedSonarRed } : {}),
@@ -319,6 +341,7 @@ async function run(values: Values): Promise<number> {
     console.log(`run ${result.runId} finished: ${result.reason} ${JSON.stringify(result.counts)}`);
     return 0;
   } finally {
+    waits?.stop();
     queue.close?.();
     state.close();
     ledger.close();
@@ -407,6 +430,20 @@ function existingPath(raw: string, what: string): string {
   const path = safePath(raw);
   if (!existsSync(path)) throw new Error(`no such ${what}: ${path}`);
   return path;
+}
+
+function logCommand(values: Values): number {
+  if ((values.db === undefined) === (values.ledger === undefined)) {
+    throw new Error("log needs exactly one of --db or --ledger");
+  }
+  const rows =
+    values.ledger === undefined
+      ? readLedgerRows(existingPath(need(values, "db"), "db"))
+      : readLedgerJsonl(existingPath(need(values, "ledger"), "ledger file"));
+  for (const line of renderTimeline(toEntries(rows).map((entry) => entry.event))) console.log(line);
+  console.log(`${rows.length} entries`);
+  console.log(`head hash: ${rows.at(-1)?.hash ?? GENESIS_HASH}`);
+  return 0;
 }
 
 function verify(values: Values): number {
@@ -512,6 +549,8 @@ async function main(argv: string[]): Promise<number> {
       return evaluate(values);
     case "verify":
       return verify(values);
+    case "log":
+      return logCommand(values);
     case "export":
       return exportCommand(values);
     case "report": {

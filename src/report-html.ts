@@ -4,6 +4,7 @@
  */
 import { openLedger, type LedgerEvent } from "./ledger.js";
 import {
+  collectCovered,
   collectCrew,
   collectFixups,
   collectLessons,
@@ -261,8 +262,10 @@ export function renderHtmlReport(dbPath: string, target: Target = bundledTarget(
   ]);
   const sleepRows = of("RUN_SLEPT").map((e) => [text(e.at), text(e.until), duration(e.at, e.until), text(e.reason)]);
 
-  const lessonRows = collectLessons(events)
-    .lessons.slice(-MAX_LESSONS)
+  const { lessons, failureInjections } = collectLessons(events);
+  const coveredRows = collectCovered(events).map((c) => [unitCell(c.unitId), text(c.spec), text(c.title)]);
+  const lessonRows = lessons
+    .slice(-MAX_LESSONS)
     .reverse()
     .map(({ event, recalls }) => [text(event.lesson?.text), unitCell(event.unitId), text(event.at), String(recalls)]);
 
@@ -335,6 +338,7 @@ ${section(
     DASH,
   ),
 )}
+${section("Already covered", table(["Unit", "Spec", "Test"], coveredRows, "None recorded."))}
 ${section(
   "Sonar fix-ups (red → green)",
   table(["PR", "Unit", "From → head", "Issue rules", "Outcome"], fixupRows, NO_FIXUPS),
@@ -359,7 +363,11 @@ ${section(
   "<h3>Slept through cooldowns</h3>",
   table(["From", "Until", "Duration", "Reason"], sleepRows, "None recorded."),
 )}
-${section("Lessons learned", table(["Lesson", "Unit", "Recorded", "Recalls that injected it"], lessonRows, "None recorded."))}
+${section(
+  "Lessons learned",
+  `<p>Prompts that received a failure lesson: ${failureInjections}</p>`,
+  table(["Lesson", "Unit", "Recorded", "Recalls that injected it"], lessonRows, "None recorded."),
+)}
 ${section("Needs you", table(["What", "Subject", "Detail"], needs, "Nothing needs you."))}
 </body>
 </html>
