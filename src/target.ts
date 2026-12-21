@@ -48,7 +48,7 @@ const SONAR_PROJECT = /^[A-Za-z0-9._:-]+$/;
 /** A branch name that is safe as a `git` and `gh` argument. */
 export const isSafeBranchName = (branch: string): boolean => BRANCH.test(branch) && !branch.includes("..");
 
-const isRepo = (repo: string): boolean => REPO.test(repo) && !/\/\.{1,2}$|\.git$/i.test(repo);
+const isRepo = (repo: string): boolean => REPO.test(repo) && !/(?:\/\.{1,2}|\.git)$/i.test(repo);
 
 /** Whether a git remote URL names `repo`: the whole `owner/name`, not a prefix or a substring of it. */
 export function isRemoteOf(url: string, repo: string): boolean {
@@ -93,7 +93,7 @@ export function parseTarget(value: unknown): Target {
     baseBranch: checked(
       record,
       "baseBranch",
-      (branch) => isSafeBranchName(branch) && !/\/\/|(\/|\.|\.lock)$/.test(branch),
+      (branch) => isSafeBranchName(branch) && !branch.includes("//") && !/(?:[/.]|\.lock)$/.test(branch),
       "a safe branch name",
     ),
     sonarProject: checked(record, "sonarProject", (key) => SONAR_PROJECT.test(key), "a SonarQube project key"),
