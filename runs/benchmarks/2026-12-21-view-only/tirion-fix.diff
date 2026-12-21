@@ -1,0 +1,16 @@
+diff --git a/src/permissions/website.ts b/src/permissions/website.ts
+index ddceb39..4231940 100644
+--- a/src/permissions/website.ts
++++ b/src/permissions/website.ts
+@@ -157,6 +157,11 @@ export async function canUpdateWebsite({ user }: Auth, websiteId: string) {
+     return true;
+   }
+ 
++  // Neither ownership nor a team role overrides a globally view-only user.
++  if (!hasPermission(user.role, PERMISSIONS.websiteUpdate)) {
++    return false;
++  }
++
+   const website = await getWebsite(websiteId);
+ 
+   if (!website) {
