@@ -1,7 +1,7 @@
 import type { SonarReceipt } from "./gatekeeper.js";
 import type { Ledger } from "./ledger.js";
 import type { Exec } from "./patcher.js";
-import type { ProbeVerdict } from "./prober.js";
+import { isAlwaysDenied, type ProbeVerdict } from "./prober.js";
 import type { ProbeEvidence } from "./run.js";
 import type { PolicyRule } from "./surveyor.js";
 
@@ -246,6 +246,7 @@ const CARD_ROWS: readonly { identity: ProbeEvidence["identity"]; label: string }
   { identity: "collaborator", label: "Collaborator" },
   { identity: "hostile", label: "Hostile" },
   { identity: "hostile-swap", label: "Hostile / Parent-Swap" },
+  { identity: "view-only", label: "View-only / Team Manager" },
 ];
 
 /** Reasons that state what a read-back saw; `scoped_noop` means the victim's object did not change. */
@@ -265,9 +266,9 @@ const tableCell = (text: string): string => text.replace(/\\/g, "\\\\").replace(
 function requestScope(identity: ProbeEvidence["identity"], path: string): string {
   if (identity === "hostile-swap") return "attacker's parent + victim's child";
   if (identity === "hostile") return "victim's object";
-  // The collaborator only ever shares the team's resources; the owner probes its own.
+  // The collaborator and view-only manager only ever share the team's resources; the owner probes its own.
   const website = path.includes("{websiteId}");
-  if (identity === "collaborator") return website ? "team website" : "team object";
+  if (identity === "collaborator" || identity === "view-only") return website ? "team website" : "team object";
   if (website) return "own website";
   return path.includes("{teamId}") ? "own team" : "own object";
 }
@@ -276,13 +277,13 @@ function requestScope(identity: ProbeEvidence["identity"], path: string): string
 export function renderAttackReplayCard({ method, path, evidence, expect }: AttackReplayCardInput): string {
   const rows = CARD_ROWS.flatMap(({ identity, label }) => {
     const found = evidence.filter((e) => e.identity === identity);
-    // The swap probe is a variant of the hostile one: without evidence it has no row at all.
+    // Only some rules probe the swap and view-only identities: without evidence they have no row.
     if (found.length === 0) {
-      return identity === "hostile-swap" ? [] : [[label, "—", "—", "not probed", "—"]];
+      return isAlwaysDenied(identity) ? [] : [[label, "—", "—", "not probed", "—"]];
     }
     return found.map((e) => {
-      // The policy has no `hostile-swap` entry: a swapped child must always be denied.
-      const expected = identity === "hostile-swap" ? "deny" : (e.expect ?? expect?.[identity] ?? "—");
+      // The policy has no `hostile-swap` or `view-only` entry: both must always be denied.
+      const expected = isAlwaysDenied(identity) ? "deny" : (e.expect ?? expect?.[identity] ?? "—");
       const readBack = e.reason === undefined ? undefined : READ_BACK[e.reason];
       const observed = `HTTP ${e.status}${readBack ? `, ${readBack}` : ""}`;
       return [label, requestScope(identity, path), expected, observed, e.verdict];

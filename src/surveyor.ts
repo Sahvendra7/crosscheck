@@ -49,6 +49,11 @@ export interface PolicyRule {
    * expectation is always deny.
    */
   swap?: true;
+  /**
+   * Also probed as `view-only`: a team manager whose GLOBAL role is `view-only`. The expectation is
+   * always deny. Set only when the survey asks for it (`--view-only`).
+   */
+  viewOnly?: true;
 }
 
 /** A reviewed correction to one rule's expectations, as in `policy-overrides.json`. */
@@ -256,11 +261,35 @@ function applyOverrides(rules: PolicyRule[], overrides: readonly PolicyOverride[
   return [...byId.values()];
 }
 
+export interface PolicyOptions {
+  /** Mark the rules to probe as `view-only`; off by default, so the policy bytes stay as registered. */
+  viewOnly?: boolean;
+}
+
+/** A write a team role could grant, which the GLOBAL `view-only` role does not declare. */
+function deniesViewOnly(rule: PolicyRule, roleTable: RoleTable): boolean {
+  if (rule.action === "view" || rule.class !== "owner") return false;
+  if (rule.expect.collaborator !== "allow" && rule.resource !== "team") return false;
+  const kind = rule.inheritsFrom === "entity" ? "website" : rule.resource;
+  // A target without the role has nobody to probe as.
+  return roleTable["view-only"] !== undefined && !roleHas(roleTable, "view-only", `${kind}:${rule.action}`);
+}
+
+/** The extra probes a rule gets. Only a rule that denies the hostile gets the swap probe. */
+function markProbes(rule: PolicyRule, roleTable: RoleTable, viewOnly: boolean): PolicyRule {
+  return {
+    ...rule,
+    ...(rule.expect.hostile === "deny" && isSwapProbeable(rule.path) ? { swap: true as const } : {}),
+    ...(viewOnly && deniesViewOnly(rule, roleTable) ? { viewOnly: true as const } : {}),
+  };
+}
+
 export function buildPolicy(
   ops: SurveyedOperation[],
   roleTable: RoleTable,
   generatedFrom?: { spec: string; roles: string },
   overrides: readonly PolicyOverride[] = [],
+  { viewOnly = false }: PolicyOptions = {},
 ): Policy {
   const rules: PolicyRule[] = ops.map((op) => {
     const base = {
@@ -329,10 +358,8 @@ export function buildPolicy(
       ...(inherited ? { inheritsFrom: "entity" as const } : {}),
     };
   });
-  // Decided after the overrides: only a rule that denies the hostile gets the swap probe.
-  const marked = applyOverrides(rules, overrides).map((rule) =>
-    rule.expect.hostile === "deny" && isSwapProbeable(rule.path) ? { ...rule, swap: true as const } : rule,
-  );
+  // Decided after the overrides, which change what a rule expects.
+  const marked = applyOverrides(rules, overrides).map((rule) => markProbes(rule, roleTable, viewOnly));
   return {
     version: 1,
     generatedFrom: generatedFrom ?? { spec: "", roles: sha256(canonicalJson(roleTable)) },
@@ -345,6 +372,7 @@ export function surveyTarget(
   specText: string,
   constantsText: string,
   overrides: readonly PolicyOverride[] = [],
+  options: PolicyOptions = {},
 ): Policy {
   const spec = JSON.parse(specText) as OpenApiSpec;
   const roleTable = parseRoleTable(constantsText);
@@ -353,6 +381,7 @@ export function surveyTarget(
     roleTable,
     { spec: sha256(specText), roles: sha256(canonicalJson(roleTable)) },
     overrides,
+    options,
   );
 }
 
@@ -362,11 +391,12 @@ function loadPolicyOverrides(specPath: string): PolicyOverride[] {
   return existsSync(path) ? (JSON.parse(readFileSync(path, "utf8")) as PolicyOverride[]) : [];
 }
 
-export function surveyFiles(specPath: string, constantsPath: string): Policy {
+export function surveyFiles(specPath: string, constantsPath: string, options: PolicyOptions = {}): Policy {
   return surveyTarget(
     readFileSync(specPath, "utf8"),
     readFileSync(constantsPath, "utf8"),
     loadPolicyOverrides(specPath),
+    options,
   );
 }
 
@@ -404,6 +434,11 @@ export function openUnitQueue(databasePath: string, now?: () => number): WorkQue
   });
 }
 
+/** What one unit's regression test pins: the hostile denial, the parent swap or the view-only denial. */
+export const ASPECTS = ["hostile", "swap", "view-only"] as const;
+
+export type Aspect = (typeof ASPECTS)[number];
+
 export interface QueueUnitsInput {
   policy: Policy;
   ledger: Ledger;
@@ -411,6 +446,8 @@ export interface QueueUnitsInput {
   now?: () => Date;
   /** Queue only these unit ids. An id that matches no unit is an error and nothing is queued. */
   only?: readonly string[];
+  /** One unit per rule and aspect, queued in this order. */
+  aspects?: readonly Aspect[];
 }
 
 export interface QueueCounts {
@@ -424,31 +461,52 @@ export interface QueueCounts {
 const isEscalated = ({ expect: e }: PolicyRule): boolean =>
   e.owner === "escalate" || e.collaborator === "escalate" || e.hostile === "escalate";
 
-const testUnitId = (rule: PolicyRule): string => `test:${rule.id}`;
+const ASPECT_UNITS: Record<Aspect, { prefix: string; applies: (rule: PolicyRule) => boolean }> = {
+  hostile: { prefix: "test", applies: () => true },
+  swap: { prefix: "swap", applies: (rule) => rule.swap === true },
+  "view-only": { prefix: "view-only", applies: (rule) => rule.viewOnly === true },
+};
 
-/** Enqueue one test unit per rule. Escalated rules are counted, never queued. */
-export function queueUnits({ policy, ledger, queue, now = () => new Date(), only }: QueueUnitsInput): QueueCounts {
-  const counts: QueueCounts = { queued: 0, deduped: 0, escalated: 0 };
+interface Unit {
+  id: string;
+  rule: PolicyRule;
+  aspect: Aspect;
+}
+
+function unitsFor(rules: readonly PolicyRule[], aspects: readonly Aspect[]): Unit[] {
+  return [...new Set(aspects)].flatMap((aspect) => {
+    const { prefix, applies } = ASPECT_UNITS[aspect];
+    return rules.filter(applies).map((rule) => ({ id: `${prefix}:${rule.id}`, rule, aspect }));
+  });
+}
+
+/** Enqueue one test unit per rule and aspect. Escalated rules are counted, never queued. */
+export function queueUnits(input: QueueUnitsInput): QueueCounts {
+  const { policy, ledger, queue, now = () => new Date(), only, aspects = ["hostile"] } = input;
+  const escalated = policy.rules.filter(isEscalated).length;
+  const counts: QueueCounts = { queued: 0, deduped: 0, escalated };
+  const units = unitsFor(
+    policy.rules.filter((rule) => !isEscalated(rule)),
+    aspects,
+  );
   const wanted = only ? new Set(only) : undefined;
   if (wanted) {
-    const units = new Set(policy.rules.filter((rule) => !isEscalated(rule)).map(testUnitId));
-    const unknown = [...wanted].filter((id) => !units.has(id));
+    const ids = new Set(units.map((unit) => unit.id));
+    const unknown = [...wanted].filter((id) => !ids.has(id));
     if (unknown.length > 0) throw new Error(`--only matches no unit: ${unknown.join(", ")}`);
     counts.skipped = 0;
   }
-  for (const rule of policy.rules) {
-    if (isEscalated(rule)) {
-      counts.escalated++;
-      continue;
-    }
-    if (wanted && !wanted.has(testUnitId(rule))) {
+  for (const { id, rule, aspect } of units) {
+    if (wanted && !wanted.has(id)) {
       counts.skipped = (counts.skipped ?? 0) + 1;
       continue;
     }
+    // A hostile unit keeps its original shape, so re-surveying an existing queue still dedups.
+    const extra: { aspect?: Aspect } = aspect === "hostile" ? {} : { aspect };
     const { item, deduped } = queue.enqueue({
-      idempotencyKey: testUnitId(rule),
+      idempotencyKey: id,
       kind: "test",
-      payload: { ruleId: rule.id, resource: rule.resource, action: rule.action },
+      payload: { ruleId: rule.id, resource: rule.resource, action: rule.action, ...extra },
     });
     if (deduped) {
       counts.deduped++;
@@ -459,7 +517,7 @@ export function queueUnits({ policy, ledger, queue, now = () => new Date(), only
       type: "UNIT_QUEUED",
       at: now().toISOString(),
       unitId: item.idempotencyKey,
-      detail: { kind: "test", ruleId: rule.id, queueItemId: item.id },
+      detail: { kind: "test", ruleId: rule.id, queueItemId: item.id, ...extra },
     });
   }
   return counts;

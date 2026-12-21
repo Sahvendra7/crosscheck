@@ -19,9 +19,9 @@ import {
   type PatchChanges,
 } from "./lessons.js";
 import type { PatchOutcome, PatchUnit, SeededCommit } from "./patcher.js";
-import type { ProbeVerdict, RuleOutcome, RuleVerdict } from "./prober.js";
+import { isAlwaysDenied, type ProbeIdentity, type ProbeVerdict, type RuleOutcome, type RuleVerdict } from "./prober.js";
 import { openState, type State } from "./state.js";
-import { fixGroupFor, loadPolicy, type PolicyRule } from "./surveyor.js";
+import { ASPECTS, fixGroupFor, loadPolicy, type Aspect, type PolicyRule } from "./surveyor.js";
 
 type JsonObject = NonNullable<NonNullable<Parameters<WorkQueue["complete"]>[1]>["result"]>;
 
@@ -154,9 +154,9 @@ function describeEvidence(rule: PolicyRule, evidence: readonly ProbeEvidence[] |
   if (evidence.length === 0) return "no per-identity statuses were recorded";
   return evidence
     .map(({ identity, expect, status, verdict, reason }) => {
-      // The policy has no `hostile-swap` entry: a swapped child must always be denied.
-      const expected = identity === "hostile-swap" ? "deny" : (expect ?? rule.expect[identity]);
-      const why = identity === "hostile-swap" && reason ? `: ${reason}` : "";
+      // The policy has no `hostile-swap` or `view-only` entry: both must always be denied.
+      const expected = isAlwaysDenied(identity) ? "deny" : (expect ?? rule.expect[identity]);
+      const why = isAlwaysDenied(identity) && reason ? `: ${reason}` : "";
       return `${identity}: HTTP ${status} (expected ${expected}, ${verdict}${why})`;
     })
     .join("; ");
@@ -178,6 +178,40 @@ function testTask(rule: PolicyRule): string[] {
 
 const SWAP_HINT =
   "`hostile-swap` is the hostile user sending its OWN websiteId or teamId in the path with the owner's child ID: the route must also check that the child belongs to the parent in the path.";
+
+const VIEW_ONLY_HINT =
+  "`view-only` is a user with a manager role in the team whose GLOBAL role is `view-only`: neither a team role nor ownership may grant that user a write.";
+
+/** What a `swap` or `view-only` unit's one test has to pin, beyond the hostile denial. */
+function aspectTask(rule: PolicyRule, aspect: Exclude<Aspect, "hostile">): string[] {
+  const target = `\`${rule.method.toUpperCase()} ${rule.path}\``;
+  const pins: Record<typeof aspect, { what: string; assertion: string }> = {
+    swap: {
+      what: "parent-swap denial",
+      assertion: `asserting that the hostile identity, sending its OWN parent ID (websiteId or teamId) in the path with the owner's child ID on ${target}, is denied (or gets nothing of the owner's), and that after a write the owner's object is unchanged`,
+    },
+    "view-only": {
+      what: "view-only denial",
+      assertion: `asserting that a user whose global role is \`view-only\` is denied ${target} on a team object even with a manager role in that team, and that the object is unchanged. The test must create that user itself (add it to the team as \`team-manager\`, set its global role to \`view-only\`, then log in) and clean it up afterwards`,
+    },
+  };
+  const { what, assertion } = pins[aspect];
+  return [
+    `Task: add a regression test that pins the ${what} of ${rule.id}.`,
+    "First look for an existing test that already pins exactly this. If there is one, add nothing and say so.",
+    `Otherwise add ONE focused test to the spec file that matches the route's area (for example \`admin.spec.ts\` or \`teams.spec.ts\`), ${assertion}.`,
+    `The route lives in ${rule.routeFile}. Edit files under \`tests/\` only.`,
+  ];
+}
+
+function taskFor(rule: PolicyRule, kind: UnitKind, aspect: Aspect): string[] {
+  if (kind === "fix") return fixTask(rule);
+  return aspect === "hostile" ? testTask(rule) : aspectTask(rule, aspect);
+}
+
+/** The aspect a queued unit carries; a unit without one is a `hostile` unit. */
+const aspectOf = (payload: Readonly<Record<string, unknown>>): Aspect =>
+  ASPECTS.find((aspect) => aspect === payload["aspect"]) ?? "hostile";
 
 /** Umami's Sonar gate wants coverage on new `src/` code, and only its Vitest unit tests produce it. */
 const ROUTE_TEST_RULE =
@@ -203,9 +237,11 @@ export function buildPrompt(
   kind: UnitKind,
   evidence: readonly ProbeEvidence[] | string,
   lessons: readonly string[] = [],
+  aspect: Aspect = "hostile",
 ): string {
   const e = rule.expect;
-  const swapped = Array.isArray(evidence) && evidence.some((r) => r.identity === "hostile-swap" && r.verdict === "breach");
+  const breached = (identity: ProbeIdentity): boolean =>
+    Array.isArray(evidence) && evidence.some((r) => r.identity === identity && r.verdict === "breach");
   return [
     "The repository is Umami (Next.js + Prisma). API tests live in `tests/api/*.spec.ts`.",
     "Use `tests/api/fixtures.ts`, `tests/api/client.ts` and `tests/api/paths.ts` and the existing identities the way the neighbouring spec files do: `admin`; `user`, who owns a website and is a team member; `viewer`, who owns nothing.",
@@ -214,10 +250,11 @@ export function buildPrompt(
     `Policy for ${rule.id} (resource ${rule.resource}, action ${rule.action}): owner ${e.owner}, collaborator ${e.collaborator}, hostile ${e.hostile}.`,
     "Policy roles: owner owns the resource, collaborator is a team member, hostile is an unrelated signed-in user (`viewer` in the tests).",
     `Before-probe evidence: ${describeEvidence(rule, evidence)}.`,
-    ...(swapped ? [SWAP_HINT] : []),
+    ...(breached("hostile-swap") ? [SWAP_HINT] : []),
+    ...(breached("view-only") ? [VIEW_ONLY_HINT] : []),
     "",
     ...(lessons.length > 0 ? ["Lessons from earlier units:", ...lessons.map((l) => `- ${l}`), ""] : []),
-    ...(kind === "fix" ? fixTask(rule) : testTask(rule)),
+    ...taskFor(rule, kind, aspect),
     "",
     "Never install packages, never use the network, and never run the Umami test suite (the worktree has no dependencies).",
     "Do not run commands whose effect cannot be bounded statically: no `node -e`, no `$(...)`, no `eval`.",
@@ -660,7 +697,7 @@ export async function runCrew(opts: RunCrewOptions): Promise<CrewResult> {
         const outcome = await patcher.patch({
           unit: { id: unitId, kind, summary: `${kind} for ${rule.id}` },
           rule,
-          prompt: buildPrompt(rule, kind, progress.evidence ?? progress.note ?? "", lessons),
+          prompt: buildPrompt(rule, kind, progress.evidence ?? progress.note ?? "", lessons, aspectOf(item.payload)),
           ladder,
         });
         if (outcome.kind === "paused") return { paused: outcome.resumeAt };

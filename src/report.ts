@@ -39,13 +39,16 @@ export function ladderOverrides(events: readonly LedgerEvent[]): { runId: string
 /** One line per distinct breach; a repeated probe with the same result is counted once. */
 export function distinctBreaches(events: readonly LedgerEvent[], stubUnits: ReadonlySet<string>): string[] {
   const lines = new Set<string>();
+  // A probe is ledgered under `test:<rule>` whichever aspect's unit sent it, so stubs are matched by rule.
+  const ruleOf = (unitId: string): string => unitId.slice(unitId.indexOf(":") + 1);
+  const stubRules = new Set([...stubUnits].map(ruleOf));
   for (const probe of events) {
     if (probe.type !== "PROBE_RESULT" || probe.verdict !== "breach") continue;
     const d = probe.detail ?? {};
     const base = `${code(String(d["ruleId"] ?? probe.unitId))} as ${String(d["identity"] ?? "?")}: status ${String(d["status"] ?? "?")}${
       d["reason"] ? ` (${String(d["reason"])})` : ""
     }`;
-    lines.add(`${base}${stubUnits.has(probe.unitId) ? " (stub)" : ""}`);
+    lines.add(`${base}${stubRules.has(ruleOf(probe.unitId)) ? " (stub)" : ""}`);
   }
   return [...lines];
 }

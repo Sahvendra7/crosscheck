@@ -30,7 +30,15 @@ import {
   createStubSpawn,
   createStubTestRunner,
 } from "./stubs.js";
-import { openUnitQueue, queueUnits, surveyFiles, writePolicy, type OpenApiSpec } from "./surveyor.js";
+import {
+  ASPECTS,
+  openUnitQueue,
+  queueUnits,
+  surveyFiles,
+  writePolicy,
+  type Aspect,
+  type OpenApiSpec,
+} from "./surveyor.js";
 import { verifyExport, verifyRun } from "./verify.js";
 import {
   DEFAULT_REPO_DIR,
@@ -44,7 +52,10 @@ import {
 
 const USAGE = `crosscheck <command>
   survey --spec <openapi.json> --roles <constants.ts> --out <dir> [--db <file>] [--only <unitId>]...
+         [--view-only] [--aspect hostile|swap|view-only]...
          (--only queues just the named units, e.g. "test:GET /api/websites/{websiteId}")
+         (--view-only also probes writes as a team manager whose global role is view-only)
+         (--aspect: one unit per rule and aspect, in the order given; default hostile; view-only implies --view-only)
   run    --db <file> --policy <file> --policy-sha <sha> [--stub-tirion] [--max-units N]
          [--stop-at <iso time>] [--repo <fork checkout>] [--lock <path>]... [--umami-url <url>] [--sonar-project <key>]
          [--spec <openapi.json>] (live probes build valid requests from the spec)
@@ -85,6 +96,8 @@ const OPTIONS = {
   lock: { type: "string", multiple: true },
   rule: { type: "string", multiple: true },
   only: { type: "string", multiple: true },
+  aspect: { type: "string", multiple: true },
+  "view-only": { type: "boolean" },
   limit: { type: "string" },
   "admin-user": { type: "string" },
   "umami-url": { type: "string" },
@@ -126,18 +139,28 @@ function readSpec(path: string): OpenApiSpec {
   return JSON.parse(readFileSync(safePath(path), "utf8")) as OpenApiSpec;
 }
 
+function parseAspects(values: Values): Aspect[] {
+  return (values.aspect ?? ["hostile"]).map((name) => {
+    const aspect = ASPECTS.find((known) => known === name);
+    if (!aspect) throw new Error(`--aspect must be one of ${ASPECTS.join(", ")}, got "${name}"`);
+    return aspect;
+  });
+}
+
 function survey(values: Values): number {
   const out = safePath(need(values, "out"));
   const spec = safePath(need(values, "spec"));
   const roles = safePath(need(values, "roles"));
   const db = safePath(values.db ?? join(out, "crosscheck.db"));
+  const aspects = parseAspects(values);
+  const viewOnly = values["view-only"] === true || aspects.includes("view-only");
   mkdirSync(out, { recursive: true });
-  const policy = surveyFiles(spec, roles);
+  const policy = surveyFiles(spec, roles, { viewOnly });
   const sha = writePolicy(policy, join(out, "policy.json"));
   const ledger = openLedger(db);
   const queue = openUnitQueue(db);
   try {
-    const counts = queueUnits({ policy, ledger, queue, ...(values.only ? { only: values.only } : {}) });
+    const counts = queueUnits({ policy, ledger, queue, aspects, ...(values.only ? { only: values.only } : {}) });
     console.log(`policy: ${join(out, "policy.json")}`);
     console.log(`policy sha256: ${sha}`);
     console.log(`db: ${db}`);
@@ -214,8 +237,8 @@ async function run(values: Values): Promise<number> {
         prober: createCrewProber({
           client,
           ledger,
-          seed: async () => {
-            const seeded = await seedIdentities(client, { adminUser, adminPassword });
+          seed: async ({ viewOnly }) => {
+            const seeded = await seedIdentities(client, { adminUser, adminPassword, viewOnly });
             return spec ? seedChildren(client, seeded, spec, { overrides }) : seeded;
           },
           ...(spec ? { spec, overrides } : {}),

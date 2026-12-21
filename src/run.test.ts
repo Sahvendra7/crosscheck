@@ -231,6 +231,33 @@ describe("runCrew", () => {
     expect(verifyRun(db).ok).toBe(true);
   });
 
+  it("tells each queued aspect unit what its test has to pin, and keeps the hostile prompt", async () => {
+    const policy: Policy = {
+      version: 1,
+      generatedFrom: { spec: "s", roles: "r" },
+      rules: [{ ...RULE_A, swap: true, viewOnly: true }],
+    };
+    policySha = writePolicy(policy, policyPath);
+    queueUnits({ policy, ledger, queue, now: () => new Date(clock), aspects: ["hostile", "swap", "view-only"] });
+    await runCrew(options());
+
+    const byUnit = Object.fromEntries(patches.map((id, i) => [id, prompts[i] as string]));
+    expect(Object.keys(byUnit).sort()).toEqual([`swap:${RULE_A.id}`, `test:${RULE_A.id}`, `view-only:${RULE_A.id}`]);
+    expect(byUnit[`test:${RULE_A.id}`]).toBe(buildPrompt(RULE_A, "test", []).replace(/Before-probe evidence: [^\n]*/, "Before-probe evidence: no per-identity statuses were recorded."));
+    expect(byUnit[`swap:${RULE_A.id}`]).toContain("pins the parent-swap denial");
+    expect(byUnit[`view-only:${RULE_A.id}`]).toContain("pins the view-only denial");
+  });
+
+  it("turns an aspect unit whose rule breaches into a fix, as for a hostile unit", async () => {
+    verdicts[RULE_A.id] = "breach";
+    const policy: Policy = { version: 1, generatedFrom: { spec: "s", roles: "r" }, rules: [{ ...RULE_A, viewOnly: true }] };
+    policySha = writePolicy(policy, policyPath);
+    queueUnits({ policy, ledger, queue, now: () => new Date(clock), aspects: ["view-only"] });
+    await runCrew(options());
+    expect(prompts[0]).toContain("a cross-user authorization gap was proven");
+    expect(probes.map((p) => p.phase)).toEqual(["before", "after"]);
+  });
+
   it("states the test run in the PR body", async () => {
     seed([RULE_A]);
     patchScript = () => ({

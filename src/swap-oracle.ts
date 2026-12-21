@@ -23,7 +23,7 @@ export function shapeOf(body: unknown): string {
 }
 
 /** Nothing but nulls, blanks, zeros and containers of those. */
-function isEmptyBody(body: unknown): boolean {
+export function isEmptyBody(body: unknown): boolean {
   if (body !== null && typeof body === "object") return Object.values(body).every(isEmptyBody);
   return body === null || body === undefined || body === "" || body === 0 || body === false;
 }

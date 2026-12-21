@@ -408,6 +408,45 @@ describe("fixGroupFor", () => {
   });
 });
 
+describe("viewOnly marks", () => {
+  const marked = (rules: ReturnType<typeof surveyTarget>["rules"]) => rules.filter((r) => r.viewOnly).map((r) => r.id);
+  const survey = () => surveyFiles(SPEC, CONSTANTS, { viewOnly: true });
+
+  it("are off unless asked for", () => {
+    expect(marked(surveyFiles(SPEC, CONSTANTS).rules)).toEqual([]);
+  });
+
+  it("are exactly the owner-class writes a team role could allow, and change nothing else", () => {
+    const { rules } = survey();
+    for (const r of rules) {
+      const teamCould = r.expect.collaborator === "allow" || r.resource === "team";
+      expect(r.viewOnly).toBe(r.class === "owner" && r.action !== "view" && teamCould ? true : undefined);
+    }
+    expect(marked(rules)).toEqual(
+      expect.arrayContaining([
+        "POST /api/websites/{websiteId}",
+        "DELETE /api/websites/{websiteId}",
+        "POST /api/teams/{teamId}",
+        "DELETE /api/teams/{teamId}/users/{userId}",
+        "DELETE /api/share/id/{shareId}",
+      ]),
+    );
+    expect(rules.map(({ viewOnly: _viewOnly, ...rest }) => rest)).toEqual(surveyFiles(SPEC, CONSTANTS).rules);
+  });
+
+  it("follow ROLE_PERMISSIONS: a view-only role holding the permission is not probed", () => {
+    const site = op({ method: "DELETE", action: "delete" });
+    const table = { user: ["website:delete"], "team-member": ["website:delete"] };
+    const build = (viewOnlyRole: Record<string, string[]>) =>
+      buildPolicy([site], { ...table, ...viewOnlyRole }, undefined, [], { viewOnly: true }).rules[0]!.viewOnly;
+    expect(build({ "view-only": [] })).toBe(true);
+    expect(build({ "view-only": ["website:delete"] })).toBeUndefined();
+    expect(build({ "view-only": ["all"] })).toBeUndefined();
+    // No such role in the target: nobody to probe as.
+    expect(build({})).toBeUndefined();
+  });
+});
+
 describe("queueUnits", () => {
   let dir: string;
   let ledger: Ledger;
@@ -452,6 +491,31 @@ describe("queueUnits", () => {
     expect(queue.size()).toBe(2);
     const queued = ledger.list({ type: "UNIT_QUEUED" }).map((e) => (e.event as { unitId: string }).unitId);
     expect(queued.sort()).toEqual([...only].sort());
+    queue.close?.();
+  });
+
+  it("queues one unit per marked rule and aspect, in the order the aspects were given", () => {
+    const policy = surveyTarget(specText, constantsText, [], { viewOnly: true });
+    const queue = openUnitQueue(join(dir, "queue.db"));
+    const swaps = policy.rules.filter((r) => r.swap).map((r) => `swap:${r.id}`);
+    const readOnly = policy.rules.filter((r) => r.viewOnly).map((r) => `view-only:${r.id}`);
+    const counts = queueUnits({ policy, ledger, queue, aspects: ["view-only", "swap", "view-only"] });
+    expect(counts).toEqual({ queued: readOnly.length + swaps.length, deduped: 0, escalated: 13 });
+    const events = ledger.list({ type: "UNIT_QUEUED" }).map((e) => e.event);
+    expect(events.map((e) => (e as { unitId: string }).unitId)).toEqual([...readOnly, ...swaps]);
+    expect(events[0]).toMatchObject({ detail: { kind: "test", aspect: "view-only" } });
+    const items = queue.list({ state: "queued" });
+    expect(items.every((item) => item.kind === "test")).toBe(true);
+    expect(new Set(items.map((item) => item.payload["aspect"]))).toEqual(new Set(["view-only", "swap"]));
+    queue.close?.();
+  });
+
+  it("keeps --only working with aspect unit ids", () => {
+    const policy = surveyTarget(specText, constantsText, [], { viewOnly: true });
+    const queue = openUnitQueue(join(dir, "queue.db"));
+    const only = ["view-only:DELETE /api/websites/{websiteId}"];
+    expect(queueUnits({ policy, ledger, queue, only, aspects: ["view-only"] })).toMatchObject({ queued: 1 });
+    expect(() => queueUnits({ policy, ledger, queue, only, aspects: ["swap"] })).toThrow(/matches no unit/);
     queue.close?.();
   });
 

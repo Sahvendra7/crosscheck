@@ -25,13 +25,17 @@ describe("crosscheck survey --only", () => {
 
   /** Importing the CLI runs it; it reports the outcome through `process.exitCode`. */
   async function survey(out: string, ...only: string[]) {
+    return surveyWith(out, only.flatMap((id) => ["--only", id]));
+  }
+
+  async function surveyWith(out: string, flags: string[]) {
     const lines: string[] = [];
     vi.spyOn(console, "log").mockImplementation((line: string) => void lines.push(line));
     vi.spyOn(console, "error").mockImplementation((line: string) => void lines.push(line));
     process.argv = [
       "node", "crosscheck", "survey", "--spec", "fixtures/umami/openapi.json",
       "--roles", "fixtures/umami/constants.ts", "--out", join(dir, out),
-      ...only.flatMap((id) => ["--only", id]),
+      ...flags,
     ];
     process.exitCode = undefined;
     vi.resetModules();
@@ -202,6 +206,29 @@ describe("crosscheck survey --only", () => {
     } finally {
       vi.doUnmock("./doctor.js");
     }
+  });
+
+  it("marks viewOnly only for --view-only or --aspect view-only, and queues the aspect's units", async () => {
+    const sha = async (out: string, ...flags: string[]) => {
+      const res = await surveyWith(out, flags);
+      expect(res.code).toBe(0);
+      return { sha: res.lines.find((l) => l.startsWith("policy sha256: ")), lines: res.lines };
+    };
+    const plain = await sha("plain");
+    expect(plain.sha).toBe("policy sha256: 08057f090755c5995500456ec68bf8718f1c16283e4471941f399d4c66961e19");
+    expect((await sha("swap", "--aspect", "swap")).sha).toBe(plain.sha);
+    const flagged = await sha("flag", "--view-only");
+    expect(flagged.sha).not.toBe(plain.sha);
+    expect(flagged.lines).toContain("units: 134 queued, 0 already queued, 13 escalated");
+    const only = "view-only:DELETE /api/websites/{websiteId}";
+    const aspect = await sha("aspect", "--aspect", "view-only", "--only", only);
+    expect(aspect.sha).toBe(flagged.sha);
+    expect(aspect.lines).toContain("units: 1 queued, 0 already queued, 13 escalated");
+  });
+
+  it("refuses an unknown --aspect", async () => {
+    const res = await surveyWith("bad", ["--aspect", "nope"]);
+    expect(res).toEqual({ code: 1, lines: ['--aspect must be one of hostile, swap, view-only, got "nope"'] });
   });
 
   it("fails on an id that matches no unit, and says nothing about skips without --only", async () => {

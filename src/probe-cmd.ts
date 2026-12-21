@@ -2,7 +2,14 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import type { Ledger } from "./ledger.js";
 import type { ProbeOverrides } from "./probe-request.js";
-import { probeRule, seedIdentities, type HttpClient, type RuleOutcome, type RuleVerdict } from "./prober.js";
+import {
+  isAlwaysDenied,
+  probeRule,
+  seedIdentities,
+  type HttpClient,
+  type RuleOutcome,
+  type RuleVerdict,
+} from "./prober.js";
 import { formatSeedReport, seedChildren } from "./seed-children.js";
 import { loadPolicy, type Action, type OpenApiSpec } from "./surveyor.js";
 
@@ -80,13 +87,16 @@ function writeEvidence(path: string, summary: ProbeSummary): void {
   writeFileSync(path, `${JSON.stringify(evidence, null, 2)}\n`);
 }
 
-/** `identity=status`; a swap probe also says why, since its status alone does not. */
+/** `identity=status`; a swap or view-only probe also says why, since its status alone does not. */
 function describeResult({ identity, status, reason }: RuleOutcome["results"][number]): string {
-  const why = identity === "hostile-swap" && reason ? `(${reason})` : "";
+  const why = isAlwaysDenied(identity) && reason ? `(${reason})` : "";
   return `${identity}=${status}${why}`;
 }
 
-/** Local-only live probe: seeds three identities, probes the selected rules, prints one line per rule. */
+/**
+ * Local-only live probe: seeds three identities (and `view-only` if a selected rule asks for it),
+ * probes the selected rules, prints one line per rule.
+ */
 export async function runProbeCommand(opts: ProbeCommandOptions): Promise<ProbeSummary> {
   assertLocalUrl(opts.umamiUrl);
   const policy = loadPolicy(opts.policyPath, opts.policySha);
@@ -107,8 +117,10 @@ export async function runProbeCommand(opts: ProbeCommandOptions): Promise<ProbeS
   if (opts.limit !== undefined) rules = rules.slice(0, opts.limit);
 
   const overrides = opts.overrides ? { overrides: opts.overrides } : {};
+  const viewOnly = rules.some((rule) => rule.viewOnly);
   const seed = async () => {
-    const seeded = await seedIdentities(opts.client, { adminUser: opts.adminUser, adminPassword: opts.adminPassword });
+    const { adminUser, adminPassword } = opts;
+    const seeded = await seedIdentities(opts.client, { adminUser, adminPassword, viewOnly });
     return seedChildren(opts.client, seeded, opts.spec, overrides);
   };
   let { identities, resources } = await seed();

@@ -29,6 +29,8 @@ export interface EvalCase {
   expected: RuleVerdict;
   /** A fresh fake server, with its own empty state. */
   server: () => HttpClient;
+  /** Probe the rule as `survey --view-only` marks it. */
+  viewOnly?: true;
 }
 
 /** How a fake server departs from a correct one. With none set it enforces every permission. */
@@ -43,6 +45,8 @@ export interface FakeQuirks {
   openWebsiteRead?: boolean;
   /** A website update answers 401 to an outsider and is applied anyway. */
   appliesRefusedWrite?: boolean;
+  /** Writes check team roles and ownership but never the user's GLOBAL `view-only` role. */
+  ignoresViewOnly?: boolean;
 }
 
 interface Site {
@@ -74,6 +78,20 @@ export function fakeUmami(quirks: FakeQuirks = {}): HttpClient {
   const teams = new Map<string, Set<string>>();
   const sites = new Map<string, Site>();
   const children = new Map<string, Child>();
+  const viewOnlyUsers = new Set<string>();
+
+  /** An admin adding a team member, or changing a user's global role. */
+  const administer = (path: string, body: Record<string, unknown>): HttpResponse | undefined => {
+    const teamId = /^\/api\/teams\/([^/]+)\/users$/.exec(path)?.[1];
+    if (teamId !== undefined) {
+      teams.get(teamId)?.add(String(body["userId"]));
+      return reply(200, {});
+    }
+    const userId = /^\/api\/users\/([^/]+)$/.exec(path)?.[1];
+    if (userId === undefined) return undefined;
+    if (body["role"] === "view-only") viewOnlyUsers.add(userId);
+    return reply(200, { id: userId });
+  };
 
   const addChild = (kind: string, websiteId: string): string => {
     const id = newId();
@@ -147,6 +165,9 @@ export function fakeUmami(quirks: FakeQuirks = {}): HttpClient {
       tokens.set(`token-${id}`, id);
       return reply(200, { token: `token-${id}`, user: { id } });
     }
+    if (method !== "GET" && viewOnlyUsers.has(who) && !quirks.ignoresViewOnly) return reply(401);
+    const administered = administer(path, body);
+    if (administered) return administered;
     if (path === "/api/users") {
       const id = newId();
       users.set(String(body["username"]), id);
@@ -237,6 +258,25 @@ export const EVAL_CASES: readonly EvalCase[] = [
     "Status-only guard (benchmark -v1): swapped parent gets 200 []",
     { foreignChild: "empty" },
   ),
+  {
+    ...fixedCase(
+      "view-only-red",
+      `DELETE ${SEGMENT}`,
+      "breach",
+      "view-only RED: the server ignores the global role, so a view-only team manager deletes a segment",
+      { ignoresViewOnly: true },
+    ),
+    viewOnly: true,
+  },
+  {
+    ...fixedCase(
+      "view-only-green",
+      `DELETE ${SEGMENT}`,
+      "pass",
+      "view-only GREEN: a view-only team manager is refused the segment delete",
+    ),
+    viewOnly: true,
+  },
 ];
 
 export interface Confusion {
@@ -301,8 +341,9 @@ const EVAL_TIME = new Date("2026-12-19T00:00:00.000Z");
 
 /** Seeds the case's fake with the prober's own seed, then probes its rule with the real oracle. */
 export async function probeCase(evalCase: EvalCase, policy: Policy, target: Target = loadTarget()): Promise<RuleOutcome> {
-  const rule = policy.rules.find((r) => r.id === evalCase.ruleId);
-  if (!rule) return { ruleId: evalCase.ruleId, results: [], verdict: "skipped", reason: "no such rule in the policy" };
+  const found = policy.rules.find((r) => r.id === evalCase.ruleId);
+  if (!found) return { ruleId: evalCase.ruleId, results: [], verdict: "skipped", reason: "no such rule in the policy" };
+  const rule = evalCase.viewOnly ? { ...found, viewOnly: true as const } : found;
 
   const client = evalCase.server();
   let calls = 0;
@@ -314,7 +355,8 @@ export async function probeCase(evalCase: EvalCase, policy: Policy, target: Targ
   const now = (): Date => EVAL_TIME;
   const adminPassword = Buffer.from(random(16)).toString("hex");
   const seed = async (): Promise<SeedResult> => {
-    const seeded = await seedIdentities(client, { adminUser: "admin", adminPassword, random });
+    const viewOnly = rule.viewOnly === true;
+    const seeded = await seedIdentities(client, { adminUser: "admin", adminPassword, random, viewOnly });
     return seedChildren(client, seeded, target.spec, { overrides: target.overrides, now, random });
   };
 
