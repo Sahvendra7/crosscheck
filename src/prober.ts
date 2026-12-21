@@ -4,6 +4,7 @@ import { canonicalJson, type Ledger } from "./ledger.js";
 import { buildProbeRequest, type ProbeOverrides } from "./probe-request.js";
 import type { Decision, OpenApiOperation, OpenApiSpec, PolicyRule } from "./surveyor.js";
 import { excerpt, judgeSwapRead, type SwapJudgement } from "./swap-oracle.js";
+import { trimTrailing } from "./trim.js";
 
 export interface HttpRequest {
   method: string;
@@ -22,7 +23,7 @@ export type HttpClient = (req: HttpRequest) => Promise<HttpResponse>;
 
 /** Real HTTP client over Node's global `fetch`. `fetchImpl` is injectable for tests. */
 export function createFetchClient(baseUrl: string, fetchImpl: typeof fetch = fetch): HttpClient {
-  const base = baseUrl.replace(/\/+$/, "");
+  const base = trimTrailing(baseUrl, "/");
   return async ({ method, path, token, body, headers: extra }) => {
     const headers: Record<string, string> = { ...extra };
     if (token !== undefined) headers["Authorization"] = `Bearer ${token}`;

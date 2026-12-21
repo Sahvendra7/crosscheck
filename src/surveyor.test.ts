@@ -105,6 +105,18 @@ describe("parseRoleTable", () => {
     );
   });
 
+  it("reads `key: 'value'` pairs in either quote style, keeping spaces and skipping other entries", () => {
+    const source = [
+      "export const ROLES = { count: 3, empty: '', user\n    :\n    \"plain user\" , admin:'admin' } as const;",
+      'export const PERMISSIONS = { bare, a: "a:b", b : \' b c \' } as const;',
+      "export const ROLE_PERMISSIONS = { [ROLES.user]: [PERMISSIONS.a, PERMISSIONS.b], [ROLES.admin]: [] } as const;",
+    ].join("\n");
+    expect(parseRoleTable(source)).toEqual({ "plain user": ["a:b", " b c "], admin: [] });
+    for (const key of ["count", "empty"]) {
+      expect(() => parseRoleTable(source.replace("[ROLES.admin]", `[ROLES.${key}]`))).toThrow(/unknown role/);
+    }
+  });
+
   it("throws on missing tables or unknown keys", () => {
     expect(() => parseRoleTable("export const X = {}")).toThrow(/lacks/);
     const head = "export const ROLES = { user: 'user' } as const;\nexport const PERMISSIONS = { a: 'a:b' } as const;\n";
@@ -372,6 +384,7 @@ describe("policy file", () => {
     const sha = writePolicy(policy, path);
     const text = readFileSync(path, "utf8");
     expect(sha).toBe(sha256(text));
+    expect(sha).toBe("08057f090755c5995500456ec68bf8718f1c16283e4471941f399d4c66961e19");
     expect(text.startsWith('{\n  "generatedFrom": {')).toBe(true);
     expect(text.indexOf('"generatedFrom"')).toBeLessThan(text.indexOf('"rules"'));
     expect(text.indexOf('"rules"')).toBeLessThan(text.indexOf('"version"'));

@@ -6,6 +6,7 @@ import { dirname, join } from "node:path/posix";
 import { FileMemoryStore } from "@future-agi/omega-memory";
 import { compareCodePoints } from "./compare.js";
 import type { PolicyRule } from "./surveyor.js";
+import { trimTrailing } from "./trim.js";
 
 export const MAX_LESSON_TEXT = 300;
 const MAX_REASON = 200;
@@ -136,7 +137,7 @@ export function lessonFromOutcome(input: LessonInput): Lesson {
   const sonarFailures = unique(input.sonarFailures ?? []);
   const testHelpers = unique((input.helpers ?? []).flatMap((h) => h.names));
   const subject = input.unitId.startsWith(`${input.kind}:`) ? input.unitId : `${input.unitId} (${input.kind})`;
-  const described = describeOutcome(input, files, reason).replace(/\.+$/, "");
+  const described = trimTrailing(describeOutcome(input, files, reason), ".");
   return {
     at: input.at,
     unitId: input.unitId,

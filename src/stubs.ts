@@ -40,7 +40,7 @@ export function createStubSpawn(delayMs = 200, sleep: (ms: number) => Promise<vo
 export function createStubProber(ledger: Ledger, now: () => Date = () => new Date()): CrewProber {
   return {
     async probe(rule, phase) {
-      const breach = phase === "before" && parseInt(stubSha(rule.id).slice(0, 2), 16) % 5 === 0;
+      const breach = phase === "before" && Number.parseInt(stubSha(rule.id).slice(0, 2), 16) % 5 === 0;
       const result: ProbeResult = {
         identity: "hostile",
         expect: "deny",
@@ -158,7 +158,7 @@ export function createStubGitHub(state: State): GitHubClient {
       return pr && !pr.merged ? { number: pr.number, headSha: pr.headSha } : undefined;
     },
     async createPr({ head }): Promise<PrRef> {
-      const number = 1 + parseInt(stubSha(head).slice(0, 7), 16);
+      const number = 1 + Number.parseInt(stubSha(head).slice(0, 7), 16);
       const pr: PrState = { number, headSha: stubSha(head), merged: false, state: "OPEN" };
       await state.set(byHead(head), number);
       await state.set(byNumber(number), pr);

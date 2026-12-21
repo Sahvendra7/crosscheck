@@ -5,6 +5,7 @@ import { GUARD_SCRIPT, HOOKS_FILE } from "./guard.js";
 import { FORK_REPO } from "./integrator.js";
 import type { Exec, ExecResult } from "./patcher.js";
 import { assertLocalUrl } from "./probe-cmd.js";
+import { trimTrailing } from "./trim.js";
 import { DEFAULT_SONAR_PROJECT } from "./wiring.js";
 
 export type CheckStatus = "ok" | "warn" | "fail";
@@ -198,7 +199,7 @@ export async function checkUmami(deps: DoctorDeps, url: string): Promise<CheckRe
   const start = "start the local Umami (Docker) and check the port";
   try {
     // A redirect could leave the machine, so it is not followed.
-    const res = await timedFetch(deps)(`${url.replace(/\/+$/, "")}/api/heartbeat`, { redirect: "manual" });
+    const res = await timedFetch(deps)(`${trimTrailing(url, "/")}/api/heartbeat`, { redirect: "manual" });
     return res.status === 200
       ? ok(check, "heartbeat 200")
       : fail(check, `heartbeat answered ${res.status}`, start);
@@ -239,7 +240,7 @@ export function renderDoctorTable(results: readonly CheckResult[]): string {
     ...results.map((r) => [
       r.check,
       r.status,
-      `${r.detail}${r.fix === undefined ? "" : ` | fix: ${r.fix}`}`.replace(/\s*[\r\n]+\s*/g, " "),
+      `${r.detail}${r.fix === undefined ? "" : ` | fix: ${r.fix}`}`.replace(/\s+/g, (run) => (/[\r\n]/.test(run) ? " " : run)),
     ]),
   ];
   const width = (column: number): number => Math.max(...rows.map((row) => (row[column] ?? "").length));

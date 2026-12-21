@@ -1,4 +1,5 @@
 import type { Ledger } from "./ledger.js";
+import { trimTrailing } from "./trim.js";
 
 /** Read-only SonarQube Cloud client: takes an API path (with query) and returns the parsed JSON. */
 export type SonarClient = (path: string) => Promise<unknown>;
@@ -14,7 +15,7 @@ export function createSonarClient(
   fetchImpl: typeof fetch = fetch,
   token?: string,
 ): SonarClient {
-  const base = baseUrl.replace(/\/+$/, "");
+  const base = trimTrailing(baseUrl, "/");
   const secret = token?.trim() ?? "";
   const headers: Record<string, string> = { Accept: "application/json" };
   if (secret !== "") headers["Authorization"] = `Bearer ${secret}`;

@@ -13,6 +13,7 @@ import {
   checkTirion,
   checkUmami,
   realDoctorFs,
+  renderDoctorTable,
   runDoctor,
   runDoctorCommand,
   type CheckResult,
@@ -253,6 +254,18 @@ describe("crosscheck doctor", () => {
     const code = await runDoctorCommand(d, { json, log: (t) => (text += t) });
     return { code, text };
   };
+
+  it.each([
+    ["", ""],
+    ["a  \t b", "a  \t b"],
+    ["a\nb", "a b"],
+    ["a  \r\n \r\n\t b", "a b"],
+    ["a \r b  c\n", "a b  c "],
+    ["\r\n", " "],
+  ])("folds line breaks and the whitespace around them into one space: %j", (detail, shown) => {
+    const table = renderDoctorTable([{ check: "c", status: "ok", detail }]);
+    expect(table.split("\n")[1]).toBe(`c      ok      ${shown}`);
+  });
 
   it("prints a table and exits 0 when nothing fails, warnings included", async () => {
     const { code, text } = await output(deps());

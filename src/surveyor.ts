@@ -194,7 +194,10 @@ function resolveObject(text: string, name: string): string | undefined {
 
 function literalMap(body: string): Record<string, string> {
   const map: Record<string, string> = {};
-  for (const m of body.matchAll(/(\w+)\s*:\s*['"]([^'"]+)['"]/g)) map[m[1] as string] = m[2] as string;
+  // The value part is optional so that every word is consumed once and the search never rescans inside one.
+  for (const [, key, value] of body.matchAll(/(\w+)(?:\s*:\s*['"]([^'"]+)['"])?/g)) {
+    if (value !== undefined) map[key as string] = value;
+  }
   return map;
 }
 
@@ -256,7 +259,7 @@ function applyOverrides(rules: PolicyRule[], overrides: readonly PolicyOverride[
 export function buildPolicy(
   ops: SurveyedOperation[],
   roleTable: RoleTable,
-  generatedFrom: { spec: string; roles: string } = { spec: "", roles: sha256(canonicalJson(roleTable)) },
+  generatedFrom?: { spec: string; roles: string },
   overrides: readonly PolicyOverride[] = [],
 ): Policy {
   const rules: PolicyRule[] = ops.map((op) => {
@@ -330,7 +333,11 @@ export function buildPolicy(
   const marked = applyOverrides(rules, overrides).map((rule) =>
     rule.expect.hostile === "deny" && isSwapProbeable(rule.path) ? { ...rule, swap: true as const } : rule,
   );
-  return { version: 1, generatedFrom, rules: marked };
+  return {
+    version: 1,
+    generatedFrom: generatedFrom ?? { spec: "", roles: sha256(canonicalJson(roleTable)) },
+    rules: marked,
+  };
 }
 
 /** Build the policy straight from the spec and constants texts, recording both hashes. */
