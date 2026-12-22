@@ -9,7 +9,7 @@ import type { Ladder } from "./ladder.js";
 import type { Ledger } from "./ledger.js";
 import type { PatchChanges } from "./lessons.js";
 import type { ProbeVerdict, RuleOutcome, RuleVerdict } from "./prober.js";
-import { buildReviewPrompt, parseVerdict, type Verdict } from "./reviewer.js";
+import { buildReviewPrompt, holdReasonsOf, parseVerdict, type Verdict } from "./reviewer.js";
 import type {
   buildPrompt,
   buildPrBody,
@@ -72,7 +72,7 @@ export interface UnitContext {
   ladder: Ladder;
   reviewModel: string;
   /** The target's test users and roles, told to the Reviewer. */
-  facts: Pick<PromptFacts, "identities" | "policyRoles">;
+  facts: Pick<PromptFacts, "identities" | "policyRoles" | "denied">;
   prompts: {
     patch: typeof buildPrompt;
     fixup: typeof buildSonarFixupPrompt;
@@ -544,9 +544,13 @@ const reviewInput: Step = async (ctx) => {
     // Nothing to read means nothing to approve.
     return recordReview(ctx, { verdict: "hold", reasons: ["diff_unavailable"] });
   }
+  const kind = kindOf(progress, ctx.queuedKind);
+  const reasons = holdReasonsOf({ rule, kind, aspect: ctx.aspect, diff });
+  // What the model has been seen to approve is held without asking it.
+  if (reasons.length > 0) return recordReview(ctx, { verdict: "hold", reasons });
   const prompt = buildReviewPrompt({
     rule,
-    kind: kindOf(progress, ctx.queuedKind),
+    kind,
     aspect: ctx.aspect,
     facts: ctx.facts,
     before: probed(progress.before as RuleVerdict, progress.evidence),

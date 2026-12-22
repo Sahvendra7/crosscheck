@@ -119,7 +119,9 @@ describe("renderMorningReport", () => {
     expect(md).toContain("`google` -> none on `test:GET /b`: exit 75");
     expect(md).toContain("## Escalations: providers exhausted (1)");
     expect(md).toContain("claude_code until 2026-01-01T03:00:00.000Z, google until 2026-01-01T04:00:00.000Z");
-    expect(md).toContain("## Needs you\n\n- `test:GET /b`: Sign in again: claude auth login");
+    // A breach comes first in Needs you, ahead of the items Tirion asked for.
+    expect(md).toContain("## Needs you\n\n- **Breach found:** `GET /a` as hostile");
+    expect(md).toContain("- `test:GET /b`: Sign in again: claude auth login\n");
     expect(md).toContain("OK: 18 events, hash chain intact");
   });
 
@@ -151,6 +153,174 @@ describe("renderMorningReport", () => {
     const md = renderMorningReport(db);
     expect(md).toContain("Finished: not recorded");
     expect(md).toContain("Runs: 2 started, 1 finished");
+    expect(md).toContain("The last run did not finish.");
+    expect(md).toContain("- 1 run started but never finished, so the crew probably crashed or was stopped.");
+  });
+
+  it("opens with a headline whose parts add up to the units, then the summary sections, then the details", () => {
+    const opened = (unitId: string, number: number, kind: "test" | "fix"): LedgerEvent => ({
+      type: "PR_OPENED", at: at(1), unitId, number, headSha: "h", kind,
+    });
+    seed([
+      { type: "RUN_STARTED", at: at(0), runId: "r1" },
+      ...["a", "b", "c", "d", "e", "f", "g"].map((unitId): LedgerEvent => ({ type: "UNIT_QUEUED", at: at(0), unitId })),
+      opened("a", 1, "test"),
+      opened("b", 2, "fix"),
+      opened("e", 3, "test"),
+      { type: "MERGED", at: at(2), unitId: "a", pr: 1, mergeSha: "m1" },
+      { type: "UNIT_DONE", at: at(2), unitId: "a" },
+      { type: "MERGED", at: at(2), unitId: "b", pr: 2, mergeSha: "m2" },
+      { type: "UNIT_DONE", at: at(2), unitId: "c", detail: { alreadyCovered: true, spec: "s", title: "t" } },
+      { type: "UNIT_DONE", at: at(2), unitId: "d", detail: { skipped: true, reason: "no parent id" } },
+      { type: "UNIT_DONE", at: at(2), unitId: "e", detail: { held: true, reasons: ["reviewer held: weak test"] } },
+      { type: "UNIT_FAILED", at: at(2), unitId: "f", reason: "untrusted_node_modules" },
+      { type: "NEEDS_YOU", at: at(2), unitId: "e", reason: "test PR #3 held" },
+      { type: "RUN_FINISHED", at: at(125), runId: "r1", reason: "queue_empty" },
+    ]);
+    const md = renderMorningReport(db);
+    const headline =
+      "2 of 7 jobs ended in a merged pull request, 1 were already covered by an existing test, 1 could not be checked, " +
+      "1 held for review, 1 failed, and 1 not finished. 1 item needs you. The crew ran for 2 hours 5 minutes and finished because the queue was empty.";
+    expect(md.startsWith(`# CrossCheck Morning Report\n\n${headline}\n\n## Needs you\n\n- \`e\`: test PR #3 held (pull request #3)\n\n`)).toBe(true);
+    expect(md).not.toContain("is open and not merged");
+    expect(md).not.toContain("Pull request #1");
+    expect(md).toContain("- 1 job stopped because the reviewer held the pull request: `e`.\n");
+    expect(md).toContain("- 1 job stopped because Tirion created a node_modules folder");
+    expect(md).toContain("- Merged: 2 pull requests (1 test, 1 fix)\n- Already covered by an existing test: 1\n");
+    expect(md).toContain("## Not checked\n\n- 1 job could not be checked because no parent id: `d`.\n");
+    expect(md).not.toContain("skipped");
+    expect(md).toContain("- Reviewer: 0 approved, 0 held\n");
+    expect(md.indexOf("## What went wrong")).toBeLessThan(md.indexOf("## Not checked"));
+    expect(md.indexOf("## Not checked")).toBeLessThan(md.indexOf("## What the crew delivered"));
+    expect(md.indexOf("## What the crew delivered")).toBeLessThan(md.indexOf("## Details\n\n## Run window"));
+    expect(md.indexOf("## Details")).toBeLessThan(md.indexOf("## Units"));
+  });
+
+  it("leaves zero counts out of the headline and keeps skipped jobs apart from covered ones", () => {
+    const done = (unitId: string, detail: Record<string, unknown>): LedgerEvent => ({ type: "UNIT_DONE", at: at(1), unitId, detail });
+    seed([
+      ...["a", "b", "c"].map((unitId): LedgerEvent => ({ type: "UNIT_QUEUED", at: at(0), unitId })),
+      done("a", { skipped: true, reason: "path needs ids the seed does not provide: replayId" }),
+      done("b", { skipped: true, reason: "path needs ids the seed does not provide: replayId" }),
+      done("c", { skipped: true, reason: "no ex-member identity was seeded" }),
+    ]);
+    const md = renderMorningReport(db);
+    expect(md).toContain("0 of 3 jobs ended in a merged pull request and 3 could not be checked.");
+    expect(md).not.toContain("already covered by an existing test,");
+    expect(md).toContain("- 2 jobs could not be checked because the crew has no replayId to test with: `a`, `b`.\n");
+    expect(md).toContain("- 1 job could not be checked because the crew has no ex-member user to test with: `c`.\n");
+    expect(md).not.toContain("the seed does not provide");
+  });
+
+  it("lists one Needs you entry per unit: its last reason, cleaned, with its open pull request", () => {
+    const opened = (unitId: string, number: number): LedgerEvent => ({ type: "PR_OPENED", at: at(1), unitId, number, headSha: "h" });
+    const needs = (unitId: string, reason: string): LedgerEvent => ({ type: "NEEDS_YOU", at: at(2), unitId, reason });
+    seed([
+      ...["p", "q", "r", "s"].map((unitId): LedgerEvent => ({ type: "UNIT_QUEUED", at: at(0), unitId })),
+      opened("p", 4),
+      opened("r", 5),
+      opened("s", 6),
+      needs("p", "first reason"),
+      needs("p", "x".repeat(250)),
+      needs("p", "look in /Users/me/My Project/a.ts please " + "y".repeat(250)),
+      needs("q", "no pull request here"),
+      needs("q", "still none"),
+      { type: "MERGED", at: at(3), unitId: "s", pr: 6, mergeSha: "m" },
+      { type: "UNIT_DONE", at: at(3), unitId: "s" },
+    ]);
+    const md = renderMorningReport(db);
+    const section = md.slice(md.indexOf("## Needs you"), md.indexOf("## What went wrong"));
+    const lines = section.split("\n").filter((l) => l.startsWith("- "));
+    expect(lines).toHaveLength(3);
+    expect(lines[0]).toBe("- `p`: look in <path> please " + "y".repeat(200 - "look in <path> please ".length - 1) + "… (pull request #4)");
+    expect(lines[1]).toBe("- `q`: still none");
+    expect(lines[2]).toBe("- Pull request #5 for `r` at `h` is open and not merged");
+    expect(md).not.toContain("first reason");
+    expect(md).toContain("3 items need you.");
+  });
+
+  it("groups failures by plain cause, cleans other reasons and cuts the Units lines", () => {
+    const fail = (unitId: string, reason: string): LedgerEvent => ({ type: "UNIT_FAILED", at: at(1), unitId, reason });
+    seed([
+      { type: "RUN_STARTED", at: at(0), runId: "r1" },
+      { type: "RUN_STARTED", at: at(1), runId: "r2" },
+      { type: "RUN_FINISHED", at: at(2), runId: "r2" },
+      { type: "PROVIDER_FALLBACK", at: at(1), unitId: "a", from: "x", to: "y", reason: "r" },
+      { type: "PROVIDER_FALLBACK", at: at(1), unitId: "a", from: "y", to: null, reason: "r" },
+      fail("a", "untrusted_node_modules"),
+      fail("b", "untrusted_node_modules"),
+      fail("c", "untrusted_node_modules"),
+      fail("d", "no_test_added"),
+      fail("e", "no_changes: tirion produced no edits"),
+      fail("f", "generated_test_failed: playwright exited 1"),
+      fail("g", "exit 1: stderr: because the model did not produce a usable result after retrying"),
+      fail("h", "exit 143: timeout or termination"),
+      fail("i", "locked_file_changed: package.json"),
+      fail("j", "gate_timeout"),
+      fail("k", "sonar fix-up failed: gate ERROR"),
+      fail("x", "boom in /Users/me/My Project/src/x.ts failed"),
+      fail("y", "z".repeat(300)),
+      fail("z", ""),
+    ]);
+    const md = renderMorningReport(db);
+    expect(md).toContain(
+      "- 3 jobs stopped because Tirion created a node_modules folder, which could hide a fake test runner, so the crew refused to run the tests: `a`, `b`, `c`.\n",
+    );
+    for (const cause of [
+      "Tirion added no new test: `d`",
+      "Tirion changed nothing: `e`",
+      "the test Tirion wrote failed its own run: `f`",
+      "the model gave no usable result: `g`",
+      "the job ran out of time: `h`",
+      "Tirion changed a locked file: `i`",
+      "the Sonar quality check failed or timed out: `j`, `k`",
+    ]) {
+      expect(md).toContain("stopped because " + cause);
+    }
+    expect(md).toContain("- 3 jobs stopped for another reason:\n  - `x`: boom in <path> failed\n");
+    expect(md).toContain("  - `y`: " + "z".repeat(119) + "…\n  - `z`: no reason recorded\n");
+    expect(md).toContain("- The crew fell back to another provider 2 times.");
+    expect(md).toContain("- 1 run started but never finished");
+    expect(md).not.toContain("Nothing went wrong.");
+    const units = md.split("\n").filter((l) => l.startsWith("  - `y`: "));
+    expect(units.map((l) => l.length)).toEqual(["  - `y`: ".length + 120, "  - `y`: ".length + 200]);
+    expect(md).not.toContain("/Users/me");
+  });
+
+  it("hides machine paths, even with spaces in folder names, but keeps API routes readable", () => {
+    const fail = (unitId: string, reason: string): LedgerEvent => ({ type: "UNIT_FAILED", at: at(1), unitId, reason });
+    seed([
+      { type: "RUN_STARTED", at: at(0), runId: "r1" },
+      fail("a", "test PR #97 for test:GET /api/websites/{websiteId}/goals/{goalId}/stats held"),
+      fail("b", "cannot open ~/Desktop/Night Shift/umami-fork/x held"),
+      fail("c", "cannot open /Users/me/My Big Project/src/x.ts held"),
+      fail("d", "see /tmp/out.log then GET /api/teams/{teamId}"),
+    ]);
+    const md = renderMorningReport(db);
+    expect(md).toContain("  - `a`: test PR #97 for test:GET /api/websites/{websiteId}/goals/{goalId}/stats held\n");
+    expect(md).toContain("  - `b`: cannot open <path> held\n");
+    expect(md).toContain("  - `c`: cannot open <path> held\n");
+    expect(md).toContain("  - `d`: see <path> then GET /api/teams/{teamId}\n");
+    for (const left of ["Night", "Shift", "umami-fork", "Big", "Project", "/tmp", "/Users"]) expect(md).not.toContain(left);
+  });
+
+  it("says nothing went wrong, and nothing was delivered, on an empty night", () => {
+    const md = renderMorningReport(db);
+    expect(md).toContain("# CrossCheck Morning Report\n\nNo jobs were queued. Nothing needs you. No run has started.\n");
+    expect(md).toContain("## What went wrong\n\nNothing went wrong.\n");
+    expect(md).toContain("- Merged: 0 pull requests\n- Already covered by an existing test: 0\n- Reviewer: 0 approved, 0 held\n");
+  });
+
+  it("keeps the stub warning above the headline", () => {
+    seed([
+      { type: "RUN_STARTED", at: at(0), runId: "s1", mode: "stub" },
+      { type: "UNIT_QUEUED", at: at(0), unitId: "u" },
+    ]);
+    const banner =
+      "> STUB DRILL: Tirion, the prober, GitHub and Sonar were simulated. Breaches, PR numbers and SHAs below are not real.";
+    expect(renderMorningReport(db).startsWith(
+      `# CrossCheck Morning Report\n\n${banner}\n\n0 of 1 job ended in a merged pull request and 1 not finished. Nothing needs you. The last run did not finish.\n`,
+    )).toBe(true);
   });
 
   it("prints a finish time without a reason", () => {

@@ -1,5 +1,31 @@
 # CrossCheck Morning Report
 
+68 of 78 jobs ended in a merged pull request, 3 could not be checked, 1 held for review, and 6 failed. 1 item needs you. The crew ran for 8 hours 7 minutes and finished because the queue was empty.
+
+## Needs you
+
+- `test:GET /api/websites/{websiteId}/goals/{goalId}/stats`: test PR #97 for test:GET /api/websites/{websiteId}/goals/{goalId}/stats held: Sonar quality gate status is TIMEOUT, not OK; Sonar analyzed nothing, not head 0862a8c1d7f52bf4e319a7522e0d84706ae5690c (pull request #97)
+
+## What went wrong
+
+- 2 jobs stopped because Tirion created a node_modules folder, which could hide a fake test runner, so the crew refused to run the tests: `test:GET /api/websites/{websiteId}/goals/{goalId}`, `test:GET /api/websites/{websiteId}/pageviews`.
+- 1 job stopped because the test Tirion wrote failed its own run: `test:GET /api/websites/{websiteId}/segments/{segmentId}`.
+- 3 jobs stopped because the model gave no usable result: `test:GET /api/websites/{websiteId}/metrics/expanded`, `test:GET /api/websites/{websiteId}/segments`, `test:DELETE /api/websites/{websiteId}/segments/{segmentId}`.
+- 1 job stopped because the Sonar quality check failed or timed out: `test:GET /api/websites/{websiteId}/goals/{goalId}/stats`.
+- The crew fell back to another provider 22 times.
+
+## Not checked
+
+- 3 jobs could not be checked because the crew has no replayId to test with: `test:GET /api/websites/{websiteId}/replays/{replayId}`, `test:GET /api/websites/{websiteId}/replays/saved/{replayId}`, `test:POST /api/websites/{websiteId}/replays/saved/{replayId}`.
+
+## What the crew delivered
+
+- Merged: 68 pull requests (68 tests, 0 fixes)
+- Already covered by an existing test: 0
+- Reviewer: 0 approved, 0 held
+
+## Details
+
 ## Run window
 
 - Started: 2026-12-20T16:41:38.919Z
@@ -12,11 +38,15 @@
 - Done: 72
 - Failed: 6
   - `test:GET /api/websites/{websiteId}/goals/{goalId}`: untrusted_node_modules
-  - `test:GET /api/websites/{websiteId}/metrics/expanded`: exit 1: tirion: session sess_98436b13ad1ac818 | stderr: the model did not produce a usable result after retrying. Completion recovery stopped: the check still fails after one request, with no file changed since. The check `pnpm exec vitest run tests/api/websites.spec.ts` still fails, continue it in the session with `tirion --resume sess_98436b13ad1ac818`
+  - `test:GET /api/websites/{websiteId}/metrics/expanded`: exit 1: tirion: session sess_98436b13ad1ac818 | stderr: the model did not produce a usable result after retrying. Completion recovery stopped: the check still fails after one request, with no file ch…
   - `test:GET /api/websites/{websiteId}/pageviews`: untrusted_node_modules
-  - `test:GET /api/websites/{websiteId}/segments`: exit 1: tirion: session sess_a6e98637aa5886cd | stderr: ly because the model did not produce a usable result after retrying. Completion recovery stopped: the check still fails after one request, with no file changed since. The check `pnpm test tests/api/websites.spec.ts` still fails, continue it in the session with `tirion --resume sess_a6e98637aa5886cd`
-  - `test:DELETE /api/websites/{websiteId}/segments/{segmentId}`: exit 1: tirion: session sess_4751a733718cb2c3 | stderr: ly because the model did not produce a usable result after retrying. Completion recovery stopped: the check still fails after one request, with no file changed since. The check `pnpm test tests/api/segments.spec.ts` still fails, continue it in the session with `tirion --resume sess_4751a733718cb2c3`
+  - `test:GET /api/websites/{websiteId}/segments`: exit 1: tirion: session sess_a6e98637aa5886cd | stderr: ly because the model did not produce a usable result after retrying. Completion recovery stopped: the check still fails after one request, with…
+  - `test:DELETE /api/websites/{websiteId}/segments/{segmentId}`: exit 1: tirion: session sess_4751a733718cb2c3 | stderr: ly because the model did not produce a usable result after retrying. Completion recovery stopped: the check still fails after one request, with…
   - `test:GET /api/websites/{websiteId}/segments/{segmentId}`: generated_test_failed: tests/api/segments.spec.ts › Segments › GET /api/websites/{websiteId}/segments/{segmentId} returns a segment
+
+## Already covered (0)
+
+None.
 
 ## Breaches found (0)
 
@@ -169,6 +199,15 @@ None.
 
 No Sonar fix-ups this run.
 
+## Reviews (0 approved, 0 held)
+
+None.
+
+## Crew workflows
+
+- Handoffs: 0
+- Resumed workflows: 0
+
 ## Provider ladder overrides
 
 - `run-2026-12-20T16:41:38.919Z`: tiers `google:gemini-3.5-flash -> google-2:gemini-3.5-flash -> google-3:gemini-3.5-flash-lite -> claude_code:claude-sonnet-5-5`, escalation to Claude on
@@ -236,11 +275,7 @@ None.
 - test:GET /api/websites/{websiteId}/session-data/numeric-series merged: new test in tests/api/websites.spec.ts using expect, test from ./fixtures. (injected into 3 prompt(s))
 
 Prompts that received lessons: 74
-
-## Needs you
-
-- `test:GET /api/websites/{websiteId}/goals/{goalId}/stats`: SonarQube gate for PR #97 at 0862a8c1d7f52bf4e319a7522e0d84706ae5690c timed out after 900000 ms (PR not analyzed yet)
-- `test:GET /api/websites/{websiteId}/goals/{goalId}/stats`: test PR #97 for test:GET /api/websites/{websiteId}/goals/{goalId}/stats held: Sonar quality gate status is TIMEOUT, not OK; Sonar analyzed nothing, not head 0862a8c1d7f52bf4e319a7522e0d84706ae5690c
+Prompts that received a failure lesson: 0
 
 ## Chain verification
 

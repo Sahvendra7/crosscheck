@@ -19,7 +19,7 @@ import {
   type SeedResult,
 } from "./prober.js";
 import { loadOverrides, seedChildren } from "./seed-children.js";
-import { surveyFiles, type OpenApiSpec, type Policy } from "./surveyor.js";
+import { surveyFiles, type OpenApiSpec, type Policy, type PolicyRule } from "./surveyor.js";
 
 export interface EvalCase {
   id: string;
@@ -31,6 +31,8 @@ export interface EvalCase {
   server: () => HttpClient;
   /** Probe the rule as `survey --view-only` marks it. */
   viewOnly?: true;
+  /** Probe the rule as `survey --ex-member` marks it. */
+  exMember?: true;
 }
 
 /** How a fake server departs from a correct one. With none set it enforces every permission. */
@@ -47,6 +49,8 @@ export interface FakeQuirks {
   appliesRefusedWrite?: boolean;
   /** Writes check team roles and ownership but never the user's GLOBAL `view-only` role. */
   ignoresViewOnly?: boolean;
+  /** Removing a user from a team changes nothing the routes see: a stale cached permission. */
+  remembersRemovedMembers?: boolean;
 }
 
 interface Site {
@@ -91,6 +95,18 @@ export function fakeUmami(quirks: FakeQuirks = {}): HttpClient {
     if (userId === undefined) return undefined;
     if (body["role"] === "view-only") viewOnlyUsers.add(userId);
     return reply(200, { id: userId });
+  };
+
+  /** A member reading the team, and an admin removing a member from it. */
+  const team = (who: string, method: string, path: string): HttpResponse | undefined => {
+    const leaving = /^\/api\/teams\/([^/]+)\/users\/([^/]+)$/.exec(path);
+    if (leaving && method === "DELETE") {
+      if (!quirks.remembersRemovedMembers) teams.get(leaving[1] as string)?.delete(leaving[2] as string);
+      return reply(200, {});
+    }
+    const teamId = /^\/api\/teams\/([^/]+)$/.exec(path)?.[1];
+    if (teamId === undefined || method !== "GET") return undefined;
+    return teams.get(teamId)?.has(who) ? reply(200, { id: teamId }) : reply(401);
   };
 
   const addChild = (kind: string, websiteId: string): string => {
@@ -168,6 +184,8 @@ export function fakeUmami(quirks: FakeQuirks = {}): HttpClient {
     if (method !== "GET" && viewOnlyUsers.has(who) && !quirks.ignoresViewOnly) return reply(401);
     const administered = administer(path, body);
     if (administered) return administered;
+    const teamAnswer = team(who, method, path);
+    if (teamAnswer) return teamAnswer;
     if (path === "/api/users") {
       const id = newId();
       users.set(String(body["username"]), id);
@@ -277,6 +295,25 @@ export const EVAL_CASES: readonly EvalCase[] = [
     ),
     viewOnly: true,
   },
+  {
+    ...fixedCase(
+      "ex-member-red",
+      `GET ${SEGMENT}`,
+      "breach",
+      "ex-member RED: the server remembers removed members, so a removed team manager still reads a segment",
+      { remembersRemovedMembers: true },
+    ),
+    exMember: true,
+  },
+  {
+    ...fixedCase(
+      "ex-member-green",
+      `GET ${SEGMENT}`,
+      "pass",
+      "ex-member GREEN: a removed team manager is refused the segment read",
+    ),
+    exMember: true,
+  },
 ];
 
 export interface Confusion {
@@ -343,7 +380,11 @@ const EVAL_TIME = new Date("2026-12-19T00:00:00.000Z");
 export async function probeCase(evalCase: EvalCase, policy: Policy, target: Target = loadTarget()): Promise<RuleOutcome> {
   const found = policy.rules.find((r) => r.id === evalCase.ruleId);
   if (!found) return { ruleId: evalCase.ruleId, results: [], verdict: "skipped", reason: "no such rule in the policy" };
-  const rule = evalCase.viewOnly ? { ...found, viewOnly: true as const } : found;
+  const rule: PolicyRule = {
+    ...found,
+    ...(evalCase.viewOnly ? { viewOnly: true as const } : {}),
+    ...(evalCase.exMember ? { exMember: true as const } : {}),
+  };
 
   const client = evalCase.server();
   let calls = 0;
@@ -356,7 +397,8 @@ export async function probeCase(evalCase: EvalCase, policy: Policy, target: Targ
   const adminPassword = Buffer.from(random(16)).toString("hex");
   const seed = async (): Promise<SeedResult> => {
     const viewOnly = rule.viewOnly === true;
-    const seeded = await seedIdentities(client, { adminUser: "admin", adminPassword, random, viewOnly });
+    const exMember = rule.exMember === true;
+    const seeded = await seedIdentities(client, { adminUser: "admin", adminPassword, random, viewOnly, exMember });
     return seedChildren(client, seeded, target.spec, { overrides: target.overrides, now, random });
   };
 

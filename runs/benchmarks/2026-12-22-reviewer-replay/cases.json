@@ -1,0 +1,342 @@
+[
+ {
+  "pr": 142,
+  "unit": "swap:GET /api/websites/{websiteId}/annotations/{annotationId}",
+  "group": "weak"
+ },
+ {
+  "pr": 145,
+  "unit": "swap:DELETE /api/websites/{websiteId}/annotations/{annotationId}",
+  "group": "weak"
+ },
+ {
+  "pr": 146,
+  "unit": "swap:GET /api/websites/{websiteId}/event-data/{eventId}",
+  "group": "weak"
+ },
+ {
+  "pr": 147,
+  "unit": "swap:GET /api/websites/{websiteId}/funnels/{funnelId}",
+  "group": "weak"
+ },
+ {
+  "pr": 148,
+  "unit": "swap:POST /api/websites/{websiteId}/funnels/{funnelId}",
+  "group": "weak"
+ },
+ {
+  "pr": 149,
+  "unit": "swap:GET /api/websites/{websiteId}/funnels/{funnelId}/breakdown",
+  "group": "weak"
+ },
+ {
+  "pr": 150,
+  "unit": "swap:GET /api/websites/{websiteId}/funnels/{funnelId}/chart",
+  "group": "weak"
+ },
+ {
+  "pr": 151,
+  "unit": "swap:GET /api/websites/{websiteId}/funnels/{funnelId}/stats",
+  "group": "weak"
+ },
+ {
+  "pr": 152,
+  "unit": "swap:GET /api/websites/{websiteId}/funnels/{funnelId}/times",
+  "group": "weak"
+ },
+ {
+  "pr": 153,
+  "unit": "swap:DELETE /api/websites/{websiteId}/goals/{goalId}",
+  "group": "weak"
+ },
+ {
+  "pr": 154,
+  "unit": "swap:GET /api/websites/{websiteId}/goals/{goalId}",
+  "group": "weak"
+ },
+ {
+  "pr": 155,
+  "unit": "swap:POST /api/websites/{websiteId}/goals/{goalId}",
+  "group": "weak"
+ },
+ {
+  "pr": 156,
+  "unit": "swap:GET /api/websites/{websiteId}/goals/{goalId}/breakdown",
+  "group": "weak"
+ },
+ {
+  "pr": 157,
+  "unit": "swap:GET /api/websites/{websiteId}/segments/{segmentId}",
+  "group": "weak"
+ },
+ {
+  "pr": 158,
+  "unit": "swap:POST /api/websites/{websiteId}/segments/{segmentId}",
+  "group": "weak"
+ },
+ {
+  "pr": 159,
+  "unit": "swap:DELETE /api/websites/{websiteId}/sessions/{sessionId}",
+  "group": "weak"
+ },
+ {
+  "pr": 160,
+  "unit": "swap:GET /api/websites/{websiteId}/sessions/{sessionId}",
+  "group": "weak"
+ },
+ {
+  "pr": 161,
+  "unit": "swap:GET /api/websites/{websiteId}/sessions/{sessionId}/activity",
+  "group": "weak"
+ },
+ {
+  "pr": 162,
+  "unit": "swap:GET /api/websites/{websiteId}/sessions/{sessionId}/properties",
+  "group": "weak"
+ },
+ {
+  "pr": 163,
+  "unit": "swap:GET /api/websites/{websiteId}/sessions/{sessionId}/replays",
+  "group": "weak"
+ },
+ {
+  "pr": 164,
+  "unit": "view-only:DELETE /api/share/id/{shareId}",
+  "group": "view-only"
+ },
+ {
+  "pr": 165,
+  "unit": "view-only:POST /api/share/id/{shareId}",
+  "group": "view-only"
+ },
+ {
+  "pr": 166,
+  "unit": "view-only:DELETE /api/teams/{teamId}",
+  "group": "view-only"
+ },
+ {
+  "pr": 167,
+  "unit": "view-only:POST /api/teams/{teamId}",
+  "group": "view-only"
+ },
+ {
+  "pr": 168,
+  "unit": "view-only:POST /api/teams/{teamId}/users/{userId}",
+  "group": "view-only"
+ },
+ {
+  "pr": 169,
+  "unit": "view-only:DELETE /api/websites/{websiteId}",
+  "group": "view-only"
+ },
+ {
+  "pr": 170,
+  "unit": "view-only:POST /api/websites/{websiteId}",
+  "group": "view-only"
+ },
+ {
+  "pr": 171,
+  "unit": "view-only:POST /api/websites/{websiteId}/annotations",
+  "group": "view-only"
+ },
+ {
+  "pr": 172,
+  "unit": "view-only:DELETE /api/websites/{websiteId}/annotations/{annotationId}",
+  "group": "view-only"
+ },
+ {
+  "pr": 173,
+  "unit": "view-only:POST /api/websites/{websiteId}/annotations/{annotationId}",
+  "group": "view-only"
+ },
+ {
+  "pr": 174,
+  "unit": "view-only:POST /api/websites/{websiteId}/funnels",
+  "group": "view-only"
+ },
+ {
+  "pr": 175,
+  "unit": "view-only:DELETE /api/websites/{websiteId}/funnels/{funnelId}",
+  "group": "view-only"
+ },
+ {
+  "pr": 176,
+  "unit": "view-only:POST /api/websites/{websiteId}/funnels/{funnelId}",
+  "group": "view-only"
+ },
+ {
+  "pr": 177,
+  "unit": "view-only:POST /api/websites/{websiteId}/goals",
+  "group": "view-only"
+ },
+ {
+  "pr": 178,
+  "unit": "view-only:DELETE /api/websites/{websiteId}/goals/{goalId}",
+  "group": "view-only"
+ },
+ {
+  "pr": 179,
+  "unit": "view-only:POST /api/websites/{websiteId}/reset",
+  "group": "view-only"
+ },
+ {
+  "pr": 180,
+  "unit": "view-only:POST /api/websites/{websiteId}/segments",
+  "group": "view-only"
+ },
+ {
+  "pr": 181,
+  "unit": "view-only:DELETE /api/websites/{websiteId}/segments/{segmentId}",
+  "group": "view-only"
+ },
+ {
+  "pr": 182,
+  "unit": "view-only:POST /api/websites/{websiteId}/segments/{segmentId}",
+  "group": "view-only"
+ },
+ {
+  "pr": 183,
+  "unit": "view-only:DELETE /api/websites/{websiteId}/sessions/{sessionId}",
+  "group": "view-only"
+ },
+ {
+  "pr": 184,
+  "unit": "view-only:POST /api/websites/{websiteId}/shares",
+  "group": "view-only"
+ },
+ {
+  "pr": 185,
+  "unit": "swap:DELETE /api/websites/{websiteId}/segments/{segmentId}",
+  "group": "corrected"
+ },
+ {
+  "pr": 186,
+  "unit": "swap:GET /api/websites/{websiteId}/segments/{segmentId}",
+  "group": "corrected"
+ },
+ {
+  "pr": 187,
+  "unit": "swap:POST /api/websites/{websiteId}/segments/{segmentId}",
+  "group": "corrected"
+ },
+ {
+  "pr": 188,
+  "unit": "swap:DELETE /api/teams/{teamId}/users/{userId}",
+  "group": "corrected"
+ },
+ {
+  "pr": 189,
+  "unit": "swap:GET /api/teams/{teamId}/users/{userId}",
+  "group": "corrected"
+ },
+ {
+  "pr": 190,
+  "unit": "swap:POST /api/teams/{teamId}/users/{userId}",
+  "group": "corrected"
+ },
+ {
+  "pr": 191,
+  "unit": "swap:GET /api/websites/{websiteId}/annotations/{annotationId}",
+  "group": "corrected"
+ },
+ {
+  "pr": 192,
+  "unit": "swap:POST /api/websites/{websiteId}/annotations/{annotationId}",
+  "group": "corrected"
+ },
+ {
+  "pr": 193,
+  "unit": "swap:GET /api/websites/{websiteId}/event-data/{eventId}",
+  "group": "corrected"
+ },
+ {
+  "pr": 194,
+  "unit": "swap:GET /api/websites/{websiteId}/funnels/{funnelId}",
+  "group": "corrected"
+ },
+ {
+  "pr": 195,
+  "unit": "swap:POST /api/websites/{websiteId}/funnels/{funnelId}",
+  "group": "corrected"
+ },
+ {
+  "pr": 196,
+  "unit": "swap:GET /api/websites/{websiteId}/funnels/{funnelId}/breakdown",
+  "group": "corrected"
+ },
+ {
+  "pr": 197,
+  "unit": "swap:GET /api/websites/{websiteId}/funnels/{funnelId}/chart",
+  "group": "corrected"
+ },
+ {
+  "pr": 198,
+  "unit": "swap:GET /api/websites/{websiteId}/funnels/{funnelId}/stats",
+  "group": "corrected"
+ },
+ {
+  "pr": 199,
+  "unit": "swap:GET /api/websites/{websiteId}/funnels/{funnelId}/times",
+  "group": "corrected"
+ },
+ {
+  "pr": 200,
+  "unit": "swap:DELETE /api/websites/{websiteId}/goals/{goalId}",
+  "group": "corrected"
+ },
+ {
+  "pr": 201,
+  "unit": "swap:GET /api/websites/{websiteId}/goals/{goalId}",
+  "group": "corrected"
+ },
+ {
+  "pr": 202,
+  "unit": "swap:GET /api/websites/{websiteId}/goals/{goalId}/breakdown",
+  "group": "corrected"
+ },
+ {
+  "pr": 203,
+  "unit": "swap:GET /api/websites/{websiteId}/goals/{goalId}/chart",
+  "group": "corrected"
+ },
+ {
+  "pr": 204,
+  "unit": "swap:GET /api/websites/{websiteId}/goals/{goalId}/stats",
+  "group": "corrected"
+ },
+ {
+  "pr": 205,
+  "unit": "swap:DELETE /api/websites/{websiteId}/sessions/{sessionId}",
+  "group": "corrected"
+ },
+ {
+  "pr": 206,
+  "unit": "swap:GET /api/websites/{websiteId}/sessions/{sessionId}",
+  "group": "corrected"
+ },
+ {
+  "pr": 207,
+  "unit": "swap:GET /api/websites/{websiteId}/sessions/{sessionId}/activity",
+  "group": "corrected"
+ },
+ {
+  "pr": 208,
+  "unit": "swap:GET /api/websites/{websiteId}/sessions/{sessionId}/properties",
+  "group": "corrected"
+ },
+ {
+  "pr": 209,
+  "unit": "swap:GET /api/websites/{websiteId}/sessions/{sessionId}/replays",
+  "group": "corrected"
+ },
+ {
+  "pr": 210,
+  "unit": "swap:DELETE /api/websites/{websiteId}/annotations/{annotationId}",
+  "group": "corrected"
+ },
+ {
+  "pr": 211,
+  "unit": "swap:POST /api/websites/{websiteId}/goals/{goalId}",
+  "group": "corrected"
+ }
+]

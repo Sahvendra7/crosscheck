@@ -87,14 +87,14 @@ function writeEvidence(path: string, summary: ProbeSummary): void {
   writeFileSync(path, `${JSON.stringify(evidence, null, 2)}\n`);
 }
 
-/** `identity=status`; a swap or view-only probe also says why, since its status alone does not. */
+/** `identity=status`; a swap, view-only or ex-member probe also says why, since its status alone does not. */
 function describeResult({ identity, status, reason }: RuleOutcome["results"][number]): string {
   const why = isAlwaysDenied(identity) && reason ? `(${reason})` : "";
   return `${identity}=${status}${why}`;
 }
 
 /**
- * Local-only live probe: seeds three identities (and `view-only` if a selected rule asks for it),
+ * Local-only live probe: seeds three identities (and `view-only` or `ex-member` if a selected rule asks for it),
  * probes the selected rules, prints one line per rule.
  */
 export async function runProbeCommand(opts: ProbeCommandOptions): Promise<ProbeSummary> {
@@ -118,9 +118,10 @@ export async function runProbeCommand(opts: ProbeCommandOptions): Promise<ProbeS
 
   const overrides = opts.overrides ? { overrides: opts.overrides } : {};
   const viewOnly = rules.some((rule) => rule.viewOnly);
+  const exMember = rules.some((rule) => rule.exMember);
   const seed = async () => {
     const { adminUser, adminPassword } = opts;
-    const seeded = await seedIdentities(opts.client, { adminUser, adminPassword, viewOnly });
+    const seeded = await seedIdentities(opts.client, { adminUser, adminPassword, viewOnly, exMember });
     return seedChildren(opts.client, seeded, opts.spec, overrides);
   };
   let { identities, resources } = await seed();

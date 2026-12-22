@@ -1,6 +1,6 @@
 # CrossCheck — Judge & Sponsor Verification Guide (60-Second Audit)
 
-> **WeMakeDevs Night Shift 2026** | Repo: [`Sahvendra7/crosscheck`](https://github.com/Sahvendra7/crosscheck) | Target Fork: `Sahvendra7/umami` *(upstream `umami-software/umami` is never touched and is refused in code and `.tirion/hooks.json`)*
+> **WeMakeDevs Night Shift 2026** | [Live site](https://sahvendra7.github.io/crosscheck/) | [Every run](./docs/RUNS.md) | Repo: [`Sahvendra7/crosscheck`](https://github.com/Sahvendra7/crosscheck) | Target Fork: `Sahvendra7/umami` *(upstream `umami-software/umami` is never touched and is refused in code and `.tirion/hooks.json`)*
 
 **Sponsor Quick-Jump:**
 - **Sonar Judges (25 pts + Tie-Breaker):** Jump to [Criterion 1](#criterion-1-tirion--sonarqube-25-pts--sonar), [Merge Acceptance Contract](#2-fail-closed-merge-acceptance-contract-7-conditions), [`runs/sonar-red-to-green/`](./runs/sonar-red-to-green/), and [`runs/build-sessions/`](./runs/build-sessions/).
@@ -20,10 +20,10 @@ gh repo clone Sahvendra7/crosscheck && cd crosscheck
 npm ci && npm run build && npm test && npm run typecheck
 ```
 
-### A. Deterministic Offline Oracle Eval Suite (`16/16`, 100% P/R, 0% FPR)
+### A. Deterministic Offline Oracle Eval Suite (`18/18`, 100% P/R, 0% FPR)
 ```bash
 node dist/cli.js eval
-# Expected: 16/16 pass, 100% precision, 100% recall, 0% false-positive rate (see docs/EVALS.md)
+# Expected: 18/18 pass, 100% precision, 100% recall, 0% false-positive rate (see docs/EVALS.md)
 ```
 
 ### B. Automated Pull-the-Plug (`SIGKILL`) Crash-Resume Drill
@@ -106,7 +106,7 @@ No PR can ever be merged unless **all 7 conditions** pass simultaneously. Missin
 ### Criterion 3: Two Tools Working Together (20 pts — Tie-Breaker)
 - **Exact *Best*-Tier Loop:**
   1. **Surveyor (deterministic)** parses OpenAPI + `ROLE_PERMISSIONS` into a SHA-256-locked `policy.json` and enqueues durable Omega units (`crosscheck doctor` verifies preflight health).
-  2. **Prober (deterministic)** tests 3 identities (`Owner`, `Collaborator`, `Hostile`) + **parent-swap BOLA probes** with response-body inspection and owner read-back (`crosscheck eval` proves 16/16, 100% P/R, 0% FPR offline).
+  2. **Prober (deterministic)** tests 3 identities (`Owner`, `Collaborator`, `Hostile`) + **parent-swap BOLA probes** with response-body inspection and owner read-back (`crosscheck eval` proves 18/18, 100% P/R, 0% FPR offline).
   3. **Omega + Tirion Patcher** injects recalled `FileMemoryStore` lessons, invokes Tirion in a fresh git worktree with live `--hooks-config` and per-model multi-key routing (`google` → `google-2` → `google-3` → `claude_code`, or `$0` local `ollama:qwen3.5:9b`).
   4. **Pre-PR Sandboxed 2× Soak `TEST_RUN`** checks for `untrusted_node_modules`, runs touched `tests/api/*.spec.ts` twice in a row against local Umami in the token-free sandbox, and compares against `base`.
   5. **Gatekeeper (Sonar)** polls SonarQube Cloud until `commit.sha === headSha` and `status === OK`; on `ERROR`, fetches exact Sonar issues and dispatches a coverage-aware Tirion fix-up on the same branch before re-polling.
@@ -134,8 +134,9 @@ No PR can ever be merged unless **all 7 conditions** pass simultaneously. Missin
 | Sonar issues found and fixed in our own code | Each issue, the commit and Tirion session that closed it, and every red-to-green gate | [`docs/SONAR.md`](./docs/SONAR.md) |
 | View-only benchmark | A real Umami bug class our first probe missed (0 found), then caught (23) after adding an identity | [`runs/benchmarks/2026-12-21-view-only/`](./runs/benchmarks/2026-12-21-view-only/) |
 | Reviewer trial on real PRs | Approved 8 of 8 good tests; held 7 of 8 sabotaged copies, 0 of 4 wrong-attacker cases before the fix and 4 of 4 after; the miss is documented | [`runs/benchmarks/2026-12-22-reviewer/`](./runs/benchmarks/2026-12-22-reviewer/) |
+| Reviewer replay, larger | 20 of 20 weak tests we had merged are now held, 105 of 105 sabotaged copies held, 48 of 48 others approved; before the fix it approved all 21 copies that never checked the denial | [`runs/benchmarks/2026-12-22-reviewer-replay/`](./runs/benchmarks/2026-12-22-reviewer-replay/) |
 | Do the merged tests catch real bugs? | 20 of 21 view-only tests catch the bug class; the first parent-swap tests did not, the corrected segment ones do (3 of 3); every miss is listed | [`runs/benchmarks/2026-12-22-merged-tests/`](./runs/benchmarks/2026-12-22-merged-tests/) |
-| Offline Oracle Evals (`crosscheck eval`) | 16/16 deterministic fixtures, 100% precision/recall, 0% FPR | [`docs/EVALS.md`](./docs/EVALS.md) |
+| Offline Oracle Evals (`crosscheck eval`) | 18/18 deterministic fixtures, 100% precision/recall, 0% FPR | [`docs/EVALS.md`](./docs/EVALS.md) |
 | `Sahvendra7/umami` PRs #3–#5 | Plumbing: E2E PR, Vitest `lcov` Sonar CI (1,559 tests), pre-PR sandboxed `TEST_RUN` | Merge commits `fe92c94`, `397ba61`, `4173df8` |
 | `Sahvendra7/umami` PRs #6–#9 | Live `kill -9` recovery on PR #6 + saved certificates + `omega-memory` recall (193 events) | [PR #6](https://github.com/Sahvendra7/umami/pull/6)–[#9](https://github.com/Sahvendra7/umami/pull/9) |
 | Historical `a6c909f3` Benchmark | Real Umami segment IDOR caught RED → patched GREEN in 29s | [`runs/benchmarks/2026-12-19-a6c909f3/`](./runs/benchmarks/2026-12-19-a6c909f3/) |

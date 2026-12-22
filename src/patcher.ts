@@ -15,6 +15,7 @@ import {
   declaresTest,
   isSpecFile,
   parseExistingTest,
+  EX_MEMBER_PHRASE,
   SWAP_OWNER_PHRASE,
   type ExistingTest,
   type TestRunner,
@@ -309,7 +310,7 @@ export interface PatchUnit {
   id: string;
   kind?: "test" | "fix";
   summary?: string;
-  /** Set for a `swap` or `view-only` unit, which may find its test already there. */
+  /** Set for a `swap`, `view-only` or `ex-member` unit, which may find its test already there. */
   aspect?: Exclude<Aspect, "hostile">;
   /** The HTTP method of the unit's route: a test only covers the unit if it calls this one. */
   method?: string;
@@ -521,10 +522,13 @@ async function patchInWorktree(
   };
 }
 
+/** The words an existing test's title needs for these aspects; the others accept any title. */
+const TITLE_PHRASES: Partial<Record<Aspect, string>> = { swap: SWAP_OWNER_PHRASE, "ex-member": EX_MEMBER_PHRASE };
+
 /**
- * The existing test that lets a `swap` or `view-only` test unit add nothing: Tirion named it, the branch holds
- * no commit of its own, the spec declares it, it calls the unit's HTTP method and it passes; a `swap` test also
- * needs the owner phrase in its title. Anything else is left to fail as usual.
+ * The existing test that lets a `swap`, `view-only` or `ex-member` test unit add nothing: Tirion named it, the branch holds
+ * no commit of its own, the spec declares it, it calls the unit's HTTP method and it passes; a `swap` or `ex-member`
+ * test also needs its phrase in its title. Anything else is left to fail as usual.
  */
 async function coveredBy(
   options: RunPatchUnitOptions,
@@ -535,7 +539,8 @@ async function coveredBy(
   if (unit.kind === "fix" || !unit.aspect || !testRunner?.runExisting) return undefined;
   const named = parseExistingTest(finalText ?? "");
   if (!named || !declaresTest(worktree, named) || !callsMethod(worktree, named, unit.method)) return undefined;
-  if (unit.aspect === "swap" && !named.title.toLowerCase().includes(SWAP_OWNER_PHRASE)) return undefined;
+  const phrase = TITLE_PHRASES[unit.aspect];
+  if (phrase && !named.title.toLowerCase().includes(phrase)) return undefined;
   const range = `${options.baseRef ?? "master"}..HEAD`;
   const ahead = await exec("git", ["-C", worktree, "rev-list", "--count", range], { cwd: worktree });
   if (ahead.code !== 0 || ahead.stdout.trim() !== "0") return undefined;

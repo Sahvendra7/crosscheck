@@ -131,8 +131,8 @@ export function createCrewPatcher(opts: {
 export function createCrewProber(opts: {
   client: HttpClient;
   ledger: Ledger;
-  /** `viewOnly`: the rule being probed also needs the `view-only` identity. */
-  seed: (options: { viewOnly: boolean }) => Promise<SeedResult>;
+  /** `viewOnly` and `exMember`: the rule being probed also needs that identity. */
+  seed: (options: { viewOnly: boolean; exMember: boolean }) => Promise<SeedResult>;
   resetDb?: () => Promise<void>;
   now?: () => Date;
   spec?: OpenApiSpec;
@@ -141,9 +141,10 @@ export function createCrewProber(opts: {
   let seeded: Promise<SeedResult> | undefined;
   return {
     async probe(rule) {
-      const seed = (): Promise<SeedResult> => opts.seed({ viewOnly: rule.viewOnly === true });
-      // A cached seed may lack the view-only identity; such a rule is a write, so seed it afresh.
-      if (rule.viewOnly) seeded = undefined;
+      const seed = (): Promise<SeedResult> =>
+        opts.seed({ viewOnly: rule.viewOnly === true, exMember: rule.exMember === true });
+      // A cached seed may lack the view-only or ex-member identity; such a rule is a write on a team object, so seed it afresh.
+      if (rule.viewOnly || rule.exMember) seeded = undefined;
       seeded ??= seed();
       const { identities, resources } = await seeded;
       try {

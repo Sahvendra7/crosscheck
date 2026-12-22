@@ -1,12 +1,21 @@
 # CrossCheck
 
-**Autonomous overnight cross-tenant authorization (BOLA/IDOR) verification and regression-test crew — powered by Omega, Tirion, and SonarQube Cloud.**
+**An overnight crew that finds out whether one customer can reach another customer's data, and writes the missing tests while you sleep.**
 
 [![Quality Gate Status](https://sonarcloud.io/api/project_badges/measure?project=Sahvendra7_crosscheck&metric=alert_status)](https://sonarcloud.io/summary/overall?id=Sahvendra7_crosscheck) [![Coverage](https://sonarcloud.io/api/project_badges/measure?project=Sahvendra7_crosscheck&metric=coverage)](https://sonarcloud.io/summary/overall?id=Sahvendra7_crosscheck) [![Fork gate](https://sonarcloud.io/api/project_badges/measure?project=Sahvendra7_umami&metric=alert_status)](https://sonarcloud.io/summary/overall?id=Sahvendra7_umami)
 
-Live SonarQube Cloud status, on the unmodified default gate. What Sonar found in our own code and the commit that closed each issue: [`docs/SONAR.md`](./docs/SONAR.md).
+**[See the live site](https://sahvendra7.github.io/crosscheck/)** · **[Judges: start here](./JUDGES.md)** · [Every run](./docs/RUNS.md) · [What broke](#what-broke--what-crosscheck-refused-to-touch) · [What Sonar found in our code](./docs/SONAR.md)
 
-> **For Hackathon Judges:** Jump straight to [**`JUDGES.md`**](./JUDGES.md) for the 60-second offline `kill -9` drill, 2-line ledger tamper test, `crosscheck eval` (16/16), and rubric-by-rubric evidence index.
+Changing one ID in a web address should never open someone else's records. Most test suites never check it (the bug is known as BOLA or IDOR). CrossCheck tries it on every API route that takes an ID. **Tirion** writes the test or fix, **SonarQube Cloud** has to pass that exact commit, and **Omega** keeps the crew going through crashes.
+
+| On a fork of Umami, a real analytics app | Result |
+|---|---|
+| Pull requests written by Tirion and merged | **189**, each after Sonar passed that exact commit |
+| Longest nights alone | **8 h 07 m** and **6 h 35 m**, no crash in either |
+| Work repeated after a crash or restart | **0** duplicate pull requests or merges |
+| Real past Umami bug put back | **found**, then fixed by Tirion in 29 seconds |
+| New holes found in today's Umami | **0**: the gap was missing tests, not a live leak |
+| Our worst mistake | the crew merged **20 tests too weak to catch the bug**. We found it, fixed the cause and [published it](#what-broke--what-crosscheck-refused-to-touch) |
 
 ---
 
@@ -40,7 +49,7 @@ OpenAPI Spec + ROLE_PERMISSIONS
   [2. Prober]   ──► 3 identities (Owner / Collaborator / Hostile)
         │           + Parent-Swap BOLA probe (own websiteId + victim segmentId)
         │           + Response-body & owner read-back oracle
-        │           + `crosscheck eval` offline oracle suite (16/16, 100% P/R, 0% FPR)
+        │           + `crosscheck eval` offline oracle suite (18/18, 100% P/R, 0% FPR)
         ▼
   [3. Patcher]  ──► Omega SubagentSupervisor + LocalSandbox({inheritEnv:false})
         │           + Omega FileMemoryStore (cross-unit lessons recalled into prompt)
@@ -72,10 +81,11 @@ Each unit runs as its own Omega workflow (`src/unit-workflow.ts`), checkpointed 
 | Patcher | has Tirion write the test or fix, then runs it twice | a tested commit |
 | Integrator | opens the PR; at the end, merges it | the PR and its head SHA |
 | Gatekeeper | waits for SonarQube Cloud on that exact SHA; a red gate goes back to Tirion once | the Sonar verdict |
-| Reviewer | an Omega model agent that reads the diff for weak or unrelated tests | approve or hold |
+| Reviewer | code holds skipped tests and tests that never check the denial; an Omega model agent reads the rest | approve or hold |
 
 - Every handover is a `HANDOFF` event in the ledger. Code decides everything except the Reviewer's opinion, and **the Reviewer can only hold a PR**: it cannot merge, or overrule a red gate or a failed test.
 - After a crash the unit continues from its last finished step (`WORKFLOW_RESUMED` lists the steps it did not repeat). `verify` fails a run that merged without the Reviewer's approval of that exact commit.
+- Replayed on 20 weak tests we had merged and 105 sabotaged copies, the Reviewer now holds all of them and none of 48 others ([results and limits](./runs/benchmarks/2026-12-22-reviewer-replay/)).
 - The workflow and the Reviewer were added on 2026-12-21/22. Runs published before that used the same gates and ledger, without them.
 
 ### Unplug Any Sponsor (Nothing Is Bolted On)
@@ -101,38 +111,28 @@ Full raw logs, diffs, prompts, and Tirion session files live in [`runs/benchmark
 | **GREEN** (**Tirion's independent 29s fix**) | **126** | **0** | 0 | 21 | **11 passed** |
 
 - Without seeing Umami's real fix, Tirion independently replaced the lookup with `getWebsiteSegment(websiteId, segmentId)` (`+8 -4` lines in 29s) with **zero over-blocking** across all 126 active rules, and wrote 3 regression tests (`57s`) covering hostile, outsider, **swapped IDs**, owner, and collaborator.
-- In addition, **`crosscheck eval`** ([`docs/EVALS.md`](./docs/EVALS.md)) provides a **16/16** deterministic offline oracle benchmark (**100% precision, 100% recall, 0% FPR**) runnable offline with zero API keys.
+- In addition, **`crosscheck eval`** ([`docs/EVALS.md`](./docs/EVALS.md)) provides a **18/18** deterministic offline oracle benchmark (**100% precision, 100% recall, 0% FPR**) runnable offline with zero API keys.
 
 ### Second benchmark: a real bug class CrossCheck first missed
 
 Umami `f8b51b1d8` and `cd130e47c` fixed users downgraded to `view-only` who could still write through a team role. With both fixes reversed, our original three-identity probe found **nothing**. We added a fourth identity, `view-only`, and it found **23** breaches there and **0** on today's Umami. Tirion's 32-second fix for one of those rules cleared 12 of the 23. The identity was added *because of* these bugs, so this shows coverage of the class, not a blind detection: [`runs/benchmarks/2026-12-21-view-only/`](./runs/benchmarks/2026-12-21-view-only/).
 
+### A third question: does leaving the team end the access?
+
+The newest identity, `ex-member`, is a team manager who logs in and is then removed. Their login still works, so only a fresh membership check stops them. Today's Umami refused them on all **116** routes we could probe. The crew can now write tests that pin this.
+
 ---
 
-## Live Runs & Verified PRs (`Sahvendra7/umami`)
+## The Nights
 
-Across three unattended shifts (**6h 35m**, **8h 07m** and **5h 13m**), shorter requeue, trial and redo runs, a `$0` local Ollama ablation, and a live Sonar RED → Tirion fix-up → GREEN proof, CrossCheck merged **189 verified PRs** (`#6`–`#211` on `Sahvendra7/umami`, plus plumbing PRs `#3`–`#5`) with **0 open PRs**, **0 held**, **0 `crosscheck/*` branches**, **0 uncertified merges**, **0 duplicate PRs**, and **0 duplicate merges**:
+| Run | Alone for | Merged | What happened |
+|---|---:|---:|---|
+| [Shift 1](./runs/overnight-2026-12-19/), 19 Dec | 6 h 35 m | 29 | 14 more held because Sonar never answered; all 14 redone and merged the next morning |
+| [Shift 2](./runs/overnight-2-2026-12-20/), 20 Dec | 8 h 07 m | 68 | 6 jobs failed before a pull request; 1 conflicted, later redone |
+| [Shift 3](./runs/overnight-3-2026-12-22/), 22 Dec | 5 h 13 m | 39 | First night with a checkpointed Omega workflow per job and the Reviewer; 18 of its tests were too weak |
+| [Reruns](./runs/swap-rerun-2026-12-22/), 22 Dec | 2 h 38 m | 27 | Corrected tests merged next to the weak ones |
 
-| Run / Proof Bundle | Window & Scope | Result & Ledger Verification |
-|---|---|---|
-| `Sahvendra7/umami#3`–`#5` | Plumbing: first live E2E PR, Vitest `lcov` Sonar CI (1,559 tests), pre-PR sandboxed `TEST_RUN` | 3/3 merged (`fe92c94`, `397ba61`, `4173df8`) |
-| Rehearsal ([PR #6](https://github.com/Sahvendra7/umami/pull/6)–[#9](https://github.com/Sahvendra7/umami/pull/9)) | **Live `kill -9` recovery on PID `87947` (PR #6)** + saved certificates + `omega-memory` recall | **4/4 merged**; `verify` `ok: true` (**193 events**, `recovered: 1`, 0 dupes) |
-| **Overnight Shift #1** ([`runs/overnight-2026-12-19/`](./runs/overnight-2026-12-19/)) | `2026-12-19T17:45:53Z` → `2026-12-20T00:21:11Z` (**6h 35m**, `stop_at`) · 134 queued | **43 PRs opened (`#10`–`#52`), 29 merged, 14 held fail-closed on 900s Sonar timeout, 4 blocked pre-PR**; 6 Copilot 429 fallbacks; 4 Claude escalations; **47 Omega lessons → 46 prompts**; `verify` `ok: true` (**760 SHA-256 events**) |
-| **Morning Requeue** ([`runs/requeue-2026-12-20/`](./runs/requeue-2026-12-20/)) | `2026-12-20T00:31:31Z` → `2026-12-20T02:08:02Z` (**1h 36m**, `queue_empty`) · after re-enabling fork Actions | **13/13 merged (`#54`–`#66`), 0 failed, 1 recovered**; 2 Copilot 429 fallbacks; **14 Omega lessons → 13 prompts**; `verify` `ok: true` (**206 SHA-256 events**) |
-| **Rerun `#53`** ([`runs/rerun-53-2026-12-20/`](./runs/rerun-53-2026-12-20/)) | `2026-12-20T02:49:16Z` → `2026-12-20T02:54:18Z` (**5m**, `queue_empty`) · closed `#53`, reran `pixels/{pixelId}/shares` | **1/1 merged (`#67`)**, **14/14 overnight holds cleared**; 1 Copilot fallback; `verify` `ok: true` (**17 SHA-256 events**) |
-| **`$0` Local Ollama Ablation** ([`runs/ablation-ollama-2026-12-20/`](./runs/ablation-ollama-2026-12-20/)) | `2026-12-20T12:08:17Z` → `13:27:00Z` (**1h 19m**) · `--tiers ollama:qwen3.5:9b --no-escalate` (zero cloud calls) | **1 merged (`PR #69`)** w/ 2× soak + Attack Replay Card + Sonar OK (`44008357` → `7ce8c7b5`), 2 stopped pre-PR (1 timeout, 1 `permission_fail`); `verify` `ok: true` (**36 SHA-256 events**) |
-| **Live Sonar RED → GREEN** ([`runs/sonar-red-to-green/`](./runs/sonar-red-to-green/)) | `2026-12-20` · `--seed-sonar-red` on `GET /api/websites/{websiteId}/funnels` (real Sonar issues `S1764` + `S3923` + 0% new cov) | **PR `#70` merged** (`2224bd43` Sonar `ERROR` → Tirion coverage-aware fix-up `f2bc53cd` → Sonar `OK` → merged `90271fb3`; earlier `r2` PR `#68` held fail-closed as designed) |
-| **Overnight Shift #2** ([`runs/overnight-2-2026-12-20/`](./runs/overnight-2-2026-12-20/)) | `2026-12-20T16:41:38Z` → `2026-12-21T00:48:48Z` (**8h 07m**, `queue_empty`, `exit 0`, 0 crashes) · 78 remaining units | **69 opened, 68 merged (`#71`–`#139` ex `#97`)**, 1 held (`#97`), 3 skipped by design (replay fixtures), 6 failed (**2× `untrusted_node_modules` anti-tampering refusals**, 3× model fail, 1× test fail); 100 sessions (65 Claude + 35 across 3 Gemini keys); **22 live fallbacks, 3 Claude escalations, 75 Omega lessons → 74 prompts**; `verify` `ok: true` (**1,104 SHA-256 events**) |
-| **Redo `#97`** ([`runs/redo-97-2026-12-21/`](./runs/redo-97-2026-12-21/)) | `2026-12-21T05:15:29Z` → `05:23:16Z` (**8m**, `queue_empty`) · closed conflicted `#97`, reran `goals/{goalId}/stats` | **1/1 merged (`PR #140`)** (`da7ca94c` → `929ebdac`), 2 Gemini fallbacks → 1 Claude escalation; `verify` `ok: true` (**23 SHA-256 events**; **0 open PRs, 0 `crosscheck/*` branches**) |
-| **Trials A and B** ([`runs/trial-2026-12-22/`](./runs/trial-2026-12-22/), [`runs/trial-b-2026-12-22/`](./runs/trial-b-2026-12-22/)) | `2026-12-21T23:21:53Z` → `2026-12-22T00:10:17Z`, then `2026-12-22T00:19:30Z` → `2026-12-22T00:37:51Z` · first live runs of the per-unit Omega workflow and the Reviewer | Trial A **crashed and restarted 5 times** on one queue-lease bug, yet merged 2 PRs with no duplicates; after the fix, Trial B ran without a crash and merged 3. 5 units failed before a PR; `verify` `ok: true` (**173** + **155 events**) |
-| **Shift #3** ([`runs/overnight-3-2026-12-22/`](./runs/overnight-3-2026-12-22/)) | `2026-12-22T00:38:30Z` → `2026-12-22T05:51:05Z` (**5h 13m**, `queue_empty`, `exit 0`, 0 crashes) · 63 parent-swap and view-only units | **39 merged (`#146`–`#184`), each approved by the Reviewer**, 7 already covered, 10 skipped by design, 7 failed before a PR (3× `untrusted_node_modules`, 3× no usable model result, 1× no test added); 14 fallbacks; `verify` `ok: true` (**1,144 events**). **Its 18 parent-swap tests turned out to be weak**: see [What Broke](#what-broke--what-crosscheck-refused-to-touch) |
-| **Parent-swap rerun** ([`trial-c`](./runs/trial-c-2026-12-22/), [`swap-rerun`](./runs/swap-rerun-2026-12-22/), [`swap-redo`](./runs/swap-redo-2026-12-22/)) | `2026-12-22T06:01:05Z` → `2026-12-22T06:19:23Z`, `2026-12-22T06:19:29Z` → `2026-12-22T08:57:37Z` (**2h 38m**, `queue_empty`), `2026-12-22T08:58:50Z` → `2026-12-22T09:12:06Z` · after fixing the weak tests' cause | **27 corrected tests merged (`#185`–`#211`)**, 0 crashes; `verify` `ok: true` (**74** + **644** + **52 events**) |
-
-**Combined Verified Totals (every run above):**
-- **189 verified merged PRs** (`#6`–`#211`), **0 open PRs**, **0 held**, **0 uncertified merges**, **0 duplicates**
-- **4,352 SHA-256 ledger events** across the 11 runs with a published ledger below, the Ollama one aside (**4,545** including rehearsal; all `verify` `ok: true`)
-- **223 Omega `FileMemoryStore` lessons** recorded, and earlier lessons recalled into **230 prompts**, across the same runs
-- **66 live provider fallbacks** + **19 Claude escalations**. No crash in any of the three shifts; the 5 crashes in Trial A are listed above
+Requeues, trials, the local-model run and the Sonar red-to-green proof make up the rest of the 189: [every run, with times and ledger checks](./docs/RUNS.md).
 
 ---
 
@@ -144,9 +144,9 @@ Real overnight engineering isn't spotless — here are the real bugs, rate limit
 2. **Parent-swap blind spot caught by real benchmark:** CrossCheck's initial naive hostile probe missed `a6c909f3^` because the attacker pairs their *own* `websiteId` with the victim's `segmentId`. Tirion added parent-swap probes (`2cdc921`) and body/read-back verification (`793434f`, `30ab300`), eliminating 5 false-positive `200` empty-body routes (kept as `-v1` files in the benchmark folder).
 3. **14 SonarQube Cloud timeouts held fail-closed in Shift #1 → 14/14 cleared; PR `#97` conflict held fail-closed in Shift #2 → replaced by `#140`:** When fork Actions paused in Shift #1, CrossCheck refused every uncertified merge and cleared 14/14 (`#54`–`#67`) once re-enabled. In Shift #2, PR `#97` conflicted with `#98` so GitHub skipped Sonar CI; CrossCheck held `#97` fail-closed until it was cleanly redone and merged as **PR `#140`**.
 4. **Live Sonar RED → fail-closed (`#68`) → coverage-aware fix-up (`#70`):** In `runs/sonar-red-to-green/sonar-red-2026-12-20-r2/`, Tirion fixed both seeded bugs (`S1764`, `S3923`) on PR `#68` but left new-code coverage at 0.0%; CrossCheck held `#68` fail-closed (`SONAR_FIXUP_FAILED`). After making the fix-up prompt coverage-aware (`b2bec36`), PR `#70` fixed both bugs, added a Vitest unit test, flipped Sonar `ERROR → OK`, and merged cleanly.
-5. **10 bad units blocked pre-PR + 33 live provider fallbacks:** Across the first two shifts and their requeue and redo runs, pre-PR gates blocked 10 bad units (4 in Shift #1 + 6 in Shift #2) before any PR opened (`0` bad PRs opened), while 33 live provider fallbacks (Copilot 429s + multi-key Gemini `RESOURCE_EXHAUSTED`) failed over automatically with `0` crash loops.
+5. **10 bad units blocked pre-PR + 33 live provider fallbacks:** Across the first two shifts and their requeue and redo runs, pre-PR gates blocked 10 bad units (4 in Shift #1 + 6 in Shift #2) before any PR opened, while 33 live provider fallbacks (Copilot 429s + multi-key Gemini `RESOURCE_EXHAUSTED`) failed over automatically with `0` crash loops.
 6. **Human-in-the-loop refusals & `$0` local Ollama reality check:** `autoMergeFixes` defaults to `false`, 13 ambiguous/destructive admin routes stay escalated to **Needs you**, and our `$0` Ollama ablation (`qwen3.5:9b`) proved full pipeline parity (`PR #69` merged) while honestly documenting its 33% solve rate and 25–30 min/unit speed.
-7. **Our crew merged 18 tests that would have missed the bug.** Shift #3's parent-swap tests, and the annotation ones merged in the trials before it, used an attacker who owned nothing, so the request was refused before it reached the check under test. They passed Sonar, the 2× soak and the Reviewer. We found it by running merged tests against a build of Umami with the real bug put back: the two segment tests from that night passed there, when they should have failed. Tirion fixed the instructions, the Reviewer's rule and the "already covered" rule (sessions 53–55), and the crew merged 27 corrected tests. All 3 corrected segment tests now fail on the buggy build and pass on the healthy one. Results, limits and raw output: [`runs/benchmarks/2026-12-22-merged-tests/`](./runs/benchmarks/2026-12-22-merged-tests/).
+7. **Our crew merged 20 tests that would have missed the bug.** Shift #3's 18 parent-swap tests, and the 2 annotation ones merged in the trials before it, used an attacker who owned nothing, so the request was refused before it reached the check under test. They passed Sonar, the 2× soak and the Reviewer. We found it by running merged tests against a build of Umami with the real bug put back: the two segment tests from that night passed there, when they should have failed. Tirion fixed the instructions, the Reviewer's rule and the "already covered" rule (sessions 53–55), and the crew merged 27 corrected tests. All 3 corrected segment tests now fail on the buggy build and pass on the healthy one. Results, limits and raw output: [`runs/benchmarks/2026-12-22-merged-tests/`](./runs/benchmarks/2026-12-22-merged-tests/).
 8. **A queue lease that expired mid-unit crashed Trial A 5 times.** The launcher restarted the crew each time, and no PR was opened or merged twice. Session 50 (`ae8c031`) keeps the lease for the whole run; no run has crashed since.
 
 ---
@@ -156,7 +156,7 @@ Real overnight engineering isn't spotless — here are the real bugs, rate limit
 ```bash
 npm ci && npm run build && npm test && npm run typecheck
 
-# 1. Deterministic offline oracle evaluation suite (16/16, zero API keys)
+# 1. Deterministic offline oracle evaluation suite (18/18, zero API keys)
 node dist/cli.js eval
 
 # 2. Offline pull-the-plug (SIGKILL) crash-resume drill (zero API keys)

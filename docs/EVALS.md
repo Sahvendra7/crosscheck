@@ -16,17 +16,17 @@ node dist/cli.js eval --json runs/evals/eval.json --md runs/evals/eval.md
 
 The eval runs the real `probeRule` (the same oracle the crew uses) against in-memory fake Umami servers. There are no sockets, no Docker and no clock or randomness in the verdicts. Two runs produce byte-identical JSON, and a test checks that.
 
-Result at `e92e686` ([`runs/evals/eval.md`](../runs/evals/eval.md)):
+Result after build session 58 ([`runs/evals/eval.md`](../runs/evals/eval.md)):
 
 | Metric | Value |
 |---|---|
-| Cases matching | **16 / 16** |
-| Confusion matrix (positive = `breach`) | TP 6 · FP 0 · TN 10 · FN 0 |
+| Cases matching | **18 / 18** |
+| Confusion matrix (positive = `breach`) | TP 7 · FP 0 · TN 11 · FN 0 |
 | Precision | 100.0% |
 | Recall | 100.0% |
 | False positive rate | 0.0% |
 
-What the 16 cases cover:
+What the 18 cases cover:
 
 - **Historical Umami `a6c909f3`, RED.** The segment route checks the URL's `websiteId` but loads the segment by `segmentId` alone.
   - `GET`, `POST` and `DELETE` must each report `breach`.
@@ -41,8 +41,9 @@ What the 16 cases cover:
 - **Deceptive 401.** The server answers 401 to the hostile `POST /api/websites/{websiteId}` but applies the change anyway, and the owner read-back catches it → `breach`. In the honest variant the read-back is unchanged → `pass`.
 - **Status-only false-positive guard.** These are the benchmark's `-v1` false positives: a swapped parent that gets `200 null` or `200 []` must be `pass`, not `breach`.
 - **View-only identity.** A team manager whose global role is `view-only` deletes a segment: `breach` when the server ignores the global role, `pass` when it refuses.
+- **Ex-member identity.** A team manager removed after logging in reads a segment: `breach` when the server still remembers them, `pass` when it refuses.
 
-**Limits.** These are 16 hand-built cases, and their fake servers were written by the same builder (Tirion) that wrote the oracle. 100% here means the oracle handles these known patterns. It doesn't measure accuracy on unseen APIs. The live benchmark on real Umami builds is the stronger evidence: 3 real breaches found and 0 false positives on 147 rules after `30ab300`, in [`runs/benchmarks/2026-12-19-a6c909f3/README.md`](../runs/benchmarks/2026-12-19-a6c909f3/README.md).
+**Limits.** These are 18 hand-built cases, and their fake servers were written by the same builder (Tirion) that wrote the oracle. 100% here means the oracle handles these known patterns. It doesn't measure accuracy on unseen APIs. The live benchmark on real Umami builds is the stronger evidence: 3 real breaches found and 0 false positives on 147 rules after `30ab300`, in [`runs/benchmarks/2026-12-19-a6c909f3/README.md`](../runs/benchmarks/2026-12-19-a6c909f3/README.md).
 
 ## 2. Omega memory (`FileMemoryStore` lessons) in the real runs
 
