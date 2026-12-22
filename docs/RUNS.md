@@ -24,3 +24,5 @@ Across three unattended shifts (**6h 35m**, **8h 07m** and **5h 13m**), shorter 
 - **4,352 SHA-256 ledger events** across the 11 runs with a published ledger below, the Ollama one aside (**4,545** including rehearsal; all `verify` `ok: true`)
 - **223 Omega `FileMemoryStore` lessons** recorded, and earlier lessons recalled into **230 prompts**, across the same runs
 - **66 live provider fallbacks** + **19 Claude escalations**. No crash in any of the three shifts; the 5 crashes in Trial A are listed above
+
+The `report.md` files of Shifts 2 and 3 were rendered again on 22 December in the newer, plainer layout. Their ledgers are unchanged and the first versions are in the git history.

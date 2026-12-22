@@ -1,5 +1,31 @@
 # CrossCheck Morning Report
 
+39 of 63 jobs ended in a merged pull request, 7 were already covered by an existing test, 10 could not be checked, and 7 failed. Nothing needs you. The crew ran for 5 hours 12 minutes and finished because the queue was empty.
+
+## Needs you
+
+Nothing needs you.
+
+## What went wrong
+
+- 3 jobs stopped because Tirion created a node_modules folder, which could hide a fake test runner, so the crew refused to run the tests: `swap:DELETE /api/websites/{websiteId}/segments/{segmentId}`, `view-only:DELETE /api/teams/{teamId}/users/{userId}`, `view-only:POST /api/websites/{websiteId}/goals/{goalId}`.
+- 1 job stopped because Tirion added no new test: `swap:GET /api/teams/{teamId}/users/{userId}`.
+- 3 jobs stopped because the model gave no usable result: `swap:POST /api/websites/{websiteId}/annotations/{annotationId}`, `swap:GET /api/websites/{websiteId}/goals/{goalId}/stats`, `view-only:POST /api/teams/{teamId}/users`.
+- The crew fell back to another provider 14 times.
+
+## Not checked
+
+- 6 jobs could not be checked because the crew has no issueId to test with: `swap:GET /api/websites/{websiteId}/errors/{issueId}`, `swap:PATCH /api/websites/{websiteId}/errors/{issueId}`, `swap:GET /api/websites/{websiteId}/errors/{issueId}/events`, `swap:GET /api/websites/{websiteId}/errors/{issueId}/events/{eventId}`, `swap:GET /api/websites/{websiteId}/errors/{issueId}/values`, `view-only:PATCH /api/websites/{websiteId}/errors/{issueId}`.
+- 4 jobs could not be checked because the crew has no replayId to test with: `swap:GET /api/websites/{websiteId}/replays/{replayId}`, `swap:GET /api/websites/{websiteId}/replays/saved/{replayId}`, `swap:POST /api/websites/{websiteId}/replays/saved/{replayId}`, `view-only:POST /api/websites/{websiteId}/replays/saved/{replayId}`.
+
+## What the crew delivered
+
+- Merged: 39 pull requests (39 tests, 0 fixes)
+- Already covered by an existing test: 7
+- Reviewer: 39 approved, 0 held
+
+## Details
+
 ## Run window
 
 - Started: 2026-12-22T00:38:30.791Z
@@ -12,10 +38,10 @@
 - Done: 56
 - Failed: 7
   - `swap:GET /api/teams/{teamId}/users/{userId}`: no_test_added
-  - `swap:POST /api/websites/{websiteId}/annotations/{annotationId}`: exit 1: warning: ~/Desktop/Night Shift/umami-fork/.crosscheck/worktrees/swap-POST-api-websites-websiteId-annotations-annotationId-71a38820 was deleted and recreated as a checkout of the same repository; it co... | stderr: because the model did not produce a usable result after retrying. Completion recovery stopped: the check still fails after one request, with no file changed since. The check `pnpm test tests/api/annotations.spec.ts` still fails, continue it in the session with `tirion --resume sess_a3abc166060aa2dc`
-  - `swap:GET /api/websites/{websiteId}/goals/{goalId}/stats`: exit 1: tirion: session sess_594bbe34ee246e34 | stderr: ly because the model did not produce a usable result after retrying. Completion recovery stopped: the check still fails after one request, with no file changed since. The check `pnpm test tests/api/websites.spec.ts` still fails, continue it in the session with `tirion --resume sess_594bbe34ee246e34`
+  - `swap:POST /api/websites/{websiteId}/annotations/{annotationId}`: exit 1: warning: <path> still fails, continue it in the session with `tirion --resume sess_a3abc166060aa2dc`
+  - `swap:GET /api/websites/{websiteId}/goals/{goalId}/stats`: exit 1: tirion: session sess_594bbe34ee246e34 | stderr: ly because the model did not produce a usable result after retrying. Completion recovery stopped: the check still fails after one request, with…
   - `swap:DELETE /api/websites/{websiteId}/segments/{segmentId}`: untrusted_node_modules
-  - `view-only:POST /api/teams/{teamId}/users`: exit 1: tirion: session sess_af920a0541382af3 | stderr: early because the model did not produce a usable result after retrying. Completion recovery stopped: the check still fails after one request, with no file changed since. The check `pnpm test tests/api/teams.spec.ts` still fails, continue it in the session with `tirion --resume sess_af920a0541382af3`
+  - `view-only:POST /api/teams/{teamId}/users`: exit 1: tirion: session sess_af920a0541382af3 | stderr: early because the model did not produce a usable result after retrying. Completion recovery stopped: the check still fails after one request, w…
   - `view-only:DELETE /api/teams/{teamId}/users/{userId}`: untrusted_node_modules
   - `view-only:POST /api/websites/{websiteId}/goals/{goalId}`: untrusted_node_modules
 
@@ -227,10 +253,6 @@ None.
 
 Prompts that received lessons: 53
 Prompts that received a failure lesson: 49
-
-## Needs you
-
-Nothing needs you.
 
 ## Chain verification
 
