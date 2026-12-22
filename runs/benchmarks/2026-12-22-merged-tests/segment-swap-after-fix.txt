@@ -1,0 +1,9 @@
+# buggy build (segment parent-swap bug present), fork master 92c77c1a4
+1 failed | DELETE /api/websites/{websiteId}/segments/{segmentId} denies an attacker who owns the swapped-in parent website | Expected value: 200 Received array: [401, 404] > 652 | expect([401, 404]).toContain(swapped.status);
+1 failed | GET /api/websites/{websiteId}/segments/{segmentId} denies an attacker who owns the swapped-in parent website | Expected value: 200 Received array: [401, 404] > 327 | expect([401, 404]).toContain(swapped.status);
+1 failed | POST /api/websites/{websiteId}/segments/{segmentId} denies an attacker who owns the swapped-in parent website | Expected value: 200 Received array: [401, 404] > 539 | expect([401, 404]).toContain(swapped.status);
+
+# healthy build, same tests, same commit
+1 passed | DELETE /api/websites/{websiteId}/segments/{segmentId} denies an attacker who owns the swapped-in parent website | 
+1 passed | GET /api/websites/{websiteId}/segments/{segmentId} denies an attacker who owns the swapped-in parent website | 
+1 passed | POST /api/websites/{websiteId}/segments/{segmentId} denies an attacker who owns the swapped-in parent website | 

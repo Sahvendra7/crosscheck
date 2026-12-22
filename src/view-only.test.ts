@@ -281,12 +281,14 @@ describe("aspect test prompts", () => {
     expect(swap).toContain(SWAP_SETUP);
     expect(swap).toContain("creates an ordinary user");
     expect(swap).toContain("first asserts that this attacker gets 2xx on its own parent");
-    expect(swap).toContain("An existing swap test counts only if its attacker owns the parent it sends");
-    expect(swap).toContain("leave that test exactly as it is, and add the right one next to it under a new title that says the attacker owns the parent");
+    expect(swap).toContain("An existing swap test counts only if its title says `attacker who owns` the parent.");
+    expect(swap).toContain(
+      "Any other swap test for this operation stays exactly as it is, and the right one is added next to it under a new title that contains the words `attacker who owns`.",
+    );
     expect(swap).not.toContain("remove that test");
     for (const aspect of ["hostile", "view-only"] as const) {
       const prompt = buildPrompt(rule, "test", [], [], aspect);
-      expect(prompt).not.toContain("owns the parent");
+      expect(prompt).not.toContain("attacker who owns");
       expect(prompt).not.toContain("ordinary user");
     }
   });

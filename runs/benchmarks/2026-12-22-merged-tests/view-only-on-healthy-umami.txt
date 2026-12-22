@@ -1,0 +1,22 @@
+# the same tests on today's Umami
+1 passed | DELETE /api/share/id/{shareId} denies a view-only user even with a team manager role | 
+1 passed | DELETE /api/teams/{teamId} denies a view-only user even with a team manager role | 
+1 passed | DELETE /api/websites/{websiteId} denies a view-only user even with a team manager role | 
+1 passed | DELETE /api/websites/{websiteId}/annotations/{annotationId} denies a view-only user even with a team manager role | 
+1 passed | DELETE /api/websites/{websiteId}/funnels/{funnelId} denies a view-only user even with a team manager role | 
+1 passed | DELETE /api/websites/{websiteId}/goals/{goalId} denies a view-only user even with a team manager role | 
+1 passed | DELETE /api/websites/{websiteId}/segments/{segmentId} denies a view-only user even with a team manager role | 
+1 passed | DELETE /api/websites/{websiteId}/sessions/{sessionId} denies a view-only user even with a team manager role | 
+1 passed | POST /api/share/id/{shareId} denies a view-only user even with a team manager role | 
+1 passed | POST /api/teams/{teamId} denies a view-only user even with a team manager role | 
+1 passed | POST /api/teams/{teamId}/users/{userId} denies a view-only user even with a team manager role | 
+1 passed | POST /api/websites/{websiteId} denies a view-only user even with a team manager role | 
+1 passed | POST /api/websites/{websiteId}/annotations denies a view-only user even with a team manager role | 
+1 passed | POST /api/websites/{websiteId}/annotations/{annotationId} denies a view-only user even with a team manager role | 
+1 passed | POST /api/websites/{websiteId}/funnels denies a view-only user even with a team manager role | 
+1 passed | POST /api/websites/{websiteId}/funnels/{funnelId} denies a view-only user even with a team manager role | 
+1 passed | POST /api/websites/{websiteId}/goals denies a view-only user even with a team manager role | 
+1 passed | POST /api/websites/{websiteId}/reset denies a view-only user even with a team manager role | 
+1 passed | POST /api/websites/{websiteId}/segments denies a view-only user even with a team manager role | 
+1 passed | POST /api/websites/{websiteId}/segments/{segmentId} denies a view-only user even with a team manager role | 
+1 passed | POST /api/websites/{websiteId}/shares denies a view-only user even with a team manager role | 

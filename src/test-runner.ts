@@ -36,6 +36,9 @@ export type TestRunResult =
   | { kind: "pass"; testRun?: TestRunSummary }
   | { kind: "failed"; reason: string };
 
+/** The words a swap test's title needs to count as an existing test: its attacker owns the parent it sends. */
+export const SWAP_OWNER_PHRASE = "attacker who owns";
+
 /** A test already in the repository, as Tirion names it. */
 export interface ExistingTest {
   spec: string;

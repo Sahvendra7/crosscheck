@@ -20,6 +20,7 @@ import { openState, type State } from "./state.js";
 import type { Heartbeat } from "./timeline.js";
 import { ASPECTS, denialOf, fixGroupFor, loadPolicy, type Aspect, type PolicyRule } from "./surveyor.js";
 import { bundledTarget, type Target } from "./target.js";
+import { SWAP_OWNER_PHRASE } from "./test-runner.js";
 import { asProbeVerdict, type NodeId, type ReviewRecord, type UnitContext, type UnitProgress } from "./unit-steps.js";
 import { openWorkflowStore, runUnitWorkflow, workflowDbPath } from "./unit-workflow.js";
 
@@ -176,7 +177,7 @@ function aspectTask(rule: PolicyRule, aspect: Exclude<Aspect, "hostile">): strin
     "First look for an existing test that already pins exactly this. If there is one, add nothing and say so.",
     ...(aspect === "swap"
       ? [
-          "An existing swap test counts only if its attacker owns the parent it sends. If an existing swap test for this operation uses an attacker without access to that parent, leave that test exactly as it is, and add the right one next to it under a new title that says the attacker owns the parent.",
+          `An existing swap test counts only if its title says \`${SWAP_OWNER_PHRASE}\` the parent. Any other swap test for this operation stays exactly as it is, and the right one is added next to it under a new title that contains the words \`${SWAP_OWNER_PHRASE}\`.`,
         ]
       : []),
     "Name that test on a line of its own in your final answer, in the exact form `EXISTING_TEST: <spec file> :: <test title>` (the spec file's path from the repository root).",

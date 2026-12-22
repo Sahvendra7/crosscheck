@@ -10,7 +10,15 @@ import type { Ladder, SpawnResult, SpawnTirion } from "./ladder.js";
 import type { Ledger } from "./ledger.js";
 import { helpersFromDiff, type PatchChanges } from "./lessons.js";
 import type { Aspect } from "./surveyor.js";
-import { callsMethod, declaresTest, isSpecFile, parseExistingTest, type ExistingTest, type TestRunner } from "./test-runner.js";
+import {
+  callsMethod,
+  declaresTest,
+  isSpecFile,
+  parseExistingTest,
+  SWAP_OWNER_PHRASE,
+  type ExistingTest,
+  type TestRunner,
+} from "./test-runner.js";
 import { safeUnitId } from "./unit-id.js";
 
 export interface ExecResult {
@@ -515,8 +523,8 @@ async function patchInWorktree(
 
 /**
  * The existing test that lets a `swap` or `view-only` test unit add nothing: Tirion named it, the branch holds
- * no commit of its own, the spec declares it, it calls the unit's HTTP method and it passes. Anything else is left
- * to fail as usual.
+ * no commit of its own, the spec declares it, it calls the unit's HTTP method and it passes; a `swap` test also
+ * needs the owner phrase in its title. Anything else is left to fail as usual.
  */
 async function coveredBy(
   options: RunPatchUnitOptions,
@@ -527,6 +535,7 @@ async function coveredBy(
   if (unit.kind === "fix" || !unit.aspect || !testRunner?.runExisting) return undefined;
   const named = parseExistingTest(finalText ?? "");
   if (!named || !declaresTest(worktree, named) || !callsMethod(worktree, named, unit.method)) return undefined;
+  if (unit.aspect === "swap" && !named.title.toLowerCase().includes(SWAP_OWNER_PHRASE)) return undefined;
   const range = `${options.baseRef ?? "master"}..HEAD`;
   const ahead = await exec("git", ["-C", worktree, "rev-list", "--count", range], { cwd: worktree });
   if (ahead.code !== 0 || ahead.stdout.trim() !== "0") return undefined;

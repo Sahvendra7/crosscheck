@@ -381,12 +381,19 @@ describe("Playwright test runner", () => {
   });
 
   describe("an existing test that already pins the denial", () => {
-    const TITLE = "owner reads a website";
+    const TITLE = "GET as an Attacker Who Owns the parent is denied";
     const named = `All done.\nEXISTING_TEST: ${SPEC} :: ${TITLE}\n`;
+
+    /** The recorded report, with its first test carrying this block's title. */
+    const titled = (old = "expected", title = TITLE): string =>
+      report(old, "expected", (r) => {
+        const first = r.suites[0]?.suites[0]?.specs[0];
+        if (first) first.title = title;
+      });
 
     const patchWith = (
       finalText: string,
-      aspect?: "swap" | "hostile",
+      aspect?: "swap" | "view-only" | "hostile",
       edit?: (cwd: string) => void,
       method = "GET",
     ): Promise<PatchOutcome> => {
@@ -416,6 +423,7 @@ describe("Playwright test runner", () => {
     };
 
     beforeEach(async () => {
+      onBranch = { code: 0, stdout: titled() };
       await declare(`test("${TITLE}", async () => {\n  await viewer.get("/api/websites/1");\n});\n`);
     });
 
@@ -426,8 +434,18 @@ describe("Playwright test runner", () => {
       expect(ledger.list({ type: "UNIT_FAILED" })).toEqual([]);
     });
 
+    it("refuses a passing swap test whose title lacks the owner phrase, but still accepts it for a view-only unit", async () => {
+      const plain = "viewer reads a website";
+      await declare(`test("${plain}", async () => {\n  await viewer.get("/api/websites/1");\n});\n`);
+      const text = `EXISTING_TEST: ${SPEC} :: ${plain}\n`;
+      onBranch = { code: 0, stdout: titled("expected", plain) };
+      expect(reasonOf(await patchWith(text, "swap"))).toBe("no_test_added");
+      expect(calls.filter((c) => !c.onBase)).toHaveLength(0);
+      expect(await patchWith(text, "view-only")).toEqual({ kind: "covered", spec: SPEC, title: plain });
+    });
+
     it("fails as before when the named test does not run green", async () => {
-      onBranch = { code: 1, stdout: report("unexpected", "expected") };
+      onBranch = { code: 1, stdout: titled("unexpected") };
       expect(reasonOf(await patchWith(named, "swap"))).toBe("no_test_added");
     });
 
