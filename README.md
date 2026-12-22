@@ -111,7 +111,7 @@ Umami `f8b51b1d8` and `cd130e47c` fixed users downgraded to `view-only` who coul
 
 ## Live Runs & Verified PRs (`Sahvendra7/umami`)
 
-Across two unattended overnight shifts (**16h 30m+ cumulative runtime**), morning requeue/redo passes, a `$0` local Ollama ablation, and a live Sonar RED → Tirion fix-up → GREEN proof, CrossCheck merged **118 verified PRs** (`#6`–`#140` on `Sahvendra7/umami`, plus plumbing PRs `#3`–`#5`) with **0 open PRs**, **0 held**, **0 `crosscheck/*` branches**, **0 uncertified merges**, **0 duplicate PRs**, and **0 duplicate merges**:
+Across three unattended shifts (**6h 35m**, **8h 07m** and **5h 13m**), shorter requeue, trial and redo runs, a `$0` local Ollama ablation, and a live Sonar RED → Tirion fix-up → GREEN proof, CrossCheck merged **189 verified PRs** (`#6`–`#211` on `Sahvendra7/umami`, plus plumbing PRs `#3`–`#5`) with **0 open PRs**, **0 held**, **0 `crosscheck/*` branches**, **0 uncertified merges**, **0 duplicate PRs**, and **0 duplicate merges**:
 
 | Run / Proof Bundle | Window & Scope | Result & Ledger Verification |
 |---|---|---|
@@ -124,12 +124,15 @@ Across two unattended overnight shifts (**16h 30m+ cumulative runtime**), mornin
 | **Live Sonar RED → GREEN** ([`runs/sonar-red-to-green/`](./runs/sonar-red-to-green/)) | `2026-12-20` · `--seed-sonar-red` on `GET /api/websites/{websiteId}/funnels` (real Sonar issues `S1764` + `S3923` + 0% new cov) | **PR `#70` merged** (`2224bd43` Sonar `ERROR` → Tirion coverage-aware fix-up `f2bc53cd` → Sonar `OK` → merged `90271fb3`; earlier `r2` PR `#68` held fail-closed as designed) |
 | **Overnight Shift #2** ([`runs/overnight-2-2026-12-20/`](./runs/overnight-2-2026-12-20/)) | `2026-12-20T16:41:38Z` → `2026-12-21T00:48:48Z` (**8h 07m**, `queue_empty`, `exit 0`, 0 crashes) · 78 remaining units | **69 opened, 68 merged (`#71`–`#139` ex `#97`)**, 1 held (`#97`), 3 skipped by design (replay fixtures), 6 failed (**2× `untrusted_node_modules` anti-tampering refusals**, 3× model fail, 1× test fail); 100 sessions (65 Claude + 35 across 3 Gemini keys); **22 live fallbacks, 3 Claude escalations, 75 Omega lessons → 74 prompts**; `verify` `ok: true` (**1,104 SHA-256 events**) |
 | **Redo `#97`** ([`runs/redo-97-2026-12-21/`](./runs/redo-97-2026-12-21/)) | `2026-12-21T05:15:29Z` → `05:23:16Z` (**8m**, `queue_empty`) · closed conflicted `#97`, reran `goals/{goalId}/stats` | **1/1 merged (`PR #140`)** (`da7ca94c` → `929ebdac`), 2 Gemini fallbacks → 1 Claude escalation; `verify` `ok: true` (**23 SHA-256 events**; **0 open PRs, 0 `crosscheck/*` branches**) |
+| **Trials A and B** ([`runs/trial-2026-12-22/`](./runs/trial-2026-12-22/), [`runs/trial-b-2026-12-22/`](./runs/trial-b-2026-12-22/)) | `2026-12-21T23:21:53Z` → `2026-12-22T00:10:17Z`, then `2026-12-22T00:19:30Z` → `2026-12-22T00:37:51Z` · first live runs of the per-unit Omega workflow and the Reviewer | Trial A **crashed and restarted 5 times** on one queue-lease bug, yet merged 2 PRs with no duplicates; after the fix, Trial B ran without a crash and merged 3. 5 units failed before a PR; `verify` `ok: true` (**173** + **155 events**) |
+| **Shift #3** ([`runs/overnight-3-2026-12-22/`](./runs/overnight-3-2026-12-22/)) | `2026-12-22T00:38:30Z` → `2026-12-22T05:51:05Z` (**5h 13m**, `queue_empty`, `exit 0`, 0 crashes) · 63 parent-swap and view-only units | **39 merged (`#146`–`#184`), each approved by the Reviewer**, 7 already covered, 10 skipped by design, 7 failed before a PR (3× `untrusted_node_modules`, 3× no usable model result, 1× no test added); 14 fallbacks; `verify` `ok: true` (**1,144 events**). **Its 18 parent-swap tests turned out to be weak**: see [What Broke](#what-broke--what-crosscheck-refused-to-touch) |
+| **Parent-swap rerun** ([`trial-c`](./runs/trial-c-2026-12-22/), [`swap-rerun`](./runs/swap-rerun-2026-12-22/), [`swap-redo`](./runs/swap-redo-2026-12-22/)) | `2026-12-22T06:01:05Z` → `2026-12-22T06:19:23Z`, `2026-12-22T06:19:29Z` → `2026-12-22T08:57:37Z` (**2h 38m**, `queue_empty`), `2026-12-22T08:58:50Z` → `2026-12-22T09:12:06Z` · after fixing the weak tests' cause | **27 corrected tests merged (`#185`–`#211`)**, 0 crashes; `verify` `ok: true` (**74** + **644** + **52 events**) |
 
-**Combined Verified Totals (Overnight #1 + Requeue + `#53` + Overnight #2 + Redo `#97` + Rehearsal + Ablation + Sonar RED→GREEN):**
-- **118 verified merged PRs** (`#6`–`#140`), **0 open PRs**, **0 held**, **0 uncertified merges**, **0 duplicates**
-- **2,110 SHA-256 ledger events** across the overnight/requeue/redo runs (**2,303** including rehearsal; all `verify` `ok: true`)
-- **138 Omega `FileMemoryStore` lessons** recalled into **133 downstream prompts** across the overnight/requeue/redo runs
-- **33 live provider fallbacks** + **8 Claude escalations** with **0 crash loops** and **0 provider exhaustions**
+**Combined Verified Totals (every run above):**
+- **189 verified merged PRs** (`#6`–`#211`), **0 open PRs**, **0 held**, **0 uncertified merges**, **0 duplicates**
+- **4,352 SHA-256 ledger events** across the 11 runs with a published ledger below, the Ollama one aside (**4,545** including rehearsal; all `verify` `ok: true`)
+- **223 Omega `FileMemoryStore` lessons** recorded, and earlier lessons recalled into **230 prompts**, across the same runs
+- **66 live provider fallbacks** + **19 Claude escalations**. No crash in any of the three shifts; the 5 crashes in Trial A are listed above
 
 ---
 
@@ -141,8 +144,10 @@ Real overnight engineering isn't spotless — here are the real bugs, rate limit
 2. **Parent-swap blind spot caught by real benchmark:** CrossCheck's initial naive hostile probe missed `a6c909f3^` because the attacker pairs their *own* `websiteId` with the victim's `segmentId`. Tirion added parent-swap probes (`2cdc921`) and body/read-back verification (`793434f`, `30ab300`), eliminating 5 false-positive `200` empty-body routes (kept as `-v1` files in the benchmark folder).
 3. **14 SonarQube Cloud timeouts held fail-closed in Shift #1 → 14/14 cleared; PR `#97` conflict held fail-closed in Shift #2 → replaced by `#140`:** When fork Actions paused in Shift #1, CrossCheck refused every uncertified merge and cleared 14/14 (`#54`–`#67`) once re-enabled. In Shift #2, PR `#97` conflicted with `#98` so GitHub skipped Sonar CI; CrossCheck held `#97` fail-closed until it was cleanly redone and merged as **PR `#140`**.
 4. **Live Sonar RED → fail-closed (`#68`) → coverage-aware fix-up (`#70`):** In `runs/sonar-red-to-green/sonar-red-2026-12-20-r2/`, Tirion fixed both seeded bugs (`S1764`, `S3923`) on PR `#68` but left new-code coverage at 0.0%; CrossCheck held `#68` fail-closed (`SONAR_FIXUP_FAILED`). After making the fix-up prompt coverage-aware (`b2bec36`), PR `#70` fixed both bugs, added a Vitest unit test, flipped Sonar `ERROR → OK`, and merged cleanly.
-5. **10 bad units blocked pre-PR + 33 live provider fallbacks:** Across both overnight shifts, pre-PR gates blocked 10 bad units (4 in Shift #1 + 6 in Shift #2) before any PR opened (`0` bad PRs opened), while 33 live provider fallbacks (Copilot 429s + multi-key Gemini `RESOURCE_EXHAUSTED`) failed over automatically with `0` crash loops.
+5. **10 bad units blocked pre-PR + 33 live provider fallbacks:** Across the first two shifts and their requeue and redo runs, pre-PR gates blocked 10 bad units (4 in Shift #1 + 6 in Shift #2) before any PR opened (`0` bad PRs opened), while 33 live provider fallbacks (Copilot 429s + multi-key Gemini `RESOURCE_EXHAUSTED`) failed over automatically with `0` crash loops.
 6. **Human-in-the-loop refusals & `$0` local Ollama reality check:** `autoMergeFixes` defaults to `false`, 13 ambiguous/destructive admin routes stay escalated to **Needs you**, and our `$0` Ollama ablation (`qwen3.5:9b`) proved full pipeline parity (`PR #69` merged) while honestly documenting its 33% solve rate and 25–30 min/unit speed.
+7. **Our crew merged 18 tests that would have missed the bug.** Shift #3's parent-swap tests, and the annotation ones merged in the trials before it, used an attacker who owned nothing, so the request was refused before it reached the check under test. They passed Sonar, the 2× soak and the Reviewer. We found it by running merged tests against a build of Umami with the real bug put back: the two segment tests from that night passed there, when they should have failed. Tirion fixed the instructions, the Reviewer's rule and the "already covered" rule (sessions 53–55), and the crew merged 27 corrected tests. All 3 corrected segment tests now fail on the buggy build and pass on the healthy one. Results, limits and raw output: [`runs/benchmarks/2026-12-22-merged-tests/`](./runs/benchmarks/2026-12-22-merged-tests/).
+8. **A queue lease that expired mid-unit crashed Trial A 5 times.** The launcher restarted the crew each time, and no PR was opened or merged twice. Session 50 (`ae8c031`) keeps the lease for the whole run; no run has crashed since.
 
 ---
 
@@ -179,8 +184,14 @@ node dist/cli.js verify --ledger runs/overnight-2-2026-12-20/ledger.jsonl
 | `runs/ablation-ollama-2026-12-20/` | 36 | `b48c98ac…36c12` |
 | `runs/overnight-2-2026-12-20/` | 1,104 | `a577e4d1…0138e` |
 | `runs/redo-97-2026-12-21/` | 23 | `e5f97f38…3ed18` |
+| `runs/trial-2026-12-22/` | 173 | `42111a36…482e3` |
+| `runs/trial-b-2026-12-22/` | 155 | `3fb52b5e…a12d4` |
+| `runs/overnight-3-2026-12-22/` | 1,144 | `ded8682b…0eb5e` |
+| `runs/trial-c-2026-12-22/` | 74 | `5e24376c…e5795` |
+| `runs/swap-rerun-2026-12-22/` | 644 | `3094c5ee…e9ad1` |
+| `runs/swap-redo-2026-12-22/` | 52 | `49551c5c…7b6e6` |
 
-Any edited, reordered or removed event in the middle breaks the chain. Cutting events off the *end* does not, which is why the counts and head hashes are listed here.
+Any edited, reordered or removed event in the middle breaks the chain. Cutting events off the *end* does not, which is why the counts and head hashes are listed here. The ledgers are published exactly as exported; in the 2026-12-22 `run.log` files the home folder path is shortened to `~/`.
 
 ### Path Guard (`CROSSCHECK_ALLOWED_ROOT`)
 All CLI path flags (`--spec`, `--roles`, `--out`, `--db`, `--policy`, `--repo`, `--html`) are restricted to the current working directory unless `CROSSCHECK_ALLOWED_ROOT` is set:

@@ -6,7 +6,7 @@ import { createHash } from "node:crypto";
 import { agent, chatCompletionsModel, type ModelProvider } from "@future-agi/omega-core";
 import type { SonarReceipt } from "./gatekeeper.js";
 import type { TestRunSummary } from "./integrator.js";
-import { denialOf, type Aspect, type PolicyRule } from "./surveyor.js";
+import { denialOf, SWAP_SETUP, type Aspect, type PolicyRule } from "./surveyor.js";
 
 export const DEFAULT_REVIEW_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai";
 export const DEFAULT_REVIEW_MODEL = "gemini-3.5-flash-lite";
@@ -90,6 +90,9 @@ export function buildReviewPrompt(input: ReviewInput): string {
     `Unit aspect: ${aspect}. The denial under review is the ${what}.`,
     `${task}, ${assertion}.`,
     "Do not hold it for not also pinning the denial of another aspect.",
+    ...(aspect === "swap"
+      ? [`${SWAP_SETUP}. Hold the test unless the diff shows the attacker creating or owning the parent it sends.`]
+      : []),
     `Probe before the patch: ${before}`,
     `Probe after the patch: ${after}`,
     testRun ? `Test run: ${testRun.verdict} (${testRun.command})` : "Test run: none",

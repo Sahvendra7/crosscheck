@@ -20,6 +20,7 @@ import { openState, type State } from "./state.js";
 import type { Heartbeat } from "./timeline.js";
 import { ASPECTS, denialOf, fixGroupFor, loadPolicy, type Aspect, type PolicyRule } from "./surveyor.js";
 import { bundledTarget, type Target } from "./target.js";
+import { SWAP_OWNER_PHRASE } from "./test-runner.js";
 import { asProbeVerdict, type NodeId, type ReviewRecord, type UnitContext, type UnitProgress } from "./unit-steps.js";
 import { openWorkflowStore, runUnitWorkflow, workflowDbPath } from "./unit-workflow.js";
 
@@ -174,6 +175,11 @@ function aspectTask(rule: PolicyRule, aspect: Exclude<Aspect, "hostile">): strin
   return [
     `Task: add a regression test that pins the ${what} of ${rule.id}.`,
     "First look for an existing test that already pins exactly this. If there is one, add nothing and say so.",
+    ...(aspect === "swap"
+      ? [
+          `An existing swap test counts only if its title says \`${SWAP_OWNER_PHRASE}\` the parent. Any other swap test for this operation stays exactly as it is, and the right one is added next to it under a new title that contains the words \`${SWAP_OWNER_PHRASE}\`.`,
+        ]
+      : []),
     "Name that test on a line of its own in your final answer, in the exact form `EXISTING_TEST: <spec file> :: <test title>` (the spec file's path from the repository root).",
     `Otherwise add ONE focused test to the spec file that matches the route's area (for example \`admin.spec.ts\` or \`teams.spec.ts\`), ${assertion}${setup}.`,
     `The route lives in ${rule.routeFile}. Edit files under \`tests/\` only.`,

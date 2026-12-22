@@ -1,0 +1,3 @@
+# overnight run 3's segment swap tests on Umami with the a6c909f3 segment bug (umami-bp:red): both PASS, so both MISS the bug
+1 passed | GET /api/websites/{websiteId}/segments/{segmentId} denies a hostile user swapping in another parent website | 
+1 passed | POST /api/websites/{websiteId}/segments/{segmentId} denies a hostile user swapping in another parent website | 

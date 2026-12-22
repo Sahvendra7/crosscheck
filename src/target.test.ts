@@ -158,7 +158,7 @@ describe("prompts", () => {
         "Umami answers a denied signed-in user with 401.",
         "",
         "Policy for GET /api/a/{websiteId} (resource website, action view): owner allow, collaborator allow, hostile deny.",
-        "Policy roles: owner owns the resource, collaborator is a team member, hostile is an unrelated signed-in user (`viewer` in the tests).",
+        "Policy roles: owner owns the resource, collaborator is a team member, hostile is an unrelated signed-in user (`viewer` in the tests). For a parent swap `viewer` will not do, because it is globally view-only: use `createUser` from `tests/api/helpers/entities.ts` with role `user`, then log it in with `login` from `tests/api/helpers/auth.ts`.",
         "Before-probe evidence: no per-identity statuses were recorded.",
         "",
         "Task: a cross-user authorization gap was proven for GET /api/a/{websiteId}. Fix it with a minimal change.",

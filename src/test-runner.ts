@@ -36,6 +36,9 @@ export type TestRunResult =
   | { kind: "pass"; testRun?: TestRunSummary }
   | { kind: "failed"; reason: string };
 
+/** The words a swap test's title needs to count as an existing test: its attacker owns the parent it sends. */
+export const SWAP_OWNER_PHRASE = "attacker who owns";
+
 /** A test already in the repository, as Tirion names it. */
 export interface ExistingTest {
   spec: string;
@@ -94,7 +97,7 @@ function specTests(worktree: string, spec: string): SpecTest[] {
   const path = join(worktree, spec);
   if (!lstatSync(path, { throwIfNoEntry: false })?.isFile()) return [];
   // A commented-out test pins nothing; wrongly cutting a real one only makes the unit fail as before.
-  const code = readFileSync(path, "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+  const code = readFileSync(path, "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/^[ \t]*\/\/.*$/gm, "");
   const starts = [...code.matchAll(TEST_START)];
   return starts.flatMap((m, i) => {
     if (m[1] === "skip" || m[1] === "fixme") return [];

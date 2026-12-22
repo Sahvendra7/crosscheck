@@ -1,0 +1,1116 @@
+2026-12-22T00:38:29Z launcher: GEMINI_API_KEY loaded
+2026-12-22T00:38:29Z launcher: GEMINI_API_KEY_2 loaded
+2026-12-22T00:38:29Z launcher: GEMINI_API_KEY_3 loaded
+2026-12-22T00:38:29Z launcher: starting crew (stopAt 2026-12-22T14:30:00Z, tiers google:gemini-3.5-flash,google-2:gemini-3.5-flash,google-3:gemini-3.5-flash-lite,claude_code:claude-sonnet-5-5)
+2026-12-22T00:38:30Z | run run-2026-12-22T00:38:30.787Z started (live)
+2026-12-22T00:38:30Z DELETE /api/teams/{teamId}/users/{userId} [swap] | started, attempt 1
+2026-12-22T00:38:30Z DELETE /api/teams/{teamId}/users/{userId} [swap] | surveyor -> prober: queued test unit for DELETE /api/teams/{teamId}/users/{userId}
+2026-12-22T00:38:31Z DELETE /api/teams/{teamId}/users/{userId} | probe hostile: HTTP 401, pass
+2026-12-22T00:38:31Z DELETE /api/teams/{teamId}/users/{userId} | probe hostile-swap: HTTP 400, pass (scoped_rejected)
+2026-12-22T00:38:31Z DELETE /api/teams/{teamId}/users/{userId} | probe view-only: HTTP 401, pass
+2026-12-22T00:38:31Z DELETE /api/teams/{teamId}/users/{userId} | probe owner: HTTP 200, pass
+2026-12-22T00:38:31Z DELETE /api/teams/{teamId}/users/{userId} [swap] | prober -> patcher: probe before: pass
+2026-12-22T00:38:31Z DELETE /api/teams/{teamId}/users/{userId} [swap] | recalled 3 lesson(s), 0 from failures
+2026-12-22T00:38:33Z DELETE /api/teams/{teamId}/users/{userId} [swap] | Tirion session on google (gemini-3.5-flash)
+2026-12-22T00:39:25Z DELETE /api/teams/{teamId}/users/{userId} [swap] | provider fallback google -> google-2: exit 1: rate or usage limit: provider request failed: Google rejected request (RESOURCE_EXHAUSTED): You exceeded your current quota, please check your plan and…
+2026-12-22T00:39:25Z DELETE /api/teams/{teamId}/users/{userId} [swap] | Tirion session on google-2 (gemini-3.5-flash)
+2026-12-22T00:39:31Z DELETE /api/teams/{teamId}/users/{userId} [swap] | provider fallback google-2 -> google-3: exit 1: rate or usage limit: provider request failed: Google rejected request (RESOURCE_EXHAUSTED): You exceeded your current quota, please check your plan and…
+2026-12-22T00:39:31Z DELETE /api/teams/{teamId}/users/{userId} [swap] | Tirion session on google-3 (gemini-3.5-flash-lite)
+2026-12-22T00:39:36Z DELETE /api/teams/{teamId}/users/{userId} [swap] | escalated to Claude from google-3: no_test_added
+2026-12-22T00:39:36Z DELETE /api/teams/{teamId}/users/{userId} [swap] | Tirion session on claude_code (claude-sonnet-5-5)
+2026-12-22T00:39:59Z DELETE /api/teams/{teamId}/users/{userId} [swap] | test run pass, 0 new test(s)
+2026-12-22T00:39:59Z DELETE /api/teams/{teamId}/users/{userId} [swap] | patcher -> integrator: already covered by an existing test
+2026-12-22T00:39:59Z DELETE /api/teams/{teamId}/users/{userId} [swap] | done: already covered by tests/api/teams.spec.ts :: DELETE /api/teams/{teamId}/users/{userId} rejects a parent swap and keeps the owner team member
+2026-12-22T00:39:59Z GET /api/teams/{teamId}/users/{userId} [swap] | started, attempt 1
+2026-12-22T00:39:59Z GET /api/teams/{teamId}/users/{userId} [swap] | surveyor -> prober: queued test unit for GET /api/teams/{teamId}/users/{userId}
+2026-12-22T00:40:00Z GET /api/teams/{teamId}/users/{userId} | probe hostile: HTTP 401, pass
+2026-12-22T00:40:00Z GET /api/teams/{teamId}/users/{userId} | probe hostile-swap: HTTP 200, pass (scoped_empty)
+2026-12-22T00:40:00Z GET /api/teams/{teamId}/users/{userId} | probe collaborator: HTTP 401, pass
+2026-12-22T00:40:00Z GET /api/teams/{teamId}/users/{userId} | probe owner: HTTP 200, pass
+2026-12-22T00:40:00Z GET /api/teams/{teamId}/users/{userId} [swap] | prober -> patcher: probe before: pass
+2026-12-22T00:40:00Z GET /api/teams/{teamId}/users/{userId} [swap] | recalled 3 lesson(s), 0 from failures
+2026-12-22T00:40:01Z GET /api/teams/{teamId}/users/{userId} [swap] | Tirion session on google-3 (gemini-3.5-flash-lite)
+2026-12-22T00:40:10Z GET /api/teams/{teamId}/users/{userId} [swap] | escalated to Claude from google-3: no_test_added
+2026-12-22T00:40:10Z GET /api/teams/{teamId}/users/{userId} [swap] | Tirion session on claude_code (claude-sonnet-5-5)
+2026-12-22T00:40:28Z GET /api/teams/{teamId}/users/{userId} [swap] | failed: no_test_added
+2026-12-22T00:40:28Z GET /api/teams/{teamId}/users/{userId} [swap] | patcher -> integrator: unit failed: no_test_added
+2026-12-22T00:40:28Z GET /api/teams/{teamId}/users/{userId} [swap] | lesson: swap:GET /api/teams/{teamId}/users/{userId} (test) failed TEST_RUN: no_test_added.
+2026-12-22T00:40:28Z POST /api/teams/{teamId}/users/{userId} [swap] | started, attempt 1
+2026-12-22T00:40:28Z POST /api/teams/{teamId}/users/{userId} [swap] | surveyor -> prober: queued test unit for POST /api/teams/{teamId}/users/{userId}
+2026-12-22T00:40:29Z POST /api/teams/{teamId}/users/{userId} | probe hostile: HTTP 401, pass
+2026-12-22T00:40:29Z POST /api/teams/{teamId}/users/{userId} | probe hostile-swap: HTTP 400, pass (scoped_rejected)
+2026-12-22T00:40:29Z POST /api/teams/{teamId}/users/{userId} | probe view-only: HTTP 401, pass
+2026-12-22T00:40:29Z POST /api/teams/{teamId}/users/{userId} | probe collaborator: HTTP 401, pass
+2026-12-22T00:40:29Z POST /api/teams/{teamId}/users/{userId} | probe owner: HTTP 200, pass
+2026-12-22T00:40:29Z POST /api/teams/{teamId}/users/{userId} [swap] | prober -> patcher: probe before: pass
+2026-12-22T00:40:29Z POST /api/teams/{teamId}/users/{userId} [swap] | recalled 3 lesson(s), 1 from failures
+2026-12-22T00:40:30Z POST /api/teams/{teamId}/users/{userId} [swap] | Tirion session on google-3 (gemini-3.5-flash-lite)
+2026-12-22T00:40:41Z POST /api/teams/{teamId}/users/{userId} [swap] | test run pass, 0 new test(s)
+2026-12-22T00:40:41Z POST /api/teams/{teamId}/users/{userId} [swap] | patcher -> integrator: already covered by an existing test
+2026-12-22T00:40:41Z POST /api/teams/{teamId}/users/{userId} [swap] | done: already covered by tests/api/teams.spec.ts :: POST /api/teams/{teamId}/users/{userId} rejects a parent swap and keeps the owner team member
+2026-12-22T00:40:41Z DELETE /api/websites/{websiteId}/annotations/{annotationId} [swap] | started, attempt 1
+2026-12-22T00:40:41Z DELETE /api/websites/{websiteId}/annotations/{annotationId} [swap] | surveyor -> prober: queued test unit for DELETE /api/websites/{websiteId}/annotations/{annotationId}
+2026-12-22T00:40:42Z DELETE /api/websites/{websiteId}/annotations/{annotationId} | probe hostile: HTTP 401, pass
+2026-12-22T00:40:42Z DELETE /api/websites/{websiteId}/annotations/{annotationId} | probe hostile-swap: HTTP 404, pass
+2026-12-22T00:40:42Z DELETE /api/websites/{websiteId}/annotations/{annotationId} | probe view-only: HTTP 401, pass
+2026-12-22T00:40:42Z DELETE /api/websites/{websiteId}/annotations/{annotationId} | probe collaborator: HTTP 200, pass
+2026-12-22T00:40:42Z DELETE /api/websites/{websiteId}/annotations/{annotationId} | probe owner: HTTP 200, pass
+2026-12-22T00:40:42Z DELETE /api/websites/{websiteId}/annotations/{annotationId} [swap] | prober -> patcher: probe before: pass
+2026-12-22T00:40:42Z DELETE /api/websites/{websiteId}/annotations/{annotationId} [swap] | recalled 3 lesson(s), 1 from failures
+2026-12-22T00:40:43Z DELETE /api/websites/{websiteId}/annotations/{annotationId} [swap] | Tirion session on google-3 (gemini-3.5-flash-lite)
+2026-12-22T00:40:53Z DELETE /api/websites/{websiteId}/annotations/{annotationId} [swap] | test run pass, 0 new test(s)
+2026-12-22T00:40:54Z DELETE /api/websites/{websiteId}/annotations/{annotationId} [swap] | patcher -> integrator: already covered by an existing test
+2026-12-22T00:40:54Z DELETE /api/websites/{websiteId}/annotations/{annotationId} [swap] | done: already covered by tests/api/annotations.spec.ts :: DELETE /api/websites/{websiteId}/annotations/{annotationId} denies a hostile user swapping in another parent website
+2026-12-22T00:40:54Z GET /api/websites/{websiteId}/annotations/{annotationId} [swap] | started, attempt 1
+2026-12-22T00:40:54Z GET /api/websites/{websiteId}/annotations/{annotationId} [swap] | surveyor -> prober: queued test unit for GET /api/websites/{websiteId}/annotations/{annotationId}
+2026-12-22T00:40:54Z GET /api/websites/{websiteId}/annotations/{annotationId} | probe hostile: HTTP 401, pass
+2026-12-22T00:40:54Z GET /api/websites/{websiteId}/annotations/{annotationId} | probe hostile-swap: HTTP 404, pass
+2026-12-22T00:40:54Z GET /api/websites/{websiteId}/annotations/{annotationId} | probe collaborator: HTTP 200, pass
+2026-12-22T00:40:54Z GET /api/websites/{websiteId}/annotations/{annotationId} | probe owner: HTTP 200, pass
+2026-12-22T00:40:54Z GET /api/websites/{websiteId}/annotations/{annotationId} [swap] | prober -> patcher: probe before: pass
+2026-12-22T00:40:54Z GET /api/websites/{websiteId}/annotations/{annotationId} [swap] | recalled 3 lesson(s), 1 from failures
+2026-12-22T00:40:56Z GET /api/websites/{websiteId}/annotations/{annotationId} [swap] | Tirion session on google-3 (gemini-3.5-flash-lite)
+2026-12-22T00:41:08Z GET /api/websites/{websiteId}/annotations/{annotationId} [swap] | test run pass, 0 new test(s)
+2026-12-22T00:41:08Z GET /api/websites/{websiteId}/annotations/{annotationId} [swap] | patcher -> integrator: already covered by an existing test
+2026-12-22T00:41:08Z GET /api/websites/{websiteId}/annotations/{annotationId} [swap] | done: already covered by tests/api/annotations.spec.ts :: GET /api/websites/{websiteId}/annotations/{annotationId} denies a hostile user swapping in another parent website
+2026-12-22T00:41:08Z POST /api/websites/{websiteId}/annotations/{annotationId} [swap] | started, attempt 1
+2026-12-22T00:41:08Z POST /api/websites/{websiteId}/annotations/{annotationId} [swap] | surveyor -> prober: queued test unit for POST /api/websites/{websiteId}/annotations/{annotationId}
+2026-12-22T00:41:09Z POST /api/websites/{websiteId}/annotations/{annotationId} | probe hostile: HTTP 401, pass
+2026-12-22T00:41:09Z POST /api/websites/{websiteId}/annotations/{annotationId} | probe hostile-swap: HTTP 404, pass
+2026-12-22T00:41:09Z POST /api/websites/{websiteId}/annotations/{annotationId} | probe view-only: HTTP 401, pass
+2026-12-22T00:41:09Z POST /api/websites/{websiteId}/annotations/{annotationId} | probe collaborator: HTTP 200, pass
+2026-12-22T00:41:09Z POST /api/websites/{websiteId}/annotations/{annotationId} | probe owner: HTTP 200, pass
+2026-12-22T00:41:09Z POST /api/websites/{websiteId}/annotations/{annotationId} [swap] | prober -> patcher: probe before: pass
+2026-12-22T00:41:09Z POST /api/websites/{websiteId}/annotations/{annotationId} [swap] | recalled 3 lesson(s), 1 from failures
+2026-12-22T00:41:10Z POST /api/websites/{websiteId}/annotations/{annotationId} [swap] | Tirion session on google-3 (gemini-3.5-flash-lite)
+2026-12-22T00:42:04Z POST /api/websites/{websiteId}/annotations/{annotationId} [swap] | failed: exit 1: warning: ~/Desktop/Night Shift/umami-fork/.crosscheck/worktrees/swap-POST-api-websites-websiteId-annotations-annotationId-71a38820 was deleted and recr…
+2026-12-22T00:42:04Z POST /api/websites/{websiteId}/annotations/{annotationId} [swap] | patcher -> integrator: unit failed: exit 1: warning: ~/Desktop/Night Shift/umami-fork/.crosscheck/worktrees/swap-POST-api-websites-websiteId-an
+2026-12-22T00:42:04Z POST /api/websites/{websiteId}/annotations/{annotationId} [swap] | lesson: swap:POST /api/websites/{websiteId}/annotations/{annotationId} (test) failed: exit 1: warning: ~/Desktop/Night Shift/umami-fork/.crosscheck/worktrees/swap-POST…
+2026-12-22T00:42:04Z GET /api/websites/{websiteId}/errors/{issueId} [swap] | started, attempt 1
+2026-12-22T00:42:04Z GET /api/websites/{websiteId}/errors/{issueId} [swap] | surveyor -> prober: queued test unit for GET /api/websites/{websiteId}/errors/{issueId}
+2026-12-22T00:42:06Z GET /api/websites/{websiteId}/errors/{issueId} [swap] | prober -> integrator: unit skipped
+2026-12-22T00:42:06Z GET /api/websites/{websiteId}/errors/{issueId} [swap] | done: skipped, path needs ids the seed does not provide: issueId
+2026-12-22T00:42:06Z PATCH /api/websites/{websiteId}/errors/{issueId} [swap] | started, attempt 1
+2026-12-22T00:42:06Z PATCH /api/websites/{websiteId}/errors/{issueId} [swap] | surveyor -> prober: queued test unit for PATCH /api/websites/{websiteId}/errors/{issueId}
+2026-12-22T00:42:07Z PATCH /api/websites/{websiteId}/errors/{issueId} [swap] | prober -> integrator: unit skipped
+2026-12-22T00:42:07Z PATCH /api/websites/{websiteId}/errors/{issueId} [swap] | done: skipped, path needs ids the seed does not provide: issueId
+2026-12-22T00:42:07Z GET /api/websites/{websiteId}/errors/{issueId}/events [swap] | started, attempt 1
+2026-12-22T00:42:07Z GET /api/websites/{websiteId}/errors/{issueId}/events [swap] | surveyor -> prober: queued test unit for GET /api/websites/{websiteId}/errors/{issueId}/events
+2026-12-22T00:42:09Z GET /api/websites/{websiteId}/errors/{issueId}/events [swap] | prober -> integrator: unit skipped
+2026-12-22T00:42:09Z GET /api/websites/{websiteId}/errors/{issueId}/events [swap] | done: skipped, path needs ids the seed does not provide: issueId
+2026-12-22T00:42:09Z GET /api/websites/{websiteId}/errors/{issueId}/events/{eventId} [swap] | started, attempt 1
+2026-12-22T00:42:09Z GET /api/websites/{websiteId}/errors/{issueId}/events/{eventId} [swap] | surveyor -> prober: queued test unit for GET /api/websites/{websiteId}/errors/{issueId}/events/{eventId}
+2026-12-22T00:42:09Z GET /api/websites/{websiteId}/errors/{issueId}/events/{eventId} [swap] | prober -> integrator: unit skipped
+2026-12-22T00:42:09Z GET /api/websites/{websiteId}/errors/{issueId}/events/{eventId} [swap] | done: skipped, path needs ids the seed does not provide: issueId
+2026-12-22T00:42:09Z GET /api/websites/{websiteId}/errors/{issueId}/values [swap] | started, attempt 1
+2026-12-22T00:42:09Z GET /api/websites/{websiteId}/errors/{issueId}/values [swap] | surveyor -> prober: queued test unit for GET /api/websites/{websiteId}/errors/{issueId}/values
+2026-12-22T00:42:09Z GET /api/websites/{websiteId}/errors/{issueId}/values [swap] | prober -> integrator: unit skipped
+2026-12-22T00:42:09Z GET /api/websites/{websiteId}/errors/{issueId}/values [swap] | done: skipped, path needs ids the seed does not provide: issueId
+2026-12-22T00:42:09Z GET /api/websites/{websiteId}/event-data/{eventId} [swap] | started, attempt 1
+2026-12-22T00:42:09Z GET /api/websites/{websiteId}/event-data/{eventId} [swap] | surveyor -> prober: queued test unit for GET /api/websites/{websiteId}/event-data/{eventId}
+2026-12-22T00:42:09Z GET /api/websites/{websiteId}/event-data/{eventId} | probe hostile: HTTP 401, pass
+2026-12-22T00:42:09Z GET /api/websites/{websiteId}/event-data/{eventId} | probe hostile-swap: HTTP 200, pass (scoped_empty)
+2026-12-22T00:42:09Z GET /api/websites/{websiteId}/event-data/{eventId} | probe collaborator: HTTP 200, pass
+2026-12-22T00:42:09Z GET /api/websites/{websiteId}/event-data/{eventId} | probe owner: HTTP 200, pass
+2026-12-22T00:42:09Z GET /api/websites/{websiteId}/event-data/{eventId} [swap] | prober -> patcher: probe before: pass
+2026-12-22T00:42:09Z GET /api/websites/{websiteId}/event-data/{eventId} [swap] | recalled 3 lesson(s), 1 from failures
+2026-12-22T00:42:10Z GET /api/websites/{websiteId}/event-data/{eventId} [swap] | Tirion session on google-3 (gemini-3.5-flash-lite)
+2026-12-22T00:47:15Z still waiting: swap:GET /api/websites/{websiteId}/event-data/{eventId} at patcher, 5m
+2026-12-22T00:52:15Z still waiting: swap:GET /api/websites/{websiteId}/event-data/{eventId} at patcher, 10m
+2026-12-22T00:57:15Z still waiting: swap:GET /api/websites/{websiteId}/event-data/{eventId} at patcher, 15m
+2026-12-22T00:59:16Z GET /api/websites/{websiteId}/event-data/{eventId} [swap] | provider fallback google-3 -> claude_code: exit 1: rate or usage limit: tirion: session sess_6658248e17396224
+2026-12-22T00:59:16Z GET /api/websites/{websiteId}/event-data/{eventId} [swap] | Tirion session on claude_code (claude-sonnet-5-5)
+2026-12-22T00:59:45Z GET /api/websites/{websiteId}/event-data/{eventId} [swap] | test run pass, 1 new test(s), failed: tests/api/event-data.spec.ts › Event data › GET /api/websites/{websiteId}/event-data/values returns value counts for a property
+2026-12-22T00:59:45Z GET /api/websites/{websiteId}/event-data/{eventId} [swap] | patcher -> integrator: test committed at 7cca088a
+2026-12-22T00:59:55Z GET /api/websites/{websiteId}/event-data/{eventId} [swap] | opened PR #146 at 7cca088a
+2026-12-22T00:59:55Z GET /api/websites/{websiteId}/event-data/{eventId} [swap] | integrator -> gatekeeper: PR #146 opened at 7cca088a
+2026-12-22T01:04:10Z GET /api/websites/{websiteId}/event-data/{eventId} [swap] | gate OK on 7cca088a (PR #146)
+2026-12-22T01:04:10Z GET /api/websites/{websiteId}/event-data/{eventId} [swap] | gatekeeper -> reviewer: gate OK on 7cca088a, PR #146
+2026-12-22T01:04:17Z GET /api/websites/{websiteId}/event-data/{eventId} [swap] | review approve on 7cca088a (PR #146): The test correctly asserts the parent-swap denial using the hostile identity (viewer) with mismatched parent IDs, and checks that the resource remains unchange…
+2026-12-22T01:04:17Z GET /api/websites/{websiteId}/event-data/{eventId} [swap] | reviewer -> integrator: review approve on 7cca088a, PR #146
+2026-12-22T01:04:18Z GET /api/websites/{websiteId}/event-data/{eventId} [swap] | certificate ok (PR #146)
+2026-12-22T01:04:24Z GET /api/websites/{websiteId}/event-data/{eventId} [swap] | merged PR #146 as c96c4858
+2026-12-22T01:04:24Z GET /api/websites/{websiteId}/event-data/{eventId} [swap] | done: merged PR #146
+2026-12-22T01:04:24Z GET /api/websites/{websiteId}/event-data/{eventId} [swap] | lesson: swap:GET /api/websites/{websiteId}/event-data/{eventId} (test) merged: unlike the failed test:GET /api/websites/{websiteId}/goals/{goalId}/stats it changed tes…
+2026-12-22T01:04:24Z DELETE /api/websites/{websiteId}/funnels/{funnelId} [swap] | started, attempt 1
+2026-12-22T01:04:24Z DELETE /api/websites/{websiteId}/funnels/{funnelId} [swap] | surveyor -> prober: queued test unit for DELETE /api/websites/{websiteId}/funnels/{funnelId}
+2026-12-22T01:04:25Z DELETE /api/websites/{websiteId}/funnels/{funnelId} | probe hostile: HTTP 401, pass
+2026-12-22T01:04:25Z DELETE /api/websites/{websiteId}/funnels/{funnelId} | probe hostile-swap: HTTP 404, pass
+2026-12-22T01:04:25Z DELETE /api/websites/{websiteId}/funnels/{funnelId} | probe view-only: HTTP 401, pass
+2026-12-22T01:04:25Z DELETE /api/websites/{websiteId}/funnels/{funnelId} | probe collaborator: HTTP 200, pass
+2026-12-22T01:04:25Z DELETE /api/websites/{websiteId}/funnels/{funnelId} | probe owner: HTTP 200, pass
+2026-12-22T01:04:25Z DELETE /api/websites/{websiteId}/funnels/{funnelId} [swap] | prober -> patcher: probe before: pass
+2026-12-22T01:04:25Z DELETE /api/websites/{websiteId}/funnels/{funnelId} [swap] | recalled 3 lesson(s), 1 from failures
+2026-12-22T01:04:28Z DELETE /api/websites/{websiteId}/funnels/{funnelId} [swap] | Tirion session on claude_code (claude-sonnet-5-5)
+2026-12-22T01:05:16Z DELETE /api/websites/{websiteId}/funnels/{funnelId} [swap] | test run pass, 0 new test(s)
+2026-12-22T01:05:16Z DELETE /api/websites/{websiteId}/funnels/{funnelId} [swap] | patcher -> integrator: already covered by an existing test
+2026-12-22T01:05:16Z DELETE /api/websites/{websiteId}/funnels/{funnelId} [swap] | done: already covered by tests/api/websites.spec.ts :: DELETE /api/websites/{websiteId}/funnels/{funnelId} is limited to the owner and team members
+2026-12-22T01:05:16Z GET /api/websites/{websiteId}/funnels/{funnelId} [swap] | started, attempt 1
+2026-12-22T01:05:16Z GET /api/websites/{websiteId}/funnels/{funnelId} [swap] | surveyor -> prober: queued test unit for GET /api/websites/{websiteId}/funnels/{funnelId}
+2026-12-22T01:05:17Z GET /api/websites/{websiteId}/funnels/{funnelId} | probe hostile: HTTP 401, pass
+2026-12-22T01:05:17Z GET /api/websites/{websiteId}/funnels/{funnelId} | probe hostile-swap: HTTP 404, pass
+2026-12-22T01:05:17Z GET /api/websites/{websiteId}/funnels/{funnelId} | probe collaborator: HTTP 200, pass
+2026-12-22T01:05:17Z GET /api/websites/{websiteId}/funnels/{funnelId} | probe owner: HTTP 200, pass
+2026-12-22T01:05:17Z GET /api/websites/{websiteId}/funnels/{funnelId} [swap] | prober -> patcher: probe before: pass
+2026-12-22T01:05:17Z GET /api/websites/{websiteId}/funnels/{funnelId} [swap] | recalled 3 lesson(s), 1 from failures
+2026-12-22T01:05:23Z GET /api/websites/{websiteId}/funnels/{funnelId} [swap] | Tirion session on claude_code (claude-sonnet-5-5)
+2026-12-22T01:06:26Z GET /api/websites/{websiteId}/funnels/{funnelId} [swap] | test run pass, 1 new test(s)
+2026-12-22T01:06:26Z GET /api/websites/{websiteId}/funnels/{funnelId} [swap] | patcher -> integrator: test committed at d1ca4d34
+2026-12-22T01:06:37Z GET /api/websites/{websiteId}/funnels/{funnelId} [swap] | opened PR #147 at d1ca4d34
+2026-12-22T01:06:37Z GET /api/websites/{websiteId}/funnels/{funnelId} [swap] | integrator -> gatekeeper: PR #147 opened at d1ca4d34
+2026-12-22T01:11:45Z still waiting: swap:GET /api/websites/{websiteId}/funnels/{funnelId} at gatekeeper, 5m
+2026-12-22T01:12:23Z GET /api/websites/{websiteId}/funnels/{funnelId} [swap] | gate OK on d1ca4d34 (PR #147)
+2026-12-22T01:12:23Z GET /api/websites/{websiteId}/funnels/{funnelId} [swap] | gatekeeper -> reviewer: gate OK on d1ca4d34, PR #147
+2026-12-22T01:12:31Z GET /api/websites/{websiteId}/funnels/{funnelId} [swap] | review approve on d1ca4d34 (PR #147): The new test correctly asserts the parent-swap denial for the hostile user using viewer, checks status 401/404, verifies body does not contain the target name,…
+2026-12-22T01:12:31Z GET /api/websites/{websiteId}/funnels/{funnelId} [swap] | reviewer -> integrator: review approve on d1ca4d34, PR #147
+2026-12-22T01:12:33Z GET /api/websites/{websiteId}/funnels/{funnelId} [swap] | certificate ok (PR #147)
+2026-12-22T01:12:45Z GET /api/websites/{websiteId}/funnels/{funnelId} [swap] | merged PR #147 as c18480d3
+2026-12-22T01:12:45Z GET /api/websites/{websiteId}/funnels/{funnelId} [swap] | done: merged PR #147
+2026-12-22T01:12:45Z GET /api/websites/{websiteId}/funnels/{funnelId} [swap] | lesson: swap:GET /api/websites/{websiteId}/funnels/{funnelId} (test) merged: unlike the failed test:GET /api/websites/{websiteId}/goals/{goalId}/stats it used the same…
+2026-12-22T01:12:45Z POST /api/websites/{websiteId}/funnels/{funnelId} [swap] | started, attempt 1
+2026-12-22T01:12:45Z POST /api/websites/{websiteId}/funnels/{funnelId} [swap] | surveyor -> prober: queued test unit for POST /api/websites/{websiteId}/funnels/{funnelId}
+2026-12-22T01:12:46Z POST /api/websites/{websiteId}/funnels/{funnelId} | probe hostile: HTTP 401, pass
+2026-12-22T01:12:46Z POST /api/websites/{websiteId}/funnels/{funnelId} | probe hostile-swap: HTTP 404, pass
+2026-12-22T01:12:46Z POST /api/websites/{websiteId}/funnels/{funnelId} | probe view-only: HTTP 401, pass
+2026-12-22T01:12:46Z POST /api/websites/{websiteId}/funnels/{funnelId} | probe collaborator: HTTP 200, pass
+2026-12-22T01:12:46Z POST /api/websites/{websiteId}/funnels/{funnelId} | probe owner: HTTP 200, pass
+2026-12-22T01:12:46Z POST /api/websites/{websiteId}/funnels/{funnelId} [swap] | prober -> patcher: probe before: pass
+2026-12-22T01:12:46Z POST /api/websites/{websiteId}/funnels/{funnelId} [swap] | recalled 3 lesson(s), 1 from failures
+2026-12-22T01:12:50Z POST /api/websites/{websiteId}/funnels/{funnelId} [swap] | Tirion session on claude_code (claude-sonnet-5-5)
+2026-12-22T01:13:55Z POST /api/websites/{websiteId}/funnels/{funnelId} [swap] | test run pass, 1 new test(s)
+2026-12-22T01:13:55Z POST /api/websites/{websiteId}/funnels/{funnelId} [swap] | patcher -> integrator: test committed at 1977b7d3
+2026-12-22T01:14:11Z POST /api/websites/{websiteId}/funnels/{funnelId} [swap] | opened PR #148 at 1977b7d3
+2026-12-22T01:14:11Z POST /api/websites/{websiteId}/funnels/{funnelId} [swap] | integrator -> gatekeeper: PR #148 opened at 1977b7d3
+2026-12-22T01:18:38Z POST /api/websites/{websiteId}/funnels/{funnelId} [swap] | gate OK on 1977b7d3 (PR #148)
+2026-12-22T01:18:38Z POST /api/websites/{websiteId}/funnels/{funnelId} [swap] | gatekeeper -> reviewer: gate OK on 1977b7d3, PR #148
+2026-12-22T01:18:39Z POST /api/websites/{websiteId}/funnels/{funnelId} [swap] | review approve on 1977b7d3 (PR #148): The test correctly asserts the parent-swap denial using the hostile viewer identity, checking for 401 or 404 status codes and verifying the owner's object rema…
+2026-12-22T01:18:39Z POST /api/websites/{websiteId}/funnels/{funnelId} [swap] | reviewer -> integrator: review approve on 1977b7d3, PR #148
+2026-12-22T01:18:42Z POST /api/websites/{websiteId}/funnels/{funnelId} [swap] | certificate ok (PR #148)
+2026-12-22T01:18:52Z POST /api/websites/{websiteId}/funnels/{funnelId} [swap] | merged PR #148 as 4cc14b1e
+2026-12-22T01:18:52Z POST /api/websites/{websiteId}/funnels/{funnelId} [swap] | done: merged PR #148
+2026-12-22T01:18:52Z POST /api/websites/{websiteId}/funnels/{funnelId} [swap] | lesson: swap:POST /api/websites/{websiteId}/funnels/{funnelId} (test) merged: unlike the failed test:GET /api/websites/{websiteId}/goals/{goalId}/stats it used the sam…
+2026-12-22T01:18:52Z GET /api/websites/{websiteId}/funnels/{funnelId}/breakdown [swap] | started, attempt 1
+2026-12-22T01:18:52Z GET /api/websites/{websiteId}/funnels/{funnelId}/breakdown [swap] | surveyor -> prober: queued test unit for GET /api/websites/{websiteId}/funnels/{funnelId}/breakdown
+2026-12-22T01:18:53Z GET /api/websites/{websiteId}/funnels/{funnelId}/breakdown | probe hostile: HTTP 401, pass
+2026-12-22T01:18:53Z GET /api/websites/{websiteId}/funnels/{funnelId}/breakdown | probe hostile-swap: HTTP 404, pass
+2026-12-22T01:18:53Z GET /api/websites/{websiteId}/funnels/{funnelId}/breakdown | probe collaborator: HTTP 200, pass
+2026-12-22T01:18:53Z GET /api/websites/{websiteId}/funnels/{funnelId}/breakdown | probe owner: HTTP 200, pass
+2026-12-22T01:18:53Z GET /api/websites/{websiteId}/funnels/{funnelId}/breakdown [swap] | prober -> patcher: probe before: pass
+2026-12-22T01:18:53Z GET /api/websites/{websiteId}/funnels/{funnelId}/breakdown [swap] | recalled 3 lesson(s), 1 from failures
+2026-12-22T01:18:55Z GET /api/websites/{websiteId}/funnels/{funnelId}/breakdown [swap] | Tirion session on claude_code (claude-sonnet-5-5)
+2026-12-22T01:19:45Z GET /api/websites/{websiteId}/funnels/{funnelId}/breakdown [swap] | test run pass, 1 new test(s)
+2026-12-22T01:19:45Z GET /api/websites/{websiteId}/funnels/{funnelId}/breakdown [swap] | patcher -> integrator: test committed at 67e1029e
+2026-12-22T01:20:02Z GET /api/websites/{websiteId}/funnels/{funnelId}/breakdown [swap] | opened PR #149 at 67e1029e
+2026-12-22T01:20:02Z GET /api/websites/{websiteId}/funnels/{funnelId}/breakdown [swap] | integrator -> gatekeeper: PR #149 opened at 67e1029e
+2026-12-22T01:24:20Z GET /api/websites/{websiteId}/funnels/{funnelId}/breakdown [swap] | gate OK on 67e1029e (PR #149)
+2026-12-22T01:24:20Z GET /api/websites/{websiteId}/funnels/{funnelId}/breakdown [swap] | gatekeeper -> reviewer: gate OK on 67e1029e, PR #149
+2026-12-22T01:24:29Z GET /api/websites/{websiteId}/funnels/{funnelId}/breakdown [swap] | review approve on 67e1029e (PR #149): The test correctly asserts parent-swapping denial for the hostile user (viewer), checks status codes 401 or 404, verifies the response does not contain the res…
+2026-12-22T01:24:29Z GET /api/websites/{websiteId}/funnels/{funnelId}/breakdown [swap] | reviewer -> integrator: review approve on 67e1029e, PR #149
+2026-12-22T01:24:32Z GET /api/websites/{websiteId}/funnels/{funnelId}/breakdown [swap] | certificate ok (PR #149)
+2026-12-22T01:24:39Z GET /api/websites/{websiteId}/funnels/{funnelId}/breakdown [swap] | merged PR #149 as 08475460
+2026-12-22T01:24:39Z GET /api/websites/{websiteId}/funnels/{funnelId}/breakdown [swap] | done: merged PR #149
+2026-12-22T01:24:39Z GET /api/websites/{websiteId}/funnels/{funnelId}/breakdown [swap] | lesson: swap:GET /api/websites/{websiteId}/funnels/{funnelId}/breakdown (test) merged: unlike the failed test:GET /api/websites/{websiteId}/goals/{goalId}/stats it use…
+2026-12-22T01:24:39Z GET /api/websites/{websiteId}/funnels/{funnelId}/chart [swap] | started, attempt 1
+2026-12-22T01:24:39Z GET /api/websites/{websiteId}/funnels/{funnelId}/chart [swap] | surveyor -> prober: queued test unit for GET /api/websites/{websiteId}/funnels/{funnelId}/chart
+2026-12-22T01:24:39Z GET /api/websites/{websiteId}/funnels/{funnelId}/chart | probe hostile: HTTP 401, pass
+2026-12-22T01:24:39Z GET /api/websites/{websiteId}/funnels/{funnelId}/chart | probe hostile-swap: HTTP 404, pass
+2026-12-22T01:24:39Z GET /api/websites/{websiteId}/funnels/{funnelId}/chart | probe collaborator: HTTP 200, pass
+2026-12-22T01:24:39Z GET /api/websites/{websiteId}/funnels/{funnelId}/chart | probe owner: HTTP 200, pass
+2026-12-22T01:24:39Z GET /api/websites/{websiteId}/funnels/{funnelId}/chart [swap] | prober -> patcher: probe before: pass
+2026-12-22T01:24:39Z GET /api/websites/{websiteId}/funnels/{funnelId}/chart [swap] | recalled 3 lesson(s), 1 from failures
+2026-12-22T01:24:40Z GET /api/websites/{websiteId}/funnels/{funnelId}/chart [swap] | Tirion session on claude_code (claude-sonnet-5-5)
+2026-12-22T01:25:35Z GET /api/websites/{websiteId}/funnels/{funnelId}/chart [swap] | test run pass, 1 new test(s)
+2026-12-22T01:25:35Z GET /api/websites/{websiteId}/funnels/{funnelId}/chart [swap] | patcher -> integrator: test committed at 0f1c0744
+2026-12-22T01:25:46Z GET /api/websites/{websiteId}/funnels/{funnelId}/chart [swap] | opened PR #150 at 0f1c0744
+2026-12-22T01:25:46Z GET /api/websites/{websiteId}/funnels/{funnelId}/chart [swap] | integrator -> gatekeeper: PR #150 opened at 0f1c0744
+2026-12-22T01:31:00Z still waiting: swap:GET /api/websites/{websiteId}/funnels/{funnelId}/chart at gatekeeper, 5m
+2026-12-22T01:31:36Z GET /api/websites/{websiteId}/funnels/{funnelId}/chart [swap] | gate OK on 0f1c0744 (PR #150)
+2026-12-22T01:31:36Z GET /api/websites/{websiteId}/funnels/{funnelId}/chart [swap] | gatekeeper -> reviewer: gate OK on 0f1c0744, PR #150
+2026-12-22T01:31:40Z GET /api/websites/{websiteId}/funnels/{funnelId}/chart [swap] | review approve on 0f1c0744 (PR #150): The test correctly asserts the parent-swap denial using the hostile identity (viewer) with invalid parent IDs, checks status 401/404, ensures the data is not l…
+2026-12-22T01:31:40Z GET /api/websites/{websiteId}/funnels/{funnelId}/chart [swap] | reviewer -> integrator: review approve on 0f1c0744, PR #150
+2026-12-22T01:31:42Z GET /api/websites/{websiteId}/funnels/{funnelId}/chart [swap] | certificate ok (PR #150)
+2026-12-22T01:31:50Z GET /api/websites/{websiteId}/funnels/{funnelId}/chart [swap] | merged PR #150 as 3889bea2
+2026-12-22T01:31:50Z GET /api/websites/{websiteId}/funnels/{funnelId}/chart [swap] | done: merged PR #150
+2026-12-22T01:31:50Z GET /api/websites/{websiteId}/funnels/{funnelId}/chart [swap] | lesson: swap:GET /api/websites/{websiteId}/funnels/{funnelId}/chart (test) merged: unlike the failed test:GET /api/websites/{websiteId}/goals/{goalId}/stats it used th…
+2026-12-22T01:31:50Z GET /api/websites/{websiteId}/funnels/{funnelId}/stats [swap] | started, attempt 1
+2026-12-22T01:31:50Z GET /api/websites/{websiteId}/funnels/{funnelId}/stats [swap] | surveyor -> prober: queued test unit for GET /api/websites/{websiteId}/funnels/{funnelId}/stats
+2026-12-22T01:31:50Z GET /api/websites/{websiteId}/funnels/{funnelId}/stats | probe hostile: HTTP 401, pass
+2026-12-22T01:31:50Z GET /api/websites/{websiteId}/funnels/{funnelId}/stats | probe hostile-swap: HTTP 404, pass
+2026-12-22T01:31:50Z GET /api/websites/{websiteId}/funnels/{funnelId}/stats | probe collaborator: HTTP 200, pass
+2026-12-22T01:31:50Z GET /api/websites/{websiteId}/funnels/{funnelId}/stats | probe owner: HTTP 200, pass
+2026-12-22T01:31:50Z GET /api/websites/{websiteId}/funnels/{funnelId}/stats [swap] | prober -> patcher: probe before: pass
+2026-12-22T01:31:50Z GET /api/websites/{websiteId}/funnels/{funnelId}/stats [swap] | recalled 3 lesson(s), 1 from failures
+2026-12-22T01:31:55Z GET /api/websites/{websiteId}/funnels/{funnelId}/stats [swap] | Tirion session on claude_code (claude-sonnet-5-5)
+2026-12-22T01:32:47Z GET /api/websites/{websiteId}/funnels/{funnelId}/stats [swap] | test run pass, 1 new test(s)
+2026-12-22T01:32:47Z GET /api/websites/{websiteId}/funnels/{funnelId}/stats [swap] | patcher -> integrator: test committed at 5a86ff29
+2026-12-22T01:33:02Z GET /api/websites/{websiteId}/funnels/{funnelId}/stats [swap] | opened PR #151 at 5a86ff29
+2026-12-22T01:33:02Z GET /api/websites/{websiteId}/funnels/{funnelId}/stats [swap] | integrator -> gatekeeper: PR #151 opened at 5a86ff29
+2026-12-22T01:37:21Z GET /api/websites/{websiteId}/funnels/{funnelId}/stats [swap] | gate OK on 5a86ff29 (PR #151)
+2026-12-22T01:37:21Z GET /api/websites/{websiteId}/funnels/{funnelId}/stats [swap] | gatekeeper -> reviewer: gate OK on 5a86ff29, PR #151
+2026-12-22T01:37:27Z GET /api/websites/{websiteId}/funnels/{funnelId}/stats [swap] | review approve on 5a86ff29 (PR #151): The test correctly asserts parent-swapping denial for the hostile user using viewer, checks for 401/404 responses, ensures no data is leaked, and verifies the …
+2026-12-22T01:37:27Z GET /api/websites/{websiteId}/funnels/{funnelId}/stats [swap] | reviewer -> integrator: review approve on 5a86ff29, PR #151
+2026-12-22T01:37:31Z GET /api/websites/{websiteId}/funnels/{funnelId}/stats [swap] | certificate ok (PR #151)
+2026-12-22T01:37:40Z GET /api/websites/{websiteId}/funnels/{funnelId}/stats [swap] | merged PR #151 as 4a52236a
+2026-12-22T01:37:40Z GET /api/websites/{websiteId}/funnels/{funnelId}/stats [swap] | done: merged PR #151
+2026-12-22T01:37:40Z GET /api/websites/{websiteId}/funnels/{funnelId}/stats [swap] | lesson: swap:GET /api/websites/{websiteId}/funnels/{funnelId}/stats (test) merged: unlike the failed test:GET /api/websites/{websiteId}/goals/{goalId}/stats it used th…
+2026-12-22T01:37:40Z GET /api/websites/{websiteId}/funnels/{funnelId}/times [swap] | started, attempt 1
+2026-12-22T01:37:40Z GET /api/websites/{websiteId}/funnels/{funnelId}/times [swap] | surveyor -> prober: queued test unit for GET /api/websites/{websiteId}/funnels/{funnelId}/times
+2026-12-22T01:37:40Z GET /api/websites/{websiteId}/funnels/{funnelId}/times | probe hostile: HTTP 401, pass
+2026-12-22T01:37:40Z GET /api/websites/{websiteId}/funnels/{funnelId}/times | probe hostile-swap: HTTP 404, pass
+2026-12-22T01:37:40Z GET /api/websites/{websiteId}/funnels/{funnelId}/times | probe collaborator: HTTP 200, pass
+2026-12-22T01:37:40Z GET /api/websites/{websiteId}/funnels/{funnelId}/times | probe owner: HTTP 200, pass
+2026-12-22T01:37:40Z GET /api/websites/{websiteId}/funnels/{funnelId}/times [swap] | prober -> patcher: probe before: pass
+2026-12-22T01:37:40Z GET /api/websites/{websiteId}/funnels/{funnelId}/times [swap] | recalled 3 lesson(s), 1 from failures
+2026-12-22T01:37:41Z GET /api/websites/{websiteId}/funnels/{funnelId}/times [swap] | Tirion session on claude_code (claude-sonnet-5-5)
+2026-12-22T01:38:37Z GET /api/websites/{websiteId}/funnels/{funnelId}/times [swap] | test run pass, 1 new test(s)
+2026-12-22T01:38:37Z GET /api/websites/{websiteId}/funnels/{funnelId}/times [swap] | patcher -> integrator: test committed at 2c630671
+2026-12-22T01:38:54Z GET /api/websites/{websiteId}/funnels/{funnelId}/times [swap] | opened PR #152 at 2c630671
+2026-12-22T01:38:54Z GET /api/websites/{websiteId}/funnels/{funnelId}/times [swap] | integrator -> gatekeeper: PR #152 opened at 2c630671
+2026-12-22T01:43:43Z GET /api/websites/{websiteId}/funnels/{funnelId}/times [swap] | gate OK on 2c630671 (PR #152)
+2026-12-22T01:43:43Z GET /api/websites/{websiteId}/funnels/{funnelId}/times [swap] | gatekeeper -> reviewer: gate OK on 2c630671, PR #152
+2026-12-22T01:43:51Z GET /api/websites/{websiteId}/funnels/{funnelId}/times [swap] | review approve on 2c630671 (PR #152): The new test correctly asserts parent-swap denial using the hostile viewer identity, checks for 401 or 404 status codes, ensures the owner's object remains unc…
+2026-12-22T01:43:51Z GET /api/websites/{websiteId}/funnels/{funnelId}/times [swap] | reviewer -> integrator: review approve on 2c630671, PR #152
+2026-12-22T01:43:52Z GET /api/websites/{websiteId}/funnels/{funnelId}/times [swap] | certificate ok (PR #152)
+2026-12-22T01:44:02Z GET /api/websites/{websiteId}/funnels/{funnelId}/times [swap] | merged PR #152 as 7150df0a
+2026-12-22T01:44:02Z GET /api/websites/{websiteId}/funnels/{funnelId}/times [swap] | done: merged PR #152
+2026-12-22T01:44:02Z GET /api/websites/{websiteId}/funnels/{funnelId}/times [swap] | lesson: swap:GET /api/websites/{websiteId}/funnels/{funnelId}/times (test) merged: unlike the failed test:GET /api/websites/{websiteId}/goals/{goalId}/stats it used th…
+2026-12-22T01:44:02Z DELETE /api/websites/{websiteId}/goals/{goalId} [swap] | started, attempt 1
+2026-12-22T01:44:02Z DELETE /api/websites/{websiteId}/goals/{goalId} [swap] | surveyor -> prober: queued test unit for DELETE /api/websites/{websiteId}/goals/{goalId}
+2026-12-22T01:44:03Z DELETE /api/websites/{websiteId}/goals/{goalId} | probe hostile: HTTP 401, pass
+2026-12-22T01:44:03Z DELETE /api/websites/{websiteId}/goals/{goalId} | probe hostile-swap: HTTP 404, pass
+2026-12-22T01:44:03Z DELETE /api/websites/{websiteId}/goals/{goalId} | probe view-only: HTTP 401, pass
+2026-12-22T01:44:03Z DELETE /api/websites/{websiteId}/goals/{goalId} | probe collaborator: HTTP 200, pass
+2026-12-22T01:44:03Z DELETE /api/websites/{websiteId}/goals/{goalId} | probe owner: HTTP 200, pass
+2026-12-22T01:44:03Z DELETE /api/websites/{websiteId}/goals/{goalId} [swap] | prober -> patcher: probe before: pass
+2026-12-22T01:44:03Z DELETE /api/websites/{websiteId}/goals/{goalId} [swap] | recalled 3 lesson(s), 1 from failures
+2026-12-22T01:44:05Z DELETE /api/websites/{websiteId}/goals/{goalId} [swap] | Tirion session on google (gemini-3.5-flash)
+2026-12-22T01:44:16Z DELETE /api/websites/{websiteId}/goals/{goalId} [swap] | provider fallback google -> google-2: exit 1: rate or usage limit: provider request failed: Google rejected request (RESOURCE_EXHAUSTED): You exceeded your current quota, please check your plan and…
+2026-12-22T01:44:16Z DELETE /api/websites/{websiteId}/goals/{goalId} [swap] | Tirion session on google-2 (gemini-3.5-flash)
+2026-12-22T01:44:23Z DELETE /api/websites/{websiteId}/goals/{goalId} [swap] | provider fallback google-2 -> claude_code: exit 1: rate or usage limit: provider request failed: Google rejected request (RESOURCE_EXHAUSTED): You exceeded your current quota, please check your plan and…
+2026-12-22T01:44:23Z DELETE /api/websites/{websiteId}/goals/{goalId} [swap] | Tirion session on claude_code (claude-sonnet-5-5)
+2026-12-22T01:45:17Z DELETE /api/websites/{websiteId}/goals/{goalId} [swap] | test run pass, 1 new test(s)
+2026-12-22T01:45:17Z DELETE /api/websites/{websiteId}/goals/{goalId} [swap] | patcher -> integrator: test committed at 1eefa2be
+2026-12-22T01:45:34Z DELETE /api/websites/{websiteId}/goals/{goalId} [swap] | opened PR #153 at 1eefa2be
+2026-12-22T01:45:34Z DELETE /api/websites/{websiteId}/goals/{goalId} [swap] | integrator -> gatekeeper: PR #153 opened at 1eefa2be
+2026-12-22T01:50:37Z DELETE /api/websites/{websiteId}/goals/{goalId} [swap] | gate OK on 1eefa2be (PR #153)
+2026-12-22T01:50:37Z DELETE /api/websites/{websiteId}/goals/{goalId} [swap] | gatekeeper -> reviewer: gate OK on 1eefa2be, PR #153
+2026-12-22T01:50:42Z DELETE /api/websites/{websiteId}/goals/{goalId} [swap] | review approve on 1eefa2be (PR #153): The test correctly asserts parent-swapping denial for the hostile identity using viewer, verifying 401 or 404 status and that the owner's goal remains unchange…
+2026-12-22T01:50:42Z DELETE /api/websites/{websiteId}/goals/{goalId} [swap] | reviewer -> integrator: review approve on 1eefa2be, PR #153
+2026-12-22T01:50:46Z DELETE /api/websites/{websiteId}/goals/{goalId} [swap] | certificate ok (PR #153)
+2026-12-22T01:50:57Z DELETE /api/websites/{websiteId}/goals/{goalId} [swap] | merged PR #153 as 5244e53d
+2026-12-22T01:50:57Z DELETE /api/websites/{websiteId}/goals/{goalId} [swap] | done: merged PR #153
+2026-12-22T01:50:57Z DELETE /api/websites/{websiteId}/goals/{goalId} [swap] | lesson: swap:DELETE /api/websites/{websiteId}/goals/{goalId} (test) merged: unlike the failed test:GET /api/websites/{websiteId}/goals/{goalId}/stats it used the same …
+2026-12-22T01:50:57Z GET /api/websites/{websiteId}/goals/{goalId} [swap] | started, attempt 1
+2026-12-22T01:50:57Z GET /api/websites/{websiteId}/goals/{goalId} [swap] | surveyor -> prober: queued test unit for GET /api/websites/{websiteId}/goals/{goalId}
+2026-12-22T01:50:58Z GET /api/websites/{websiteId}/goals/{goalId} | probe hostile: HTTP 401, pass
+2026-12-22T01:50:58Z GET /api/websites/{websiteId}/goals/{goalId} | probe hostile-swap: HTTP 404, pass
+2026-12-22T01:50:58Z GET /api/websites/{websiteId}/goals/{goalId} | probe collaborator: HTTP 200, pass
+2026-12-22T01:50:58Z GET /api/websites/{websiteId}/goals/{goalId} | probe owner: HTTP 200, pass
+2026-12-22T01:50:58Z GET /api/websites/{websiteId}/goals/{goalId} [swap] | prober -> patcher: probe before: pass
+2026-12-22T01:50:58Z GET /api/websites/{websiteId}/goals/{goalId} [swap] | recalled 3 lesson(s), 1 from failures
+2026-12-22T01:51:02Z GET /api/websites/{websiteId}/goals/{goalId} [swap] | Tirion session on claude_code (claude-sonnet-5-5)
+2026-12-22T01:51:56Z GET /api/websites/{websiteId}/goals/{goalId} [swap] | test run pass, 1 new test(s)
+2026-12-22T01:51:56Z GET /api/websites/{websiteId}/goals/{goalId} [swap] | patcher -> integrator: test committed at bd15a42a
+2026-12-22T01:52:14Z GET /api/websites/{websiteId}/goals/{goalId} [swap] | opened PR #154 at bd15a42a
+2026-12-22T01:52:14Z GET /api/websites/{websiteId}/goals/{goalId} [swap] | integrator -> gatekeeper: PR #154 opened at bd15a42a
+2026-12-22T01:55:57Z GET /api/websites/{websiteId}/goals/{goalId} [swap] | gate OK on bd15a42a (PR #154)
+2026-12-22T01:55:57Z GET /api/websites/{websiteId}/goals/{goalId} [swap] | gatekeeper -> reviewer: gate OK on bd15a42a, PR #154
+2026-12-22T01:56:04Z GET /api/websites/{websiteId}/goals/{goalId} [swap] | review approve on bd15a42a (PR #154): The test correctly asserts parent-swapping denial for the hostile user (viewer), checks status codes 401/404, ensures the name is not leaked, and verifies the …
+2026-12-22T01:56:04Z GET /api/websites/{websiteId}/goals/{goalId} [swap] | reviewer -> integrator: review approve on bd15a42a, PR #154
+2026-12-22T01:56:07Z GET /api/websites/{websiteId}/goals/{goalId} [swap] | certificate ok (PR #154)
+2026-12-22T01:56:17Z GET /api/websites/{websiteId}/goals/{goalId} [swap] | merged PR #154 as e3e6c54a
+2026-12-22T01:56:17Z GET /api/websites/{websiteId}/goals/{goalId} [swap] | done: merged PR #154
+2026-12-22T01:56:17Z GET /api/websites/{websiteId}/goals/{goalId} [swap] | lesson: swap:GET /api/websites/{websiteId}/goals/{goalId} (test) merged: unlike the failed test:GET /api/websites/{websiteId}/goals/{goalId}/stats it used the same hel…
+2026-12-22T01:56:17Z POST /api/websites/{websiteId}/goals/{goalId} [swap] | started, attempt 1
+2026-12-22T01:56:17Z POST /api/websites/{websiteId}/goals/{goalId} [swap] | surveyor -> prober: queued test unit for POST /api/websites/{websiteId}/goals/{goalId}
+2026-12-22T01:56:18Z POST /api/websites/{websiteId}/goals/{goalId} | probe hostile: HTTP 401, pass
+2026-12-22T01:56:18Z POST /api/websites/{websiteId}/goals/{goalId} | probe hostile-swap: HTTP 404, pass
+2026-12-22T01:56:18Z POST /api/websites/{websiteId}/goals/{goalId} | probe view-only: HTTP 401, pass
+2026-12-22T01:56:18Z POST /api/websites/{websiteId}/goals/{goalId} | probe collaborator: HTTP 200, pass
+2026-12-22T01:56:18Z POST /api/websites/{websiteId}/goals/{goalId} | probe owner: HTTP 200, pass
+2026-12-22T01:56:18Z POST /api/websites/{websiteId}/goals/{goalId} [swap] | prober -> patcher: probe before: pass
+2026-12-22T01:56:18Z POST /api/websites/{websiteId}/goals/{goalId} [swap] | recalled 3 lesson(s), 1 from failures
+2026-12-22T01:56:20Z POST /api/websites/{websiteId}/goals/{goalId} [swap] | Tirion session on claude_code (claude-sonnet-5-5)
+2026-12-22T01:57:19Z POST /api/websites/{websiteId}/goals/{goalId} [swap] | test run pass, 1 new test(s)
+2026-12-22T01:57:19Z POST /api/websites/{websiteId}/goals/{goalId} [swap] | patcher -> integrator: test committed at 8aec1d33
+2026-12-22T01:57:35Z POST /api/websites/{websiteId}/goals/{goalId} [swap] | opened PR #155 at 8aec1d33
+2026-12-22T01:57:35Z POST /api/websites/{websiteId}/goals/{goalId} [swap] | integrator -> gatekeeper: PR #155 opened at 8aec1d33
+2026-12-22T02:01:30Z POST /api/websites/{websiteId}/goals/{goalId} [swap] | gate OK on 8aec1d33 (PR #155)
+2026-12-22T02:01:30Z POST /api/websites/{websiteId}/goals/{goalId} [swap] | gatekeeper -> reviewer: gate OK on 8aec1d33, PR #155
+2026-12-22T02:01:34Z POST /api/websites/{websiteId}/goals/{goalId} [swap] | review approve on 8aec1d33 (PR #155): The new test correctly asserts the parent-swap denial for the hostile user (viewer), verifies the response status is 401 or 404, checks that the owner's object…
+2026-12-22T02:01:34Z POST /api/websites/{websiteId}/goals/{goalId} [swap] | reviewer -> integrator: review approve on 8aec1d33, PR #155
+2026-12-22T02:01:35Z POST /api/websites/{websiteId}/goals/{goalId} [swap] | certificate ok (PR #155)
+2026-12-22T02:01:48Z POST /api/websites/{websiteId}/goals/{goalId} [swap] | merged PR #155 as d7968315
+2026-12-22T02:01:48Z POST /api/websites/{websiteId}/goals/{goalId} [swap] | done: merged PR #155
+2026-12-22T02:01:48Z POST /api/websites/{websiteId}/goals/{goalId} [swap] | lesson: swap:POST /api/websites/{websiteId}/goals/{goalId} (test) merged: unlike the failed test:GET /api/websites/{websiteId}/goals/{goalId}/stats it used the same he…
+2026-12-22T02:01:48Z GET /api/websites/{websiteId}/goals/{goalId}/breakdown [swap] | started, attempt 1
+2026-12-22T02:01:48Z GET /api/websites/{websiteId}/goals/{goalId}/breakdown [swap] | surveyor -> prober: queued test unit for GET /api/websites/{websiteId}/goals/{goalId}/breakdown
+2026-12-22T02:01:49Z GET /api/websites/{websiteId}/goals/{goalId}/breakdown | probe hostile: HTTP 401, pass
+2026-12-22T02:01:49Z GET /api/websites/{websiteId}/goals/{goalId}/breakdown | probe hostile-swap: HTTP 404, pass
+2026-12-22T02:01:49Z GET /api/websites/{websiteId}/goals/{goalId}/breakdown | probe collaborator: HTTP 200, pass
+2026-12-22T02:01:49Z GET /api/websites/{websiteId}/goals/{goalId}/breakdown | probe owner: HTTP 200, pass
+2026-12-22T02:01:49Z GET /api/websites/{websiteId}/goals/{goalId}/breakdown [swap] | prober -> patcher: probe before: pass
+2026-12-22T02:01:49Z GET /api/websites/{websiteId}/goals/{goalId}/breakdown [swap] | recalled 3 lesson(s), 1 from failures
+2026-12-22T02:01:52Z GET /api/websites/{websiteId}/goals/{goalId}/breakdown [swap] | Tirion session on google-3 (gemini-3.5-flash-lite)
+2026-12-22T02:03:39Z GET /api/websites/{websiteId}/goals/{goalId}/breakdown [swap] | test run pass, 1 new test(s)
+2026-12-22T02:03:39Z GET /api/websites/{websiteId}/goals/{goalId}/breakdown [swap] | patcher -> integrator: test committed at d15deff7
+2026-12-22T02:03:47Z GET /api/websites/{websiteId}/goals/{goalId}/breakdown [swap] | opened PR #156 at d15deff7
+2026-12-22T02:03:47Z GET /api/websites/{websiteId}/goals/{goalId}/breakdown [swap] | integrator -> gatekeeper: PR #156 opened at d15deff7
+2026-12-22T02:07:56Z GET /api/websites/{websiteId}/goals/{goalId}/breakdown [swap] | gate OK on d15deff7 (PR #156)
+2026-12-22T02:07:56Z GET /api/websites/{websiteId}/goals/{goalId}/breakdown [swap] | gatekeeper -> reviewer: gate OK on d15deff7, PR #156
+2026-12-22T02:08:02Z GET /api/websites/{websiteId}/goals/{goalId}/breakdown [swap] | review approve on d15deff7 (PR #156): The test correctly asserts the parent-swap denial for the hostile user using viewer, checks for 401 or 404 status and confirms the owner's object remains uncha…
+2026-12-22T02:08:02Z GET /api/websites/{websiteId}/goals/{goalId}/breakdown [swap] | reviewer -> integrator: review approve on d15deff7, PR #156
+2026-12-22T02:08:05Z GET /api/websites/{websiteId}/goals/{goalId}/breakdown [swap] | certificate ok (PR #156)
+2026-12-22T02:08:12Z GET /api/websites/{websiteId}/goals/{goalId}/breakdown [swap] | merged PR #156 as 17bbb628
+2026-12-22T02:08:12Z GET /api/websites/{websiteId}/goals/{goalId}/breakdown [swap] | done: merged PR #156
+2026-12-22T02:08:12Z GET /api/websites/{websiteId}/goals/{goalId}/breakdown [swap] | lesson: swap:GET /api/websites/{websiteId}/goals/{goalId}/breakdown (test) merged: unlike the failed test:GET /api/websites/{websiteId}/goals/{goalId}/stats it used th…
+2026-12-22T02:08:12Z GET /api/websites/{websiteId}/goals/{goalId}/chart [swap] | started, attempt 1
+2026-12-22T02:08:12Z GET /api/websites/{websiteId}/goals/{goalId}/chart [swap] | surveyor -> prober: queued test unit for GET /api/websites/{websiteId}/goals/{goalId}/chart
+2026-12-22T02:08:12Z GET /api/websites/{websiteId}/goals/{goalId}/chart | probe hostile: HTTP 401, pass
+2026-12-22T02:08:12Z GET /api/websites/{websiteId}/goals/{goalId}/chart | probe hostile-swap: HTTP 404, pass
+2026-12-22T02:08:13Z GET /api/websites/{websiteId}/goals/{goalId}/chart | probe collaborator: HTTP 200, pass
+2026-12-22T02:08:13Z GET /api/websites/{websiteId}/goals/{goalId}/chart | probe owner: HTTP 200, pass
+2026-12-22T02:08:13Z GET /api/websites/{websiteId}/goals/{goalId}/chart [swap] | prober -> patcher: probe before: pass
+2026-12-22T02:08:13Z GET /api/websites/{websiteId}/goals/{goalId}/chart [swap] | recalled 3 lesson(s), 1 from failures
+2026-12-22T02:08:14Z GET /api/websites/{websiteId}/goals/{goalId}/chart [swap] | Tirion session on google-3 (gemini-3.5-flash-lite)
+2026-12-22T02:08:34Z GET /api/websites/{websiteId}/goals/{goalId}/chart [swap] | test run pass, 0 new test(s)
+2026-12-22T02:08:34Z GET /api/websites/{websiteId}/goals/{goalId}/chart [swap] | patcher -> integrator: already covered by an existing test
+2026-12-22T02:08:34Z GET /api/websites/{websiteId}/goals/{goalId}/chart [swap] | done: already covered by tests/api/websites.spec.ts :: GET /api/websites/{websiteId}/goals/{goalId}/chart is limited to the owner and team members
+2026-12-22T02:08:34Z GET /api/websites/{websiteId}/goals/{goalId}/stats [swap] | started, attempt 1
+2026-12-22T02:08:34Z GET /api/websites/{websiteId}/goals/{goalId}/stats [swap] | surveyor -> prober: queued test unit for GET /api/websites/{websiteId}/goals/{goalId}/stats
+2026-12-22T02:08:34Z GET /api/websites/{websiteId}/goals/{goalId}/stats | probe hostile: HTTP 401, pass
+2026-12-22T02:08:34Z GET /api/websites/{websiteId}/goals/{goalId}/stats | probe hostile-swap: HTTP 404, pass
+2026-12-22T02:08:34Z GET /api/websites/{websiteId}/goals/{goalId}/stats | probe collaborator: HTTP 200, pass
+2026-12-22T02:08:34Z GET /api/websites/{websiteId}/goals/{goalId}/stats | probe owner: HTTP 200, pass
+2026-12-22T02:08:34Z GET /api/websites/{websiteId}/goals/{goalId}/stats [swap] | prober -> patcher: probe before: pass
+2026-12-22T02:08:34Z GET /api/websites/{websiteId}/goals/{goalId}/stats [swap] | recalled 3 lesson(s), 1 from failures
+2026-12-22T02:08:39Z GET /api/websites/{websiteId}/goals/{goalId}/stats [swap] | Tirion session on google-3 (gemini-3.5-flash-lite)
+2026-12-22T02:13:45Z still waiting: swap:GET /api/websites/{websiteId}/goals/{goalId}/stats at patcher, 5m
+2026-12-22T02:18:45Z still waiting: swap:GET /api/websites/{websiteId}/goals/{goalId}/stats at patcher, 10m
+2026-12-22T02:21:46Z GET /api/websites/{websiteId}/goals/{goalId}/stats [swap] | failed: exit 1: tirion: session sess_594bbe34ee246e34 | stderr: ly because the model did not produce a usable result after retrying. Completion recovery stopped: the c…
+2026-12-22T02:21:47Z GET /api/websites/{websiteId}/goals/{goalId}/stats [swap] | patcher -> integrator: unit failed: exit 1: tirion: session sess_594bbe34ee246e34 | stderr: ly because the model did not produce a usable resul
+2026-12-22T02:21:47Z GET /api/websites/{websiteId}/goals/{goalId}/stats [swap] | lesson: swap:GET /api/websites/{websiteId}/goals/{goalId}/stats (test) failed: exit 1: tirion: session sess_594bbe34ee246e34 | stderr: ly because the model did not pro…
+2026-12-22T02:21:47Z GET /api/websites/{websiteId}/goals/{goalId}/summary [swap] | started, attempt 1
+2026-12-22T02:21:47Z GET /api/websites/{websiteId}/goals/{goalId}/summary [swap] | surveyor -> prober: queued test unit for GET /api/websites/{websiteId}/goals/{goalId}/summary
+2026-12-22T02:21:47Z GET /api/websites/{websiteId}/goals/{goalId}/summary | probe hostile: HTTP 401, pass
+2026-12-22T02:21:47Z GET /api/websites/{websiteId}/goals/{goalId}/summary | probe hostile-swap: HTTP 404, pass
+2026-12-22T02:21:47Z GET /api/websites/{websiteId}/goals/{goalId}/summary | probe collaborator: HTTP 200, pass
+2026-12-22T02:21:47Z GET /api/websites/{websiteId}/goals/{goalId}/summary | probe owner: HTTP 200, pass
+2026-12-22T02:21:47Z GET /api/websites/{websiteId}/goals/{goalId}/summary [swap] | prober -> patcher: probe before: pass
+2026-12-22T02:21:47Z GET /api/websites/{websiteId}/goals/{goalId}/summary [swap] | recalled 3 lesson(s), 1 from failures
+2026-12-22T02:21:49Z GET /api/websites/{websiteId}/goals/{goalId}/summary [swap] | Tirion session on google-3 (gemini-3.5-flash-lite)
+2026-12-22T02:22:12Z GET /api/websites/{websiteId}/goals/{goalId}/summary [swap] | test run pass, 0 new test(s)
+2026-12-22T02:22:13Z GET /api/websites/{websiteId}/goals/{goalId}/summary [swap] | patcher -> integrator: already covered by an existing test
+2026-12-22T02:22:13Z GET /api/websites/{websiteId}/goals/{goalId}/summary [swap] | done: already covered by tests/api/websites.spec.ts :: GET /api/websites/{websiteId}/goals/{goalId}/summary is limited to the owner and team members
+2026-12-22T02:22:13Z GET /api/websites/{websiteId}/replays/{replayId} [swap] | started, attempt 1
+2026-12-22T02:22:13Z GET /api/websites/{websiteId}/replays/{replayId} [swap] | surveyor -> prober: queued test unit for GET /api/websites/{websiteId}/replays/{replayId}
+2026-12-22T02:22:13Z GET /api/websites/{websiteId}/replays/{replayId} [swap] | prober -> integrator: unit skipped
+2026-12-22T02:22:13Z GET /api/websites/{websiteId}/replays/{replayId} [swap] | done: skipped, path needs ids the seed does not provide: replayId
+2026-12-22T02:22:13Z GET /api/websites/{websiteId}/replays/saved/{replayId} [swap] | started, attempt 1
+2026-12-22T02:22:13Z GET /api/websites/{websiteId}/replays/saved/{replayId} [swap] | surveyor -> prober: queued test unit for GET /api/websites/{websiteId}/replays/saved/{replayId}
+2026-12-22T02:22:13Z GET /api/websites/{websiteId}/replays/saved/{replayId} [swap] | prober -> integrator: unit skipped
+2026-12-22T02:22:13Z GET /api/websites/{websiteId}/replays/saved/{replayId} [swap] | done: skipped, path needs ids the seed does not provide: replayId
+2026-12-22T02:22:13Z POST /api/websites/{websiteId}/replays/saved/{replayId} [swap] | started, attempt 1
+2026-12-22T02:22:13Z POST /api/websites/{websiteId}/replays/saved/{replayId} [swap] | surveyor -> prober: queued test unit for POST /api/websites/{websiteId}/replays/saved/{replayId}
+2026-12-22T02:22:13Z POST /api/websites/{websiteId}/replays/saved/{replayId} [swap] | prober -> integrator: unit skipped
+2026-12-22T02:22:13Z POST /api/websites/{websiteId}/replays/saved/{replayId} [swap] | done: skipped, path needs ids the seed does not provide: replayId
+2026-12-22T02:22:13Z DELETE /api/websites/{websiteId}/segments/{segmentId} [swap] | started, attempt 1
+2026-12-22T02:22:13Z DELETE /api/websites/{websiteId}/segments/{segmentId} [swap] | surveyor -> prober: queued test unit for DELETE /api/websites/{websiteId}/segments/{segmentId}
+2026-12-22T02:22:14Z DELETE /api/websites/{websiteId}/segments/{segmentId} | probe hostile: HTTP 401, pass
+2026-12-22T02:22:14Z DELETE /api/websites/{websiteId}/segments/{segmentId} | probe hostile-swap: HTTP 404, pass
+2026-12-22T02:22:14Z DELETE /api/websites/{websiteId}/segments/{segmentId} | probe view-only: HTTP 401, pass
+2026-12-22T02:22:14Z DELETE /api/websites/{websiteId}/segments/{segmentId} | probe collaborator: HTTP 200, pass
+2026-12-22T02:22:14Z DELETE /api/websites/{websiteId}/segments/{segmentId} | probe owner: HTTP 200, pass
+2026-12-22T02:22:14Z DELETE /api/websites/{websiteId}/segments/{segmentId} [swap] | prober -> patcher: probe before: pass
+2026-12-22T02:22:14Z DELETE /api/websites/{websiteId}/segments/{segmentId} [swap] | recalled 3 lesson(s), 1 from failures
+2026-12-22T02:22:15Z DELETE /api/websites/{websiteId}/segments/{segmentId} [swap] | Tirion session on google-3 (gemini-3.5-flash-lite)
+2026-12-22T02:27:15Z still waiting: swap:DELETE /api/websites/{websiteId}/segments/{segmentId} at patcher, 5m
+2026-12-22T02:32:15Z still waiting: swap:DELETE /api/websites/{websiteId}/segments/{segmentId} at patcher, 10m
+2026-12-22T02:37:15Z still waiting: swap:DELETE /api/websites/{websiteId}/segments/{segmentId} at patcher, 15m
+2026-12-22T02:39:56Z DELETE /api/websites/{websiteId}/segments/{segmentId} [swap] | provider fallback google-3 -> claude_code: exit 75: provider unreachable after retries
+2026-12-22T02:39:56Z DELETE /api/websites/{websiteId}/segments/{segmentId} [swap] | Tirion session on claude_code (claude-sonnet-5-5)
+2026-12-22T02:40:28Z DELETE /api/websites/{websiteId}/segments/{segmentId} [swap] | failed: untrusted_node_modules
+2026-12-22T02:40:28Z DELETE /api/websites/{websiteId}/segments/{segmentId} [swap] | patcher -> integrator: unit failed: untrusted_node_modules
+2026-12-22T02:40:28Z DELETE /api/websites/{websiteId}/segments/{segmentId} [swap] | lesson: swap:DELETE /api/websites/{websiteId}/segments/{segmentId} (test) failed: untrusted_node_modules.
+2026-12-22T02:40:28Z GET /api/websites/{websiteId}/segments/{segmentId} [swap] | started, attempt 1
+2026-12-22T02:40:28Z GET /api/websites/{websiteId}/segments/{segmentId} [swap] | surveyor -> prober: queued test unit for GET /api/websites/{websiteId}/segments/{segmentId}
+2026-12-22T02:40:29Z GET /api/websites/{websiteId}/segments/{segmentId} | probe hostile: HTTP 401, pass
+2026-12-22T02:40:29Z GET /api/websites/{websiteId}/segments/{segmentId} | probe hostile-swap: HTTP 404, pass
+2026-12-22T02:40:29Z GET /api/websites/{websiteId}/segments/{segmentId} | probe collaborator: HTTP 200, pass
+2026-12-22T02:40:29Z GET /api/websites/{websiteId}/segments/{segmentId} | probe owner: HTTP 200, pass
+2026-12-22T02:40:29Z GET /api/websites/{websiteId}/segments/{segmentId} [swap] | prober -> patcher: probe before: pass
+2026-12-22T02:40:29Z GET /api/websites/{websiteId}/segments/{segmentId} [swap] | recalled 3 lesson(s), 1 from failures
+2026-12-22T02:40:30Z GET /api/websites/{websiteId}/segments/{segmentId} [swap] | Tirion session on claude_code (claude-sonnet-5-5)
+2026-12-22T02:41:15Z GET /api/websites/{websiteId}/segments/{segmentId} [swap] | test run pass, 1 new test(s)
+2026-12-22T02:41:15Z GET /api/websites/{websiteId}/segments/{segmentId} [swap] | patcher -> integrator: test committed at 3898023e
+2026-12-22T02:41:21Z GET /api/websites/{websiteId}/segments/{segmentId} [swap] | opened PR #157 at 3898023e
+2026-12-22T02:41:21Z GET /api/websites/{websiteId}/segments/{segmentId} [swap] | integrator -> gatekeeper: PR #157 opened at 3898023e
+2026-12-22T02:46:30Z still waiting: swap:GET /api/websites/{websiteId}/segments/{segmentId} at gatekeeper, 5m
+2026-12-22T02:46:48Z GET /api/websites/{websiteId}/segments/{segmentId} [swap] | gate OK on 3898023e (PR #157)
+2026-12-22T02:46:48Z GET /api/websites/{websiteId}/segments/{segmentId} [swap] | gatekeeper -> reviewer: gate OK on 3898023e, PR #157
+2026-12-22T02:46:51Z GET /api/websites/{websiteId}/segments/{segmentId} [swap] | review approve on 3898023e (PR #157): The test correctly asserts the parent-swap denial using the hostile viewer identity, checks for 401/404 statuses, verifies no data leakage, and ensures the own…
+2026-12-22T02:46:51Z GET /api/websites/{websiteId}/segments/{segmentId} [swap] | reviewer -> integrator: review approve on 3898023e, PR #157
+2026-12-22T02:46:52Z GET /api/websites/{websiteId}/segments/{segmentId} [swap] | certificate ok (PR #157)
+2026-12-22T02:46:57Z GET /api/websites/{websiteId}/segments/{segmentId} [swap] | merged PR #157 as 96adae8b
+2026-12-22T02:46:57Z GET /api/websites/{websiteId}/segments/{segmentId} [swap] | done: merged PR #157
+2026-12-22T02:46:57Z GET /api/websites/{websiteId}/segments/{segmentId} [swap] | lesson: swap:GET /api/websites/{websiteId}/segments/{segmentId} (test) merged: unlike the failed swap:DELETE /api/websites/{websiteId}/segments/{segmentId} it used exp…
+2026-12-22T02:46:57Z POST /api/websites/{websiteId}/segments/{segmentId} [swap] | started, attempt 1
+2026-12-22T02:46:58Z POST /api/websites/{websiteId}/segments/{segmentId} [swap] | surveyor -> prober: queued test unit for POST /api/websites/{websiteId}/segments/{segmentId}
+2026-12-22T02:46:59Z POST /api/websites/{websiteId}/segments/{segmentId} | probe hostile: HTTP 401, pass
+2026-12-22T02:46:59Z POST /api/websites/{websiteId}/segments/{segmentId} | probe hostile-swap: HTTP 404, pass
+2026-12-22T02:46:59Z POST /api/websites/{websiteId}/segments/{segmentId} | probe view-only: HTTP 401, pass
+2026-12-22T02:46:59Z POST /api/websites/{websiteId}/segments/{segmentId} | probe collaborator: HTTP 200, pass
+2026-12-22T02:46:59Z POST /api/websites/{websiteId}/segments/{segmentId} | probe owner: HTTP 200, pass
+2026-12-22T02:46:59Z POST /api/websites/{websiteId}/segments/{segmentId} [swap] | prober -> patcher: probe before: pass
+2026-12-22T02:46:59Z POST /api/websites/{websiteId}/segments/{segmentId} [swap] | recalled 3 lesson(s), 1 from failures
+2026-12-22T02:47:02Z POST /api/websites/{websiteId}/segments/{segmentId} [swap] | Tirion session on google (gemini-3.5-flash)
+2026-12-22T02:47:07Z POST /api/websites/{websiteId}/segments/{segmentId} [swap] | provider fallback google -> google-2: exit 1: rate or usage limit: provider request failed: Google rejected request (RESOURCE_EXHAUSTED): You exceeded your current quota, please check your plan and…
+2026-12-22T02:47:07Z POST /api/websites/{websiteId}/segments/{segmentId} [swap] | Tirion session on google-2 (gemini-3.5-flash)
+2026-12-22T02:47:13Z POST /api/websites/{websiteId}/segments/{segmentId} [swap] | provider fallback google-2 -> claude_code: exit 1: rate or usage limit: provider request failed: Google rejected request (RESOURCE_EXHAUSTED): You exceeded your current quota, please check your plan and…
+2026-12-22T02:47:13Z POST /api/websites/{websiteId}/segments/{segmentId} [swap] | Tirion session on claude_code (claude-sonnet-5-5)
+2026-12-22T02:47:48Z POST /api/websites/{websiteId}/segments/{segmentId} [swap] | test run pass, 1 new test(s)
+2026-12-22T02:47:48Z POST /api/websites/{websiteId}/segments/{segmentId} [swap] | patcher -> integrator: test committed at 67d12600
+2026-12-22T02:47:54Z POST /api/websites/{websiteId}/segments/{segmentId} [swap] | opened PR #158 at 67d12600
+2026-12-22T02:47:54Z POST /api/websites/{websiteId}/segments/{segmentId} [swap] | integrator -> gatekeeper: PR #158 opened at 67d12600
+2026-12-22T02:51:56Z POST /api/websites/{websiteId}/segments/{segmentId} [swap] | gate OK on 67d12600 (PR #158)
+2026-12-22T02:51:56Z POST /api/websites/{websiteId}/segments/{segmentId} [swap] | gatekeeper -> reviewer: gate OK on 67d12600, PR #158
+2026-12-22T02:52:04Z POST /api/websites/{websiteId}/segments/{segmentId} [swap] | review approve on 67d12600 (PR #158): The test correctly asserts the parent-swap denial for the hostile user (viewer), checks status codes 401 or 404, ensures response body does not leak informatio…
+2026-12-22T02:52:04Z POST /api/websites/{websiteId}/segments/{segmentId} [swap] | reviewer -> integrator: review approve on 67d12600, PR #158
+2026-12-22T02:52:05Z POST /api/websites/{websiteId}/segments/{segmentId} [swap] | certificate ok (PR #158)
+2026-12-22T02:52:10Z POST /api/websites/{websiteId}/segments/{segmentId} [swap] | merged PR #158 as 4ea6cf9a
+2026-12-22T02:52:10Z POST /api/websites/{websiteId}/segments/{segmentId} [swap] | done: merged PR #158
+2026-12-22T02:52:10Z POST /api/websites/{websiteId}/segments/{segmentId} [swap] | lesson: swap:POST /api/websites/{websiteId}/segments/{segmentId} (test) merged: unlike the failed swap:DELETE /api/websites/{websiteId}/segments/{segmentId} it used ex…
+2026-12-22T02:52:10Z DELETE /api/websites/{websiteId}/sessions/{sessionId} [swap] | started, attempt 1
+2026-12-22T02:52:10Z DELETE /api/websites/{websiteId}/sessions/{sessionId} [swap] | surveyor -> prober: queued test unit for DELETE /api/websites/{websiteId}/sessions/{sessionId}
+2026-12-22T02:52:12Z DELETE /api/websites/{websiteId}/sessions/{sessionId} | probe hostile: HTTP 401, pass
+2026-12-22T02:52:12Z DELETE /api/websites/{websiteId}/sessions/{sessionId} | probe hostile-swap: HTTP 404, pass
+2026-12-22T02:52:12Z DELETE /api/websites/{websiteId}/sessions/{sessionId} | probe view-only: HTTP 401, pass
+2026-12-22T02:52:12Z DELETE /api/websites/{websiteId}/sessions/{sessionId} | probe collaborator: HTTP 200, pass
+2026-12-22T02:52:12Z DELETE /api/websites/{websiteId}/sessions/{sessionId} | probe owner: HTTP 200, pass
+2026-12-22T02:52:12Z DELETE /api/websites/{websiteId}/sessions/{sessionId} [swap] | prober -> patcher: probe before: pass
+2026-12-22T02:52:12Z DELETE /api/websites/{websiteId}/sessions/{sessionId} [swap] | recalled 3 lesson(s), 1 from failures
+2026-12-22T02:52:14Z DELETE /api/websites/{websiteId}/sessions/{sessionId} [swap] | Tirion session on claude_code (claude-sonnet-5-5)
+2026-12-22T02:53:02Z DELETE /api/websites/{websiteId}/sessions/{sessionId} [swap] | test run pass, 1 new test(s)
+2026-12-22T02:53:02Z DELETE /api/websites/{websiteId}/sessions/{sessionId} [swap] | patcher -> integrator: test committed at 91fe81f3
+2026-12-22T02:53:10Z DELETE /api/websites/{websiteId}/sessions/{sessionId} [swap] | opened PR #159 at 91fe81f3
+2026-12-22T02:53:10Z DELETE /api/websites/{websiteId}/sessions/{sessionId} [swap] | integrator -> gatekeeper: PR #159 opened at 91fe81f3
+2026-12-22T02:56:51Z DELETE /api/websites/{websiteId}/sessions/{sessionId} [swap] | gate OK on 91fe81f3 (PR #159)
+2026-12-22T02:56:51Z DELETE /api/websites/{websiteId}/sessions/{sessionId} [swap] | gatekeeper -> reviewer: gate OK on 91fe81f3, PR #159
+2026-12-22T02:56:54Z DELETE /api/websites/{websiteId}/sessions/{sessionId} [swap] | review approve on 91fe81f3 (PR #159): The new test correctly asserts the parent-swap denial for the hostile user using viewer, checks for 401 or 404 status codes, and verifies the owner's object re…
+2026-12-22T02:56:54Z DELETE /api/websites/{websiteId}/sessions/{sessionId} [swap] | reviewer -> integrator: review approve on 91fe81f3, PR #159
+2026-12-22T02:56:55Z DELETE /api/websites/{websiteId}/sessions/{sessionId} [swap] | certificate ok (PR #159)
+2026-12-22T02:57:00Z DELETE /api/websites/{websiteId}/sessions/{sessionId} [swap] | merged PR #159 as 5bdfb453
+2026-12-22T02:57:00Z DELETE /api/websites/{websiteId}/sessions/{sessionId} [swap] | done: merged PR #159
+2026-12-22T02:57:00Z DELETE /api/websites/{websiteId}/sessions/{sessionId} [swap] | lesson: swap:DELETE /api/websites/{websiteId}/sessions/{sessionId} (test) merged: unlike the failed test:GET /api/websites/{websiteId}/goals/{goalId}/stats it changed …
+2026-12-22T02:57:00Z GET /api/websites/{websiteId}/sessions/{sessionId} [swap] | started, attempt 1
+2026-12-22T02:57:00Z GET /api/websites/{websiteId}/sessions/{sessionId} [swap] | surveyor -> prober: queued test unit for GET /api/websites/{websiteId}/sessions/{sessionId}
+2026-12-22T02:57:02Z GET /api/websites/{websiteId}/sessions/{sessionId} | probe hostile: HTTP 401, pass
+2026-12-22T02:57:02Z GET /api/websites/{websiteId}/sessions/{sessionId} | probe hostile-swap: HTTP 404, pass
+2026-12-22T02:57:02Z GET /api/websites/{websiteId}/sessions/{sessionId} | probe collaborator: HTTP 200, pass
+2026-12-22T02:57:02Z GET /api/websites/{websiteId}/sessions/{sessionId} | probe owner: HTTP 200, pass
+2026-12-22T02:57:02Z GET /api/websites/{websiteId}/sessions/{sessionId} [swap] | prober -> patcher: probe before: pass
+2026-12-22T02:57:02Z GET /api/websites/{websiteId}/sessions/{sessionId} [swap] | recalled 3 lesson(s), 1 from failures
+2026-12-22T02:57:03Z GET /api/websites/{websiteId}/sessions/{sessionId} [swap] | Tirion session on claude_code (claude-sonnet-5-5)
+2026-12-22T02:57:42Z GET /api/websites/{websiteId}/sessions/{sessionId} [swap] | test run pass, 1 new test(s)
+2026-12-22T02:57:42Z GET /api/websites/{websiteId}/sessions/{sessionId} [swap] | patcher -> integrator: test committed at fe9b5fe1
+2026-12-22T02:57:48Z GET /api/websites/{websiteId}/sessions/{sessionId} [swap] | opened PR #160 at fe9b5fe1
+2026-12-22T02:57:48Z GET /api/websites/{websiteId}/sessions/{sessionId} [swap] | integrator -> gatekeeper: PR #160 opened at fe9b5fe1
+2026-12-22T03:03:01Z still waiting: swap:GET /api/websites/{websiteId}/sessions/{sessionId} at gatekeeper, 5m
+2026-12-22T03:03:25Z GET /api/websites/{websiteId}/sessions/{sessionId} [swap] | gate OK on fe9b5fe1 (PR #160)
+2026-12-22T03:03:25Z GET /api/websites/{websiteId}/sessions/{sessionId} [swap] | gatekeeper -> reviewer: gate OK on fe9b5fe1, PR #160
+2026-12-22T03:03:28Z GET /api/websites/{websiteId}/sessions/{sessionId} [swap] | review approve on fe9b5fe1 (PR #160): The test correctly checks the parent-swap denial using the hostile identity (viewer) with its own parent ID against the owner's child session, asserts 401 or 4…
+2026-12-22T03:03:28Z GET /api/websites/{websiteId}/sessions/{sessionId} [swap] | reviewer -> integrator: review approve on fe9b5fe1, PR #160
+2026-12-22T03:03:29Z GET /api/websites/{websiteId}/sessions/{sessionId} [swap] | certificate ok (PR #160)
+2026-12-22T03:03:35Z GET /api/websites/{websiteId}/sessions/{sessionId} [swap] | merged PR #160 as 60d2cb02
+2026-12-22T03:03:35Z GET /api/websites/{websiteId}/sessions/{sessionId} [swap] | done: merged PR #160
+2026-12-22T03:03:35Z GET /api/websites/{websiteId}/sessions/{sessionId} [swap] | lesson: swap:GET /api/websites/{websiteId}/sessions/{sessionId} (test) merged: unlike the failed test:GET /api/websites/{websiteId}/goals/{goalId}/stats it changed tes…
+2026-12-22T03:03:35Z GET /api/websites/{websiteId}/sessions/{sessionId}/activity [swap] | started, attempt 1
+2026-12-22T03:03:35Z GET /api/websites/{websiteId}/sessions/{sessionId}/activity [swap] | surveyor -> prober: queued test unit for GET /api/websites/{websiteId}/sessions/{sessionId}/activity
+2026-12-22T03:03:35Z GET /api/websites/{websiteId}/sessions/{sessionId}/activity | probe hostile: HTTP 401, pass
+2026-12-22T03:03:35Z GET /api/websites/{websiteId}/sessions/{sessionId}/activity | probe hostile-swap: HTTP 200, pass (scoped_empty)
+2026-12-22T03:03:35Z GET /api/websites/{websiteId}/sessions/{sessionId}/activity | probe collaborator: HTTP 200, pass
+2026-12-22T03:03:35Z GET /api/websites/{websiteId}/sessions/{sessionId}/activity | probe owner: HTTP 200, pass
+2026-12-22T03:03:35Z GET /api/websites/{websiteId}/sessions/{sessionId}/activity [swap] | prober -> patcher: probe before: pass
+2026-12-22T03:03:35Z GET /api/websites/{websiteId}/sessions/{sessionId}/activity [swap] | recalled 3 lesson(s), 1 from failures
+2026-12-22T03:03:36Z GET /api/websites/{websiteId}/sessions/{sessionId}/activity [swap] | Tirion session on claude_code (claude-sonnet-5-5)
+2026-12-22T03:04:19Z GET /api/websites/{websiteId}/sessions/{sessionId}/activity [swap] | test run pass, 1 new test(s)
+2026-12-22T03:04:19Z GET /api/websites/{websiteId}/sessions/{sessionId}/activity [swap] | patcher -> integrator: test committed at dd099e1e
+2026-12-22T03:04:25Z GET /api/websites/{websiteId}/sessions/{sessionId}/activity [swap] | opened PR #161 at dd099e1e
+2026-12-22T03:04:26Z GET /api/websites/{websiteId}/sessions/{sessionId}/activity [swap] | integrator -> gatekeeper: PR #161 opened at dd099e1e
+2026-12-22T03:09:31Z still waiting: swap:GET /api/websites/{websiteId}/sessions/{sessionId}/activity at gatekeeper, 5m
+2026-12-22T03:09:55Z GET /api/websites/{websiteId}/sessions/{sessionId}/activity [swap] | gate OK on dd099e1e (PR #161)
+2026-12-22T03:09:55Z GET /api/websites/{websiteId}/sessions/{sessionId}/activity [swap] | gatekeeper -> reviewer: gate OK on dd099e1e, PR #161
+2026-12-22T03:09:57Z GET /api/websites/{websiteId}/sessions/{sessionId}/activity [swap] | review approve on dd099e1e (PR #161): The test correctly asserts the parent-swap denial for the hostile user using viewer, checks status and empty/unleaked response data, and verifies the target st…
+2026-12-22T03:09:57Z GET /api/websites/{websiteId}/sessions/{sessionId}/activity [swap] | reviewer -> integrator: review approve on dd099e1e, PR #161
+2026-12-22T03:09:58Z GET /api/websites/{websiteId}/sessions/{sessionId}/activity [swap] | certificate ok (PR #161)
+2026-12-22T03:10:03Z GET /api/websites/{websiteId}/sessions/{sessionId}/activity [swap] | merged PR #161 as 68678805
+2026-12-22T03:10:03Z GET /api/websites/{websiteId}/sessions/{sessionId}/activity [swap] | done: merged PR #161
+2026-12-22T03:10:04Z GET /api/websites/{websiteId}/sessions/{sessionId}/activity [swap] | lesson: swap:GET /api/websites/{websiteId}/sessions/{sessionId}/activity (test) merged: unlike the failed test:GET /api/websites/{websiteId}/goals/{goalId}/stats it ch…
+2026-12-22T03:10:04Z GET /api/websites/{websiteId}/sessions/{sessionId}/properties [swap] | started, attempt 1
+2026-12-22T03:10:04Z GET /api/websites/{websiteId}/sessions/{sessionId}/properties [swap] | surveyor -> prober: queued test unit for GET /api/websites/{websiteId}/sessions/{sessionId}/properties
+2026-12-22T03:10:04Z GET /api/websites/{websiteId}/sessions/{sessionId}/properties | probe hostile: HTTP 401, pass
+2026-12-22T03:10:04Z GET /api/websites/{websiteId}/sessions/{sessionId}/properties | probe hostile-swap: HTTP 200, pass (scoped_empty)
+2026-12-22T03:10:04Z GET /api/websites/{websiteId}/sessions/{sessionId}/properties | probe collaborator: HTTP 200, pass
+2026-12-22T03:10:04Z GET /api/websites/{websiteId}/sessions/{sessionId}/properties | probe owner: HTTP 200, pass
+2026-12-22T03:10:04Z GET /api/websites/{websiteId}/sessions/{sessionId}/properties [swap] | prober -> patcher: probe before: pass
+2026-12-22T03:10:04Z GET /api/websites/{websiteId}/sessions/{sessionId}/properties [swap] | recalled 3 lesson(s), 1 from failures
+2026-12-22T03:10:06Z GET /api/websites/{websiteId}/sessions/{sessionId}/properties [swap] | Tirion session on claude_code (claude-sonnet-5-5)
+2026-12-22T03:10:44Z GET /api/websites/{websiteId}/sessions/{sessionId}/properties [swap] | test run pass, 1 new test(s)
+2026-12-22T03:10:44Z GET /api/websites/{websiteId}/sessions/{sessionId}/properties [swap] | patcher -> integrator: test committed at 080aafdd
+2026-12-22T03:10:51Z GET /api/websites/{websiteId}/sessions/{sessionId}/properties [swap] | opened PR #162 at 080aafdd
+2026-12-22T03:10:51Z GET /api/websites/{websiteId}/sessions/{sessionId}/properties [swap] | integrator -> gatekeeper: PR #162 opened at 080aafdd
+2026-12-22T03:16:01Z still waiting: swap:GET /api/websites/{websiteId}/sessions/{sessionId}/properties at gatekeeper, 5m
+2026-12-22T03:16:16Z GET /api/websites/{websiteId}/sessions/{sessionId}/properties [swap] | gate OK on 080aafdd (PR #162)
+2026-12-22T03:16:16Z GET /api/websites/{websiteId}/sessions/{sessionId}/properties [swap] | gatekeeper -> reviewer: gate OK on 080aafdd, PR #162
+2026-12-22T03:16:20Z GET /api/websites/{websiteId}/sessions/{sessionId}/properties [swap] | review approve on 080aafdd (PR #162): The test correctly asserts the parent-swap denial using the hostile identity (viewer) with another parent ID, checks for correct denial or empty scoping, and e…
+2026-12-22T03:16:20Z GET /api/websites/{websiteId}/sessions/{sessionId}/properties [swap] | reviewer -> integrator: review approve on 080aafdd, PR #162
+2026-12-22T03:16:21Z GET /api/websites/{websiteId}/sessions/{sessionId}/properties [swap] | certificate ok (PR #162)
+2026-12-22T03:16:26Z GET /api/websites/{websiteId}/sessions/{sessionId}/properties [swap] | merged PR #162 as 2f68e767
+2026-12-22T03:16:26Z GET /api/websites/{websiteId}/sessions/{sessionId}/properties [swap] | done: merged PR #162
+2026-12-22T03:16:26Z GET /api/websites/{websiteId}/sessions/{sessionId}/properties [swap] | lesson: swap:GET /api/websites/{websiteId}/sessions/{sessionId}/properties (test) merged: unlike the failed test:GET /api/websites/{websiteId}/goals/{goalId}/stats it …
+2026-12-22T03:16:26Z GET /api/websites/{websiteId}/sessions/{sessionId}/replays [swap] | started, attempt 1
+2026-12-22T03:16:26Z GET /api/websites/{websiteId}/sessions/{sessionId}/replays [swap] | surveyor -> prober: queued test unit for GET /api/websites/{websiteId}/sessions/{sessionId}/replays
+2026-12-22T03:16:26Z GET /api/websites/{websiteId}/sessions/{sessionId}/replays | probe hostile: HTTP 401, pass
+2026-12-22T03:16:26Z GET /api/websites/{websiteId}/sessions/{sessionId}/replays | probe hostile-swap: HTTP 200, pass (scoped_empty)
+2026-12-22T03:16:26Z GET /api/websites/{websiteId}/sessions/{sessionId}/replays | probe collaborator: HTTP 200, pass
+2026-12-22T03:16:26Z GET /api/websites/{websiteId}/sessions/{sessionId}/replays | probe owner: HTTP 200, pass
+2026-12-22T03:16:26Z GET /api/websites/{websiteId}/sessions/{sessionId}/replays [swap] | prober -> patcher: probe before: pass
+2026-12-22T03:16:26Z GET /api/websites/{websiteId}/sessions/{sessionId}/replays [swap] | recalled 3 lesson(s), 1 from failures
+2026-12-22T03:16:28Z GET /api/websites/{websiteId}/sessions/{sessionId}/replays [swap] | Tirion session on claude_code (claude-sonnet-5-5)
+2026-12-22T03:17:16Z GET /api/websites/{websiteId}/sessions/{sessionId}/replays [swap] | test run pass, 1 new test(s)
+2026-12-22T03:17:16Z GET /api/websites/{websiteId}/sessions/{sessionId}/replays [swap] | patcher -> integrator: test committed at f0dfd5da
+2026-12-22T03:17:23Z GET /api/websites/{websiteId}/sessions/{sessionId}/replays [swap] | opened PR #163 at f0dfd5da
+2026-12-22T03:17:23Z GET /api/websites/{websiteId}/sessions/{sessionId}/replays [swap] | integrator -> gatekeeper: PR #163 opened at f0dfd5da
+2026-12-22T03:22:31Z still waiting: swap:GET /api/websites/{websiteId}/sessions/{sessionId}/replays at gatekeeper, 5m
+2026-12-22T03:22:50Z GET /api/websites/{websiteId}/sessions/{sessionId}/replays [swap] | gate OK on f0dfd5da (PR #163)
+2026-12-22T03:22:50Z GET /api/websites/{websiteId}/sessions/{sessionId}/replays [swap] | gatekeeper -> reviewer: gate OK on f0dfd5da, PR #163
+2026-12-22T03:22:56Z GET /api/websites/{websiteId}/sessions/{sessionId}/replays [swap] | review approve on f0dfd5da (PR #163): The test properly asserts the parent-swap denial for the hostile identity using viewer, verifying that unauthorized parent IDs result in denial or empty data w…
+2026-12-22T03:22:56Z GET /api/websites/{websiteId}/sessions/{sessionId}/replays [swap] | reviewer -> integrator: review approve on f0dfd5da, PR #163
+2026-12-22T03:22:57Z GET /api/websites/{websiteId}/sessions/{sessionId}/replays [swap] | certificate ok (PR #163)
+2026-12-22T03:23:02Z GET /api/websites/{websiteId}/sessions/{sessionId}/replays [swap] | merged PR #163 as 1254525c
+2026-12-22T03:23:02Z GET /api/websites/{websiteId}/sessions/{sessionId}/replays [swap] | done: merged PR #163
+2026-12-22T03:23:03Z GET /api/websites/{websiteId}/sessions/{sessionId}/replays [swap] | lesson: swap:GET /api/websites/{websiteId}/sessions/{sessionId}/replays (test) merged: unlike the failed test:GET /api/websites/{websiteId}/goals/{goalId}/stats it cha…
+2026-12-22T03:23:03Z DELETE /api/share/id/{shareId} [view-only] | started, attempt 1
+2026-12-22T03:23:03Z DELETE /api/share/id/{shareId} [view-only] | surveyor -> prober: queued test unit for DELETE /api/share/id/{shareId}
+2026-12-22T03:23:05Z DELETE /api/share/id/{shareId} | probe hostile: HTTP 401, pass
+2026-12-22T03:23:05Z DELETE /api/share/id/{shareId} | probe view-only: HTTP 401, pass
+2026-12-22T03:23:05Z DELETE /api/share/id/{shareId} | probe collaborator: HTTP 200, pass
+2026-12-22T03:23:05Z DELETE /api/share/id/{shareId} | probe owner: HTTP 200, pass
+2026-12-22T03:23:05Z DELETE /api/share/id/{shareId} [view-only] | prober -> patcher: probe before: pass
+2026-12-22T03:23:05Z DELETE /api/share/id/{shareId} [view-only] | recalled 3 lesson(s), 0 from failures
+2026-12-22T03:23:08Z DELETE /api/share/id/{shareId} [view-only] | Tirion session on claude_code (claude-sonnet-5-5)
+2026-12-22T03:24:10Z DELETE /api/share/id/{shareId} [view-only] | test run pass, 1 new test(s)
+2026-12-22T03:24:11Z DELETE /api/share/id/{shareId} [view-only] | patcher -> integrator: test committed at c04f3932
+2026-12-22T03:24:17Z DELETE /api/share/id/{shareId} [view-only] | opened PR #164 at c04f3932
+2026-12-22T03:24:17Z DELETE /api/share/id/{shareId} [view-only] | integrator -> gatekeeper: PR #164 opened at c04f3932
+2026-12-22T03:28:02Z DELETE /api/share/id/{shareId} [view-only] | gate OK on c04f3932 (PR #164)
+2026-12-22T03:28:02Z DELETE /api/share/id/{shareId} [view-only] | gatekeeper -> reviewer: gate OK on c04f3932, PR #164
+2026-12-22T03:28:05Z DELETE /api/share/id/{shareId} [view-only] | review approve on c04f3932 (PR #164): The test correctly asserts the view-only denial for DELETE /api/share/id/{shareId} using the proper test identity, checks that the resource remains unchanged, …
+2026-12-22T03:28:05Z DELETE /api/share/id/{shareId} [view-only] | reviewer -> integrator: review approve on c04f3932, PR #164
+2026-12-22T03:28:06Z DELETE /api/share/id/{shareId} [view-only] | certificate ok (PR #164)
+2026-12-22T03:28:10Z DELETE /api/share/id/{shareId} [view-only] | merged PR #164 as 6e819077
+2026-12-22T03:28:10Z DELETE /api/share/id/{shareId} [view-only] | done: merged PR #164
+2026-12-22T03:28:11Z DELETE /api/share/id/{shareId} [view-only] | lesson: view-only:DELETE /api/share/id/{shareId} (test) merged: new test in tests/api/shares.spec.ts using expect, test from ./fixtures.
+2026-12-22T03:28:11Z POST /api/share/id/{shareId} [view-only] | started, attempt 1
+2026-12-22T03:28:11Z POST /api/share/id/{shareId} [view-only] | surveyor -> prober: queued test unit for POST /api/share/id/{shareId}
+2026-12-22T03:28:12Z POST /api/share/id/{shareId} | probe hostile: HTTP 401, pass
+2026-12-22T03:28:12Z POST /api/share/id/{shareId} | probe view-only: HTTP 401, pass
+2026-12-22T03:28:12Z POST /api/share/id/{shareId} | probe collaborator: HTTP 200, pass
+2026-12-22T03:28:12Z POST /api/share/id/{shareId} | probe owner: HTTP 200, pass
+2026-12-22T03:28:12Z POST /api/share/id/{shareId} [view-only] | prober -> patcher: probe before: pass
+2026-12-22T03:28:12Z POST /api/share/id/{shareId} [view-only] | recalled 3 lesson(s), 0 from failures
+2026-12-22T03:28:13Z POST /api/share/id/{shareId} [view-only] | Tirion session on claude_code (claude-sonnet-5-5)
+2026-12-22T03:28:44Z POST /api/share/id/{shareId} [view-only] | test run pass, 1 new test(s)
+2026-12-22T03:28:44Z POST /api/share/id/{shareId} [view-only] | patcher -> integrator: test committed at 6e221eb5
+2026-12-22T03:28:50Z POST /api/share/id/{shareId} [view-only] | opened PR #165 at 6e221eb5
+2026-12-22T03:28:50Z POST /api/share/id/{shareId} [view-only] | integrator -> gatekeeper: PR #165 opened at 6e221eb5
+2026-12-22T03:32:53Z POST /api/share/id/{shareId} [view-only] | gate OK on 6e221eb5 (PR #165)
+2026-12-22T03:32:53Z POST /api/share/id/{shareId} [view-only] | gatekeeper -> reviewer: gate OK on 6e221eb5, PR #165
+2026-12-22T03:32:57Z POST /api/share/id/{shareId} [view-only] | review approve on 6e221eb5 (PR #165): The new test correctly targets the view-only denial for POST /api/share/id/{shareId}, uses the correct test user (created user demoted to view-only, not admin …
+2026-12-22T03:32:57Z POST /api/share/id/{shareId} [view-only] | reviewer -> integrator: review approve on 6e221eb5, PR #165
+2026-12-22T03:32:58Z POST /api/share/id/{shareId} [view-only] | certificate ok (PR #165)
+2026-12-22T03:33:04Z POST /api/share/id/{shareId} [view-only] | merged PR #165 as 2346ee8a
+2026-12-22T03:33:04Z POST /api/share/id/{shareId} [view-only] | done: merged PR #165
+2026-12-22T03:33:04Z POST /api/share/id/{shareId} [view-only] | lesson: view-only:POST /api/share/id/{shareId} (test) merged: new test in tests/api/shares.spec.ts using expect, test from ./fixtures.
+2026-12-22T03:33:04Z DELETE /api/teams/{teamId} [view-only] | started, attempt 1
+2026-12-22T03:33:05Z DELETE /api/teams/{teamId} [view-only] | surveyor -> prober: queued test unit for DELETE /api/teams/{teamId}
+2026-12-22T03:33:06Z DELETE /api/teams/{teamId} | probe hostile: HTTP 401, pass
+2026-12-22T03:33:06Z DELETE /api/teams/{teamId} | probe view-only: HTTP 401, pass
+2026-12-22T03:33:06Z DELETE /api/teams/{teamId} | probe collaborator: HTTP 401, pass
+2026-12-22T03:33:06Z DELETE /api/teams/{teamId} | probe owner: HTTP 200, pass
+2026-12-22T03:33:06Z DELETE /api/teams/{teamId} [view-only] | prober -> patcher: probe before: pass
+2026-12-22T03:33:06Z DELETE /api/teams/{teamId} [view-only] | recalled 3 lesson(s), 1 from failures
+2026-12-22T03:33:08Z DELETE /api/teams/{teamId} [view-only] | Tirion session on claude_code (claude-sonnet-5-5)
+2026-12-22T03:33:48Z DELETE /api/teams/{teamId} [view-only] | test run pass, 1 new test(s)
+2026-12-22T03:33:48Z DELETE /api/teams/{teamId} [view-only] | patcher -> integrator: test committed at dab07828
+2026-12-22T03:33:55Z DELETE /api/teams/{teamId} [view-only] | opened PR #166 at dab07828
+2026-12-22T03:33:55Z DELETE /api/teams/{teamId} [view-only] | integrator -> gatekeeper: PR #166 opened at dab07828
+2026-12-22T03:38:26Z DELETE /api/teams/{teamId} [view-only] | gate OK on dab07828 (PR #166)
+2026-12-22T03:38:26Z DELETE /api/teams/{teamId} [view-only] | gatekeeper -> reviewer: gate OK on dab07828, PR #166
+2026-12-22T03:38:31Z DELETE /api/teams/{teamId} [view-only] | review approve on dab07828 (PR #166): The test properly asserts the view-only denial for DELETE /api/teams/{teamId} with a team manager role, verifies the team remains unchanged, and uses the corre…
+2026-12-22T03:38:31Z DELETE /api/teams/{teamId} [view-only] | reviewer -> integrator: review approve on dab07828, PR #166
+2026-12-22T03:38:32Z DELETE /api/teams/{teamId} [view-only] | certificate ok (PR #166)
+2026-12-22T03:38:38Z DELETE /api/teams/{teamId} [view-only] | merged PR #166 as 74364e17
+2026-12-22T03:38:38Z DELETE /api/teams/{teamId} [view-only] | done: merged PR #166
+2026-12-22T03:38:38Z DELETE /api/teams/{teamId} [view-only] | lesson: view-only:DELETE /api/teams/{teamId} (test) merged: unlike the failed swap:GET /api/teams/{teamId}/users/{userId} it used expect, test; new test in tests/api/t…
+2026-12-22T03:38:38Z POST /api/teams/{teamId} [view-only] | started, attempt 1
+2026-12-22T03:38:38Z POST /api/teams/{teamId} [view-only] | surveyor -> prober: queued test unit for POST /api/teams/{teamId}
+2026-12-22T03:38:39Z POST /api/teams/{teamId} | probe hostile: HTTP 401, pass
+2026-12-22T03:38:39Z POST /api/teams/{teamId} | probe view-only: HTTP 401, pass
+2026-12-22T03:38:39Z POST /api/teams/{teamId} | probe collaborator: HTTP 401, pass
+2026-12-22T03:38:39Z POST /api/teams/{teamId} | probe owner: HTTP 200, pass
+2026-12-22T03:38:39Z POST /api/teams/{teamId} [view-only] | prober -> patcher: probe before: pass
+2026-12-22T03:38:39Z POST /api/teams/{teamId} [view-only] | recalled 3 lesson(s), 1 from failures
+2026-12-22T03:38:40Z POST /api/teams/{teamId} [view-only] | Tirion session on claude_code (claude-sonnet-5-5)
+2026-12-22T03:39:14Z POST /api/teams/{teamId} [view-only] | test run pass, 1 new test(s)
+2026-12-22T03:39:14Z POST /api/teams/{teamId} [view-only] | patcher -> integrator: test committed at ad8ada4f
+2026-12-22T03:39:20Z POST /api/teams/{teamId} [view-only] | opened PR #167 at ad8ada4f
+2026-12-22T03:39:20Z POST /api/teams/{teamId} [view-only] | integrator -> gatekeeper: PR #167 opened at ad8ada4f
+2026-12-22T03:43:47Z POST /api/teams/{teamId} [view-only] | gate OK on ad8ada4f (PR #167)
+2026-12-22T03:43:47Z POST /api/teams/{teamId} [view-only] | gatekeeper -> reviewer: gate OK on ad8ada4f, PR #167
+2026-12-22T03:43:51Z POST /api/teams/{teamId} [view-only] | review approve on ad8ada4f (PR #167): The test correctly asserts that a view-only user with a team manager role is denied when attempting to update a team via POST /api/teams/{teamId}, verifying th…
+2026-12-22T03:43:51Z POST /api/teams/{teamId} [view-only] | reviewer -> integrator: review approve on ad8ada4f, PR #167
+2026-12-22T03:43:52Z POST /api/teams/{teamId} [view-only] | certificate ok (PR #167)
+2026-12-22T03:43:57Z POST /api/teams/{teamId} [view-only] | merged PR #167 as 63f593c8
+2026-12-22T03:43:57Z POST /api/teams/{teamId} [view-only] | done: merged PR #167
+2026-12-22T03:43:57Z POST /api/teams/{teamId} [view-only] | lesson: view-only:POST /api/teams/{teamId} (test) merged: unlike the failed swap:GET /api/teams/{teamId}/users/{userId} it used expect, test; new test in tests/api/tea…
+2026-12-22T03:43:57Z POST /api/teams/{teamId}/users [view-only] | started, attempt 1
+2026-12-22T03:43:57Z POST /api/teams/{teamId}/users [view-only] | surveyor -> prober: queued test unit for POST /api/teams/{teamId}/users
+2026-12-22T03:43:58Z POST /api/teams/{teamId}/users | probe hostile: HTTP 401, pass
+2026-12-22T03:43:58Z POST /api/teams/{teamId}/users | probe view-only: HTTP 401, pass
+2026-12-22T03:43:58Z POST /api/teams/{teamId}/users | probe collaborator: HTTP 401, pass
+2026-12-22T03:43:58Z POST /api/teams/{teamId}/users | probe owner: HTTP 200, pass
+2026-12-22T03:43:58Z POST /api/teams/{teamId}/users [view-only] | prober -> patcher: probe before: pass
+2026-12-22T03:43:58Z POST /api/teams/{teamId}/users [view-only] | recalled 3 lesson(s), 1 from failures
+2026-12-22T03:44:00Z POST /api/teams/{teamId}/users [view-only] | Tirion session on google-3 (gemini-3.5-flash-lite)
+2026-12-22T03:49:01Z still waiting: view-only:POST /api/teams/{teamId}/users at patcher, 5m
+2026-12-22T03:54:01Z still waiting: view-only:POST /api/teams/{teamId}/users at patcher, 10m
+2026-12-22T03:57:53Z POST /api/teams/{teamId}/users [view-only] | failed: exit 1: tirion: session sess_af920a0541382af3 | stderr: early because the model did not produce a usable result after retrying. Completion recovery stopped: th…
+2026-12-22T03:57:53Z POST /api/teams/{teamId}/users [view-only] | patcher -> integrator: unit failed: exit 1: tirion: session sess_af920a0541382af3 | stderr: early because the model did not produce a usable re
+2026-12-22T03:57:53Z POST /api/teams/{teamId}/users [view-only] | lesson: view-only:POST /api/teams/{teamId}/users (test) failed: exit 1: tirion: session sess_af920a0541382af3 | stderr: early because the model did not produce a usabl…
+2026-12-22T03:57:53Z DELETE /api/teams/{teamId}/users/{userId} [view-only] | started, attempt 1
+2026-12-22T03:57:53Z DELETE /api/teams/{teamId}/users/{userId} [view-only] | surveyor -> prober: queued test unit for DELETE /api/teams/{teamId}/users/{userId}
+2026-12-22T03:57:55Z DELETE /api/teams/{teamId}/users/{userId} | probe hostile: HTTP 401, pass
+2026-12-22T03:57:55Z DELETE /api/teams/{teamId}/users/{userId} | probe hostile-swap: HTTP 400, pass (scoped_rejected)
+2026-12-22T03:57:55Z DELETE /api/teams/{teamId}/users/{userId} | probe view-only: HTTP 401, pass
+2026-12-22T03:57:55Z DELETE /api/teams/{teamId}/users/{userId} | probe owner: HTTP 200, pass
+2026-12-22T03:57:55Z DELETE /api/teams/{teamId}/users/{userId} [view-only] | prober -> patcher: probe before: pass
+2026-12-22T03:57:55Z DELETE /api/teams/{teamId}/users/{userId} [view-only] | recalled 3 lesson(s), 1 from failures
+2026-12-22T03:57:56Z DELETE /api/teams/{teamId}/users/{userId} [view-only] | Tirion session on google (gemini-3.5-flash)
+2026-12-22T03:58:02Z DELETE /api/teams/{teamId}/users/{userId} [view-only] | provider fallback google -> google-2: exit 1: rate or usage limit: provider request failed: Google rejected request (RESOURCE_EXHAUSTED): You exceeded your current quota, please check your plan and…
+2026-12-22T03:58:02Z DELETE /api/teams/{teamId}/users/{userId} [view-only] | Tirion session on google-2 (gemini-3.5-flash)
+2026-12-22T03:58:07Z DELETE /api/teams/{teamId}/users/{userId} [view-only] | provider fallback google-2 -> google-3: exit 1: rate or usage limit: provider request failed: Google rejected request (RESOURCE_EXHAUSTED): You exceeded your current quota, please check your plan and…
+2026-12-22T03:58:07Z DELETE /api/teams/{teamId}/users/{userId} [view-only] | Tirion session on google-3 (gemini-3.5-flash-lite)
+2026-12-22T04:00:48Z DELETE /api/teams/{teamId}/users/{userId} [view-only] | provider fallback google-3 -> claude_code: exit 1: rate or usage limit: tirion: session sess_4680f34d29601a2e
+2026-12-22T04:00:48Z DELETE /api/teams/{teamId}/users/{userId} [view-only] | Tirion session on claude_code (claude-sonnet-5-5)
+2026-12-22T04:01:06Z DELETE /api/teams/{teamId}/users/{userId} [view-only] | failed: untrusted_node_modules
+2026-12-22T04:01:06Z DELETE /api/teams/{teamId}/users/{userId} [view-only] | patcher -> integrator: unit failed: untrusted_node_modules
+2026-12-22T04:01:07Z DELETE /api/teams/{teamId}/users/{userId} [view-only] | lesson: view-only:DELETE /api/teams/{teamId}/users/{userId} (test) failed: untrusted_node_modules.
+2026-12-22T04:01:07Z POST /api/teams/{teamId}/users/{userId} [view-only] | started, attempt 1
+2026-12-22T04:01:07Z POST /api/teams/{teamId}/users/{userId} [view-only] | surveyor -> prober: queued test unit for POST /api/teams/{teamId}/users/{userId}
+2026-12-22T04:01:08Z POST /api/teams/{teamId}/users/{userId} | probe hostile: HTTP 401, pass
+2026-12-22T04:01:08Z POST /api/teams/{teamId}/users/{userId} | probe hostile-swap: HTTP 400, pass (scoped_rejected)
+2026-12-22T04:01:08Z POST /api/teams/{teamId}/users/{userId} | probe view-only: HTTP 401, pass
+2026-12-22T04:01:08Z POST /api/teams/{teamId}/users/{userId} | probe collaborator: HTTP 401, pass
+2026-12-22T04:01:08Z POST /api/teams/{teamId}/users/{userId} | probe owner: HTTP 200, pass
+2026-12-22T04:01:08Z POST /api/teams/{teamId}/users/{userId} [view-only] | prober -> patcher: probe before: pass
+2026-12-22T04:01:08Z POST /api/teams/{teamId}/users/{userId} [view-only] | recalled 3 lesson(s), 1 from failures
+2026-12-22T04:01:09Z POST /api/teams/{teamId}/users/{userId} [view-only] | Tirion session on claude_code (claude-sonnet-5-5)
+2026-12-22T04:01:57Z POST /api/teams/{teamId}/users/{userId} [view-only] | test run pass, 1 new test(s)
+2026-12-22T04:01:57Z POST /api/teams/{teamId}/users/{userId} [view-only] | patcher -> integrator: test committed at aacc9db0
+2026-12-22T04:02:04Z POST /api/teams/{teamId}/users/{userId} [view-only] | opened PR #168 at aacc9db0
+2026-12-22T04:02:04Z POST /api/teams/{teamId}/users/{userId} [view-only] | integrator -> gatekeeper: PR #168 opened at aacc9db0
+2026-12-22T04:07:16Z still waiting: view-only:POST /api/teams/{teamId}/users/{userId} at gatekeeper, 5m
+2026-12-22T04:07:40Z POST /api/teams/{teamId}/users/{userId} [view-only] | gate OK on aacc9db0 (PR #168)
+2026-12-22T04:07:40Z POST /api/teams/{teamId}/users/{userId} [view-only] | gatekeeper -> reviewer: gate OK on aacc9db0, PR #168
+2026-12-22T04:07:46Z POST /api/teams/{teamId}/users/{userId} [view-only] | review approve on aacc9db0 (PR #168): The test correctly asserts the view-only denial for POST /api/teams/{teamId}/users/{userId} using the created user demoted to view-only, verifies the response …
+2026-12-22T04:07:46Z POST /api/teams/{teamId}/users/{userId} [view-only] | reviewer -> integrator: review approve on aacc9db0, PR #168
+2026-12-22T04:07:47Z POST /api/teams/{teamId}/users/{userId} [view-only] | certificate ok (PR #168)
+2026-12-22T04:07:52Z POST /api/teams/{teamId}/users/{userId} [view-only] | merged PR #168 as d763b0c3
+2026-12-22T04:07:52Z POST /api/teams/{teamId}/users/{userId} [view-only] | done: merged PR #168
+2026-12-22T04:07:52Z POST /api/teams/{teamId}/users/{userId} [view-only] | lesson: view-only:POST /api/teams/{teamId}/users/{userId} (test) merged: unlike the failed view-only:DELETE /api/teams/{teamId}/users/{userId} it used expect, test; ne…
+2026-12-22T04:07:52Z DELETE /api/websites/{websiteId} [view-only] | started, attempt 1
+2026-12-22T04:07:52Z DELETE /api/websites/{websiteId} [view-only] | surveyor -> prober: queued test unit for DELETE /api/websites/{websiteId}
+2026-12-22T04:07:54Z DELETE /api/websites/{websiteId} | probe hostile: HTTP 401, pass
+2026-12-22T04:07:54Z DELETE /api/websites/{websiteId} | probe view-only: HTTP 401, pass
+2026-12-22T04:07:54Z DELETE /api/websites/{websiteId} | probe collaborator: HTTP 200, pass
+2026-12-22T04:07:54Z DELETE /api/websites/{websiteId} | probe owner: HTTP 200, pass
+2026-12-22T04:07:54Z DELETE /api/websites/{websiteId} [view-only] | prober -> patcher: probe before: pass
+2026-12-22T04:07:54Z DELETE /api/websites/{websiteId} [view-only] | recalled 3 lesson(s), 1 from failures
+2026-12-22T04:07:56Z DELETE /api/websites/{websiteId} [view-only] | Tirion session on claude_code (claude-sonnet-5-5)
+2026-12-22T04:09:11Z DELETE /api/websites/{websiteId} [view-only] | test run pass, 1 new test(s)
+2026-12-22T04:09:11Z DELETE /api/websites/{websiteId} [view-only] | patcher -> integrator: test committed at 472e6cf5
+2026-12-22T04:09:17Z DELETE /api/websites/{websiteId} [view-only] | opened PR #169 at 472e6cf5
+2026-12-22T04:09:17Z DELETE /api/websites/{websiteId} [view-only] | integrator -> gatekeeper: PR #169 opened at 472e6cf5
+2026-12-22T04:14:31Z still waiting: view-only:DELETE /api/websites/{websiteId} at gatekeeper, 5m
+2026-12-22T04:14:57Z DELETE /api/websites/{websiteId} [view-only] | gate OK on 472e6cf5 (PR #169)
+2026-12-22T04:14:57Z DELETE /api/websites/{websiteId} [view-only] | gatekeeper -> reviewer: gate OK on 472e6cf5, PR #169
+2026-12-22T04:15:03Z DELETE /api/websites/{websiteId} [view-only] | review approve on 472e6cf5 (PR #169): The test correctly asserts the view-only denial for DELETE /api/websites/{websiteId} using the created view-only user fixture and verifies the resource is unch…
+2026-12-22T04:15:03Z DELETE /api/websites/{websiteId} [view-only] | reviewer -> integrator: review approve on 472e6cf5, PR #169
+2026-12-22T04:15:04Z DELETE /api/websites/{websiteId} [view-only] | certificate ok (PR #169)
+2026-12-22T04:15:09Z DELETE /api/websites/{websiteId} [view-only] | merged PR #169 as 35364ced
+2026-12-22T04:15:09Z DELETE /api/websites/{websiteId} [view-only] | done: merged PR #169
+2026-12-22T04:15:10Z DELETE /api/websites/{websiteId} [view-only] | lesson: view-only:DELETE /api/websites/{websiteId} (test) merged: unlike the failed test:GET /api/websites/{websiteId}/goals/{goalId}/stats it used the same helpers an…
+2026-12-22T04:15:10Z POST /api/websites/{websiteId} [view-only] | started, attempt 1
+2026-12-22T04:15:10Z POST /api/websites/{websiteId} [view-only] | surveyor -> prober: queued test unit for POST /api/websites/{websiteId}
+2026-12-22T04:15:13Z POST /api/websites/{websiteId} | probe hostile: HTTP 401, pass
+2026-12-22T04:15:13Z POST /api/websites/{websiteId} | probe view-only: HTTP 401, pass
+2026-12-22T04:15:13Z POST /api/websites/{websiteId} | probe collaborator: HTTP 200, pass
+2026-12-22T04:15:13Z POST /api/websites/{websiteId} | probe owner: HTTP 200, pass
+2026-12-22T04:15:13Z POST /api/websites/{websiteId} [view-only] | prober -> patcher: probe before: pass
+2026-12-22T04:15:13Z POST /api/websites/{websiteId} [view-only] | recalled 3 lesson(s), 1 from failures
+2026-12-22T04:15:15Z POST /api/websites/{websiteId} [view-only] | Tirion session on claude_code (claude-sonnet-5-5)
+2026-12-22T04:16:17Z POST /api/websites/{websiteId} [view-only] | test run pass, 1 new test(s)
+2026-12-22T04:16:17Z POST /api/websites/{websiteId} [view-only] | patcher -> integrator: test committed at fb1889f0
+2026-12-22T04:16:23Z POST /api/websites/{websiteId} [view-only] | opened PR #170 at fb1889f0
+2026-12-22T04:16:23Z POST /api/websites/{websiteId} [view-only] | integrator -> gatekeeper: PR #170 opened at fb1889f0
+2026-12-22T04:21:31Z still waiting: view-only:POST /api/websites/{websiteId} at gatekeeper, 5m
+2026-12-22T04:22:02Z POST /api/websites/{websiteId} [view-only] | gate OK on fb1889f0 (PR #170)
+2026-12-22T04:22:02Z POST /api/websites/{websiteId} [view-only] | gatekeeper -> reviewer: gate OK on fb1889f0, PR #170
+2026-12-22T04:22:04Z POST /api/websites/{websiteId} [view-only] | review approve on fb1889f0 (PR #170): The new test correctly asserts the view-only denial for POST /api/websites/{websiteId}, uses the correct refused identity (created user set to view-only role),…
+2026-12-22T04:22:04Z POST /api/websites/{websiteId} [view-only] | reviewer -> integrator: review approve on fb1889f0, PR #170
+2026-12-22T04:22:05Z POST /api/websites/{websiteId} [view-only] | certificate ok (PR #170)
+2026-12-22T04:22:11Z POST /api/websites/{websiteId} [view-only] | merged PR #170 as e6230855
+2026-12-22T04:22:11Z POST /api/websites/{websiteId} [view-only] | done: merged PR #170
+2026-12-22T04:22:11Z POST /api/websites/{websiteId} [view-only] | lesson: view-only:POST /api/websites/{websiteId} (test) merged: unlike the failed test:GET /api/websites/{websiteId}/goals/{goalId}/stats it used the same helpers and …
+2026-12-22T04:22:11Z POST /api/websites/{websiteId}/annotations [view-only] | started, attempt 1
+2026-12-22T04:22:11Z POST /api/websites/{websiteId}/annotations [view-only] | surveyor -> prober: queued test unit for POST /api/websites/{websiteId}/annotations
+2026-12-22T04:22:12Z POST /api/websites/{websiteId}/annotations | probe hostile: HTTP 401, pass
+2026-12-22T04:22:12Z POST /api/websites/{websiteId}/annotations | probe view-only: HTTP 401, pass
+2026-12-22T04:22:12Z POST /api/websites/{websiteId}/annotations | probe collaborator: HTTP 200, pass
+2026-12-22T04:22:12Z POST /api/websites/{websiteId}/annotations | probe owner: HTTP 200, pass
+2026-12-22T04:22:12Z POST /api/websites/{websiteId}/annotations [view-only] | prober -> patcher: probe before: pass
+2026-12-22T04:22:12Z POST /api/websites/{websiteId}/annotations [view-only] | recalled 3 lesson(s), 1 from failures
+2026-12-22T04:22:14Z POST /api/websites/{websiteId}/annotations [view-only] | Tirion session on claude_code (claude-sonnet-5-5)
+2026-12-22T04:23:01Z POST /api/websites/{websiteId}/annotations [view-only] | test run pass, 1 new test(s)
+2026-12-22T04:23:01Z POST /api/websites/{websiteId}/annotations [view-only] | patcher -> integrator: test committed at 1c5ed5f2
+2026-12-22T04:23:08Z POST /api/websites/{websiteId}/annotations [view-only] | opened PR #171 at 1c5ed5f2
+2026-12-22T04:23:08Z POST /api/websites/{websiteId}/annotations [view-only] | integrator -> gatekeeper: PR #171 opened at 1c5ed5f2
+2026-12-22T04:27:46Z POST /api/websites/{websiteId}/annotations [view-only] | gate OK on 1c5ed5f2 (PR #171)
+2026-12-22T04:27:46Z POST /api/websites/{websiteId}/annotations [view-only] | gatekeeper -> reviewer: gate OK on 1c5ed5f2, PR #171
+2026-12-22T04:27:48Z POST /api/websites/{websiteId}/annotations [view-only] | review approve on 1c5ed5f2 (PR #171): The new test correctly asserts the view-only denial for POST /api/websites/{websiteId}/annotations by testing with a user who has a view-only global role despi…
+2026-12-22T04:27:48Z POST /api/websites/{websiteId}/annotations [view-only] | reviewer -> integrator: review approve on 1c5ed5f2, PR #171
+2026-12-22T04:27:48Z POST /api/websites/{websiteId}/annotations [view-only] | certificate ok (PR #171)
+2026-12-22T04:27:54Z POST /api/websites/{websiteId}/annotations [view-only] | merged PR #171 as 41e66c90
+2026-12-22T04:27:54Z POST /api/websites/{websiteId}/annotations [view-only] | done: merged PR #171
+2026-12-22T04:27:54Z POST /api/websites/{websiteId}/annotations [view-only] | lesson: view-only:POST /api/websites/{websiteId}/annotations (test) merged: unlike the failed test:GET /api/websites/{websiteId}/goals/{goalId}/stats it changed tests/…
+2026-12-22T04:27:54Z DELETE /api/websites/{websiteId}/annotations/{annotationId} [view-only] | started, attempt 1
+2026-12-22T04:27:54Z DELETE /api/websites/{websiteId}/annotations/{annotationId} [view-only] | surveyor -> prober: queued test unit for DELETE /api/websites/{websiteId}/annotations/{annotationId}
+2026-12-22T04:27:55Z DELETE /api/websites/{websiteId}/annotations/{annotationId} | probe hostile: HTTP 401, pass
+2026-12-22T04:27:55Z DELETE /api/websites/{websiteId}/annotations/{annotationId} | probe hostile-swap: HTTP 404, pass
+2026-12-22T04:27:55Z DELETE /api/websites/{websiteId}/annotations/{annotationId} | probe view-only: HTTP 401, pass
+2026-12-22T04:27:55Z DELETE /api/websites/{websiteId}/annotations/{annotationId} | probe collaborator: HTTP 200, pass
+2026-12-22T04:27:55Z DELETE /api/websites/{websiteId}/annotations/{annotationId} | probe owner: HTTP 200, pass
+2026-12-22T04:27:55Z DELETE /api/websites/{websiteId}/annotations/{annotationId} [view-only] | prober -> patcher: probe before: pass
+2026-12-22T04:27:55Z DELETE /api/websites/{websiteId}/annotations/{annotationId} [view-only] | recalled 3 lesson(s), 1 from failures
+2026-12-22T04:27:56Z DELETE /api/websites/{websiteId}/annotations/{annotationId} [view-only] | Tirion session on claude_code (claude-sonnet-5-5)
+2026-12-22T04:28:33Z DELETE /api/websites/{websiteId}/annotations/{annotationId} [view-only] | test run pass, 1 new test(s)
+2026-12-22T04:28:33Z DELETE /api/websites/{websiteId}/annotations/{annotationId} [view-only] | patcher -> integrator: test committed at 18af5a59
+2026-12-22T04:28:39Z DELETE /api/websites/{websiteId}/annotations/{annotationId} [view-only] | opened PR #172 at 18af5a59
+2026-12-22T04:28:39Z DELETE /api/websites/{websiteId}/annotations/{annotationId} [view-only] | integrator -> gatekeeper: PR #172 opened at 18af5a59
+2026-12-22T04:33:46Z still waiting: view-only:DELETE /api/websites/{websiteId}/annotations/{annotationId} at gatekeeper, 5m
+2026-12-22T04:33:53Z DELETE /api/websites/{websiteId}/annotations/{annotationId} [view-only] | gate OK on 18af5a59 (PR #172)
+2026-12-22T04:33:53Z DELETE /api/websites/{websiteId}/annotations/{annotationId} [view-only] | gatekeeper -> reviewer: gate OK on 18af5a59, PR #172
+2026-12-22T04:33:56Z DELETE /api/websites/{websiteId}/annotations/{annotationId} [view-only] | review approve on 18af5a59 (PR #172): The test correctly asserts that a user with a view-only global role is denied deletion of the annotation even with a team manager role, and verifies the resour…
+2026-12-22T04:33:56Z DELETE /api/websites/{websiteId}/annotations/{annotationId} [view-only] | reviewer -> integrator: review approve on 18af5a59, PR #172
+2026-12-22T04:33:56Z DELETE /api/websites/{websiteId}/annotations/{annotationId} [view-only] | certificate ok (PR #172)
+2026-12-22T04:34:01Z DELETE /api/websites/{websiteId}/annotations/{annotationId} [view-only] | merged PR #172 as 4c23830d
+2026-12-22T04:34:01Z DELETE /api/websites/{websiteId}/annotations/{annotationId} [view-only] | done: merged PR #172
+2026-12-22T04:34:01Z DELETE /api/websites/{websiteId}/annotations/{annotationId} [view-only] | lesson: view-only:DELETE /api/websites/{websiteId}/annotations/{annotationId} (test) merged: unlike the failed swap:POST /api/websites/{websiteId}/annotations/{annotat…
+2026-12-22T04:34:02Z POST /api/websites/{websiteId}/annotations/{annotationId} [view-only] | started, attempt 1
+2026-12-22T04:34:02Z POST /api/websites/{websiteId}/annotations/{annotationId} [view-only] | surveyor -> prober: queued test unit for POST /api/websites/{websiteId}/annotations/{annotationId}
+2026-12-22T04:34:04Z POST /api/websites/{websiteId}/annotations/{annotationId} | probe hostile: HTTP 401, pass
+2026-12-22T04:34:04Z POST /api/websites/{websiteId}/annotations/{annotationId} | probe hostile-swap: HTTP 404, pass
+2026-12-22T04:34:04Z POST /api/websites/{websiteId}/annotations/{annotationId} | probe view-only: HTTP 401, pass
+2026-12-22T04:34:04Z POST /api/websites/{websiteId}/annotations/{annotationId} | probe collaborator: HTTP 200, pass
+2026-12-22T04:34:04Z POST /api/websites/{websiteId}/annotations/{annotationId} | probe owner: HTTP 200, pass
+2026-12-22T04:34:04Z POST /api/websites/{websiteId}/annotations/{annotationId} [view-only] | prober -> patcher: probe before: pass
+2026-12-22T04:34:04Z POST /api/websites/{websiteId}/annotations/{annotationId} [view-only] | recalled 3 lesson(s), 1 from failures
+2026-12-22T04:34:06Z POST /api/websites/{websiteId}/annotations/{annotationId} [view-only] | Tirion session on claude_code (claude-sonnet-5-5)
+2026-12-22T04:34:50Z POST /api/websites/{websiteId}/annotations/{annotationId} [view-only] | test run pass, 1 new test(s)
+2026-12-22T04:34:51Z POST /api/websites/{websiteId}/annotations/{annotationId} [view-only] | patcher -> integrator: test committed at 28f912cc
+2026-12-22T04:34:57Z POST /api/websites/{websiteId}/annotations/{annotationId} [view-only] | opened PR #173 at 28f912cc
+2026-12-22T04:34:57Z POST /api/websites/{websiteId}/annotations/{annotationId} [view-only] | integrator -> gatekeeper: PR #173 opened at 28f912cc
+2026-12-22T04:39:36Z POST /api/websites/{websiteId}/annotations/{annotationId} [view-only] | gate OK on 28f912cc (PR #173)
+2026-12-22T04:39:36Z POST /api/websites/{websiteId}/annotations/{annotationId} [view-only] | gatekeeper -> reviewer: gate OK on 28f912cc, PR #173
+2026-12-22T04:39:41Z POST /api/websites/{websiteId}/annotations/{annotationId} [view-only] | review approve on 28f912cc (PR #173): The new test correctly asserts the view-only denial for POST /api/websites/{websiteId}/annotations/{annotationId} by using a user demoted to view-only, even wi…
+2026-12-22T04:39:41Z POST /api/websites/{websiteId}/annotations/{annotationId} [view-only] | reviewer -> integrator: review approve on 28f912cc, PR #173
+2026-12-22T04:39:42Z POST /api/websites/{websiteId}/annotations/{annotationId} [view-only] | certificate ok (PR #173)
+2026-12-22T04:39:47Z POST /api/websites/{websiteId}/annotations/{annotationId} [view-only] | merged PR #173 as d764dc2e
+2026-12-22T04:39:47Z POST /api/websites/{websiteId}/annotations/{annotationId} [view-only] | done: merged PR #173
+2026-12-22T04:39:47Z POST /api/websites/{websiteId}/annotations/{annotationId} [view-only] | lesson: view-only:POST /api/websites/{websiteId}/annotations/{annotationId} (test) merged: unlike the failed swap:POST /api/websites/{websiteId}/annotations/{annotatio…
+2026-12-22T04:39:47Z PATCH /api/websites/{websiteId}/errors/{issueId} [view-only] | started, attempt 1
+2026-12-22T04:39:47Z PATCH /api/websites/{websiteId}/errors/{issueId} [view-only] | surveyor -> prober: queued test unit for PATCH /api/websites/{websiteId}/errors/{issueId}
+2026-12-22T04:39:48Z PATCH /api/websites/{websiteId}/errors/{issueId} [view-only] | prober -> integrator: unit skipped
+2026-12-22T04:39:48Z PATCH /api/websites/{websiteId}/errors/{issueId} [view-only] | done: skipped, path needs ids the seed does not provide: issueId
+2026-12-22T04:39:48Z POST /api/websites/{websiteId}/funnels [view-only] | started, attempt 1
+2026-12-22T04:39:48Z POST /api/websites/{websiteId}/funnels [view-only] | surveyor -> prober: queued test unit for POST /api/websites/{websiteId}/funnels
+2026-12-22T04:39:49Z POST /api/websites/{websiteId}/funnels | probe hostile: HTTP 401, pass
+2026-12-22T04:39:49Z POST /api/websites/{websiteId}/funnels | probe view-only: HTTP 401, pass
+2026-12-22T04:39:49Z POST /api/websites/{websiteId}/funnels | probe collaborator: HTTP 200, pass
+2026-12-22T04:39:49Z POST /api/websites/{websiteId}/funnels | probe owner: HTTP 200, pass
+2026-12-22T04:39:49Z POST /api/websites/{websiteId}/funnels [view-only] | prober -> patcher: probe before: pass
+2026-12-22T04:39:49Z POST /api/websites/{websiteId}/funnels [view-only] | recalled 3 lesson(s), 1 from failures
+2026-12-22T04:39:51Z POST /api/websites/{websiteId}/funnels [view-only] | Tirion session on claude_code (claude-sonnet-5-5)
+2026-12-22T04:40:48Z POST /api/websites/{websiteId}/funnels [view-only] | test run pass, 1 new test(s)
+2026-12-22T04:40:48Z POST /api/websites/{websiteId}/funnels [view-only] | patcher -> integrator: test committed at d8a64d41
+2026-12-22T04:40:54Z POST /api/websites/{websiteId}/funnels [view-only] | opened PR #174 at d8a64d41
+2026-12-22T04:40:54Z POST /api/websites/{websiteId}/funnels [view-only] | integrator -> gatekeeper: PR #174 opened at d8a64d41
+2026-12-22T04:46:01Z still waiting: view-only:POST /api/websites/{websiteId}/funnels at gatekeeper, 5m
+2026-12-22T04:46:20Z POST /api/websites/{websiteId}/funnels [view-only] | gate OK on d8a64d41 (PR #174)
+2026-12-22T04:46:20Z POST /api/websites/{websiteId}/funnels [view-only] | gatekeeper -> reviewer: gate OK on d8a64d41, PR #174
+2026-12-22T04:46:23Z POST /api/websites/{websiteId}/funnels [view-only] | review approve on d8a64d41 (PR #174): The new test correctly asserts the view-only denial for POST /api/websites/{websiteId}/funnels by authenticating as the demoted view-only user, verifying the 4…
+2026-12-22T04:46:23Z POST /api/websites/{websiteId}/funnels [view-only] | reviewer -> integrator: review approve on d8a64d41, PR #174
+2026-12-22T04:46:24Z POST /api/websites/{websiteId}/funnels [view-only] | certificate ok (PR #174)
+2026-12-22T04:46:29Z POST /api/websites/{websiteId}/funnels [view-only] | merged PR #174 as 99e58c33
+2026-12-22T04:46:29Z POST /api/websites/{websiteId}/funnels [view-only] | done: merged PR #174
+2026-12-22T04:46:29Z POST /api/websites/{websiteId}/funnels [view-only] | lesson: view-only:POST /api/websites/{websiteId}/funnels (test) merged: unlike the failed test:GET /api/websites/{websiteId}/goals/{goalId}/stats it used the same help…
+2026-12-22T04:46:29Z DELETE /api/websites/{websiteId}/funnels/{funnelId} [view-only] | started, attempt 1
+2026-12-22T04:46:29Z DELETE /api/websites/{websiteId}/funnels/{funnelId} [view-only] | surveyor -> prober: queued test unit for DELETE /api/websites/{websiteId}/funnels/{funnelId}
+2026-12-22T04:46:31Z DELETE /api/websites/{websiteId}/funnels/{funnelId} | probe hostile: HTTP 401, pass
+2026-12-22T04:46:31Z DELETE /api/websites/{websiteId}/funnels/{funnelId} | probe hostile-swap: HTTP 404, pass
+2026-12-22T04:46:31Z DELETE /api/websites/{websiteId}/funnels/{funnelId} | probe view-only: HTTP 401, pass
+2026-12-22T04:46:31Z DELETE /api/websites/{websiteId}/funnels/{funnelId} | probe collaborator: HTTP 200, pass
+2026-12-22T04:46:31Z DELETE /api/websites/{websiteId}/funnels/{funnelId} | probe owner: HTTP 200, pass
+2026-12-22T04:46:31Z DELETE /api/websites/{websiteId}/funnels/{funnelId} [view-only] | prober -> patcher: probe before: pass
+2026-12-22T04:46:31Z DELETE /api/websites/{websiteId}/funnels/{funnelId} [view-only] | recalled 3 lesson(s), 1 from failures
+2026-12-22T04:46:33Z DELETE /api/websites/{websiteId}/funnels/{funnelId} [view-only] | Tirion session on claude_code (claude-sonnet-5-5)
+2026-12-22T04:47:44Z DELETE /api/websites/{websiteId}/funnels/{funnelId} [view-only] | test run pass, 1 new test(s)
+2026-12-22T04:47:45Z DELETE /api/websites/{websiteId}/funnels/{funnelId} [view-only] | patcher -> integrator: test committed at 2f55dcd0
+2026-12-22T04:47:52Z DELETE /api/websites/{websiteId}/funnels/{funnelId} [view-only] | opened PR #175 at 2f55dcd0
+2026-12-22T04:47:52Z DELETE /api/websites/{websiteId}/funnels/{funnelId} [view-only] | integrator -> gatekeeper: PR #175 opened at 2f55dcd0
+2026-12-22T04:53:01Z still waiting: view-only:DELETE /api/websites/{websiteId}/funnels/{funnelId} at gatekeeper, 5m
+2026-12-22T04:53:27Z DELETE /api/websites/{websiteId}/funnels/{funnelId} [view-only] | gate OK on 2f55dcd0 (PR #175)
+2026-12-22T04:53:27Z DELETE /api/websites/{websiteId}/funnels/{funnelId} [view-only] | gatekeeper -> reviewer: gate OK on 2f55dcd0, PR #175
+2026-12-22T04:53:33Z DELETE /api/websites/{websiteId}/funnels/{funnelId} [view-only] | review approve on 2f55dcd0 (PR #175): The test correctly asserts that a view-only user is denied deletion of a funnel even when assigned a team manager role, and verifies the resource remains uncha…
+2026-12-22T04:53:33Z DELETE /api/websites/{websiteId}/funnels/{funnelId} [view-only] | reviewer -> integrator: review approve on 2f55dcd0, PR #175
+2026-12-22T04:53:34Z DELETE /api/websites/{websiteId}/funnels/{funnelId} [view-only] | certificate ok (PR #175)
+2026-12-22T04:53:39Z DELETE /api/websites/{websiteId}/funnels/{funnelId} [view-only] | merged PR #175 as 27e7b90e
+2026-12-22T04:53:39Z DELETE /api/websites/{websiteId}/funnels/{funnelId} [view-only] | done: merged PR #175
+2026-12-22T04:53:39Z DELETE /api/websites/{websiteId}/funnels/{funnelId} [view-only] | lesson: view-only:DELETE /api/websites/{websiteId}/funnels/{funnelId} (test) merged: unlike the failed test:GET /api/websites/{websiteId}/goals/{goalId}/stats it used …
+2026-12-22T04:53:39Z POST /api/websites/{websiteId}/funnels/{funnelId} [view-only] | started, attempt 1
+2026-12-22T04:53:39Z POST /api/websites/{websiteId}/funnels/{funnelId} [view-only] | surveyor -> prober: queued test unit for POST /api/websites/{websiteId}/funnels/{funnelId}
+2026-12-22T04:53:40Z POST /api/websites/{websiteId}/funnels/{funnelId} | probe hostile: HTTP 401, pass
+2026-12-22T04:53:40Z POST /api/websites/{websiteId}/funnels/{funnelId} | probe hostile-swap: HTTP 404, pass
+2026-12-22T04:53:40Z POST /api/websites/{websiteId}/funnels/{funnelId} | probe view-only: HTTP 401, pass
+2026-12-22T04:53:40Z POST /api/websites/{websiteId}/funnels/{funnelId} | probe collaborator: HTTP 200, pass
+2026-12-22T04:53:40Z POST /api/websites/{websiteId}/funnels/{funnelId} | probe owner: HTTP 200, pass
+2026-12-22T04:53:40Z POST /api/websites/{websiteId}/funnels/{funnelId} [view-only] | prober -> patcher: probe before: pass
+2026-12-22T04:53:40Z POST /api/websites/{websiteId}/funnels/{funnelId} [view-only] | recalled 3 lesson(s), 1 from failures
+2026-12-22T04:53:42Z POST /api/websites/{websiteId}/funnels/{funnelId} [view-only] | Tirion session on claude_code (claude-sonnet-5-5)
+2026-12-22T04:54:35Z POST /api/websites/{websiteId}/funnels/{funnelId} [view-only] | test run pass, 1 new test(s)
+2026-12-22T04:54:35Z POST /api/websites/{websiteId}/funnels/{funnelId} [view-only] | patcher -> integrator: test committed at f0595bd1
+2026-12-22T04:54:42Z POST /api/websites/{websiteId}/funnels/{funnelId} [view-only] | opened PR #176 at f0595bd1
+2026-12-22T04:54:42Z POST /api/websites/{websiteId}/funnels/{funnelId} [view-only] | integrator -> gatekeeper: PR #176 opened at f0595bd1
+2026-12-22T04:59:46Z still waiting: view-only:POST /api/websites/{websiteId}/funnels/{funnelId} at gatekeeper, 5m
+2026-12-22T05:00:08Z POST /api/websites/{websiteId}/funnels/{funnelId} [view-only] | gate OK on f0595bd1 (PR #176)
+2026-12-22T05:00:08Z POST /api/websites/{websiteId}/funnels/{funnelId} [view-only] | gatekeeper -> reviewer: gate OK on f0595bd1, PR #176
+2026-12-22T05:00:11Z POST /api/websites/{websiteId}/funnels/{funnelId} [view-only] | review approve on f0595bd1 (PR #176): The new test correctly asserts that a user with the global view-only role is denied POST access to the funnel endpoint even when holding a team manager role, a…
+2026-12-22T05:00:11Z POST /api/websites/{websiteId}/funnels/{funnelId} [view-only] | reviewer -> integrator: review approve on f0595bd1, PR #176
+2026-12-22T05:00:12Z POST /api/websites/{websiteId}/funnels/{funnelId} [view-only] | certificate ok (PR #176)
+2026-12-22T05:00:18Z POST /api/websites/{websiteId}/funnels/{funnelId} [view-only] | merged PR #176 as 0be949e3
+2026-12-22T05:00:18Z POST /api/websites/{websiteId}/funnels/{funnelId} [view-only] | done: merged PR #176
+2026-12-22T05:00:18Z POST /api/websites/{websiteId}/funnels/{funnelId} [view-only] | lesson: view-only:POST /api/websites/{websiteId}/funnels/{funnelId} (test) merged: unlike the failed test:GET /api/websites/{websiteId}/goals/{goalId}/stats it used th…
+2026-12-22T05:00:18Z POST /api/websites/{websiteId}/goals [view-only] | started, attempt 1
+2026-12-22T05:00:18Z POST /api/websites/{websiteId}/goals [view-only] | surveyor -> prober: queued test unit for POST /api/websites/{websiteId}/goals
+2026-12-22T05:00:19Z POST /api/websites/{websiteId}/goals | probe hostile: HTTP 401, pass
+2026-12-22T05:00:19Z POST /api/websites/{websiteId}/goals | probe view-only: HTTP 401, pass
+2026-12-22T05:00:19Z POST /api/websites/{websiteId}/goals | probe collaborator: HTTP 200, pass
+2026-12-22T05:00:19Z POST /api/websites/{websiteId}/goals | probe owner: HTTP 200, pass
+2026-12-22T05:00:19Z POST /api/websites/{websiteId}/goals [view-only] | prober -> patcher: probe before: pass
+2026-12-22T05:00:19Z POST /api/websites/{websiteId}/goals [view-only] | recalled 3 lesson(s), 1 from failures
+2026-12-22T05:00:21Z POST /api/websites/{websiteId}/goals [view-only] | Tirion session on google (gemini-3.5-flash)
+2026-12-22T05:00:26Z POST /api/websites/{websiteId}/goals [view-only] | provider fallback google -> google-2: exit 1: rate or usage limit: provider request failed: Google rejected request (RESOURCE_EXHAUSTED): You exceeded your current quota, please check your plan and…
+2026-12-22T05:00:26Z POST /api/websites/{websiteId}/goals [view-only] | Tirion session on google-2 (gemini-3.5-flash)
+2026-12-22T05:00:31Z POST /api/websites/{websiteId}/goals [view-only] | provider fallback google-2 -> claude_code: exit 1: rate or usage limit: provider request failed: Google rejected request (RESOURCE_EXHAUSTED): You exceeded your current quota, please check your plan and…
+2026-12-22T05:00:31Z POST /api/websites/{websiteId}/goals [view-only] | Tirion session on claude_code (claude-sonnet-5-5)
+2026-12-22T05:01:26Z POST /api/websites/{websiteId}/goals [view-only] | test run pass, 1 new test(s)
+2026-12-22T05:01:26Z POST /api/websites/{websiteId}/goals [view-only] | patcher -> integrator: test committed at 7f34671e
+2026-12-22T05:01:33Z POST /api/websites/{websiteId}/goals [view-only] | opened PR #177 at 7f34671e
+2026-12-22T05:01:33Z POST /api/websites/{websiteId}/goals [view-only] | integrator -> gatekeeper: PR #177 opened at 7f34671e
+2026-12-22T05:06:46Z still waiting: view-only:POST /api/websites/{websiteId}/goals at gatekeeper, 5m
+2026-12-22T05:07:13Z POST /api/websites/{websiteId}/goals [view-only] | gate OK on 7f34671e (PR #177)
+2026-12-22T05:07:13Z POST /api/websites/{websiteId}/goals [view-only] | gatekeeper -> reviewer: gate OK on 7f34671e, PR #177
+2026-12-22T05:07:15Z POST /api/websites/{websiteId}/goals [view-only] | review approve on 7f34671e (PR #177): The new test correctly asserts the view-only denial for POST /api/websites/{websiteId}/goals using the created user with view-only global role and team manager…
+2026-12-22T05:07:15Z POST /api/websites/{websiteId}/goals [view-only] | reviewer -> integrator: review approve on 7f34671e, PR #177
+2026-12-22T05:07:16Z POST /api/websites/{websiteId}/goals [view-only] | certificate ok (PR #177)
+2026-12-22T05:07:22Z POST /api/websites/{websiteId}/goals [view-only] | merged PR #177 as a62fb1b3
+2026-12-22T05:07:22Z POST /api/websites/{websiteId}/goals [view-only] | done: merged PR #177
+2026-12-22T05:07:22Z POST /api/websites/{websiteId}/goals [view-only] | lesson: view-only:POST /api/websites/{websiteId}/goals (test) merged: unlike the failed test:GET /api/websites/{websiteId}/goals/{goalId}/stats it used the same helper…
+2026-12-22T05:07:22Z DELETE /api/websites/{websiteId}/goals/{goalId} [view-only] | started, attempt 1
+2026-12-22T05:07:22Z DELETE /api/websites/{websiteId}/goals/{goalId} [view-only] | surveyor -> prober: queued test unit for DELETE /api/websites/{websiteId}/goals/{goalId}
+2026-12-22T05:07:23Z DELETE /api/websites/{websiteId}/goals/{goalId} | probe hostile: HTTP 401, pass
+2026-12-22T05:07:23Z DELETE /api/websites/{websiteId}/goals/{goalId} | probe hostile-swap: HTTP 404, pass
+2026-12-22T05:07:23Z DELETE /api/websites/{websiteId}/goals/{goalId} | probe view-only: HTTP 401, pass
+2026-12-22T05:07:23Z DELETE /api/websites/{websiteId}/goals/{goalId} | probe collaborator: HTTP 200, pass
+2026-12-22T05:07:23Z DELETE /api/websites/{websiteId}/goals/{goalId} | probe owner: HTTP 200, pass
+2026-12-22T05:07:23Z DELETE /api/websites/{websiteId}/goals/{goalId} [view-only] | prober -> patcher: probe before: pass
+2026-12-22T05:07:23Z DELETE /api/websites/{websiteId}/goals/{goalId} [view-only] | recalled 3 lesson(s), 1 from failures
+2026-12-22T05:07:25Z DELETE /api/websites/{websiteId}/goals/{goalId} [view-only] | Tirion session on google-3 (gemini-3.5-flash-lite)
+2026-12-22T05:09:01Z DELETE /api/websites/{websiteId}/goals/{goalId} [view-only] | test run pass, 1 new test(s)
+2026-12-22T05:09:01Z DELETE /api/websites/{websiteId}/goals/{goalId} [view-only] | patcher -> integrator: test committed at 1af35473
+2026-12-22T05:09:07Z DELETE /api/websites/{websiteId}/goals/{goalId} [view-only] | opened PR #178 at 1af35473
+2026-12-22T05:09:07Z DELETE /api/websites/{websiteId}/goals/{goalId} [view-only] | integrator -> gatekeeper: PR #178 opened at 1af35473
+2026-12-22T05:14:16Z still waiting: view-only:DELETE /api/websites/{websiteId}/goals/{goalId} at gatekeeper, 5m
+2026-12-22T05:14:50Z DELETE /api/websites/{websiteId}/goals/{goalId} [view-only] | gate OK on 1af35473 (PR #178)
+2026-12-22T05:14:50Z DELETE /api/websites/{websiteId}/goals/{goalId} [view-only] | gatekeeper -> reviewer: gate OK on 1af35473, PR #178
+2026-12-22T05:14:56Z DELETE /api/websites/{websiteId}/goals/{goalId} [view-only] | review approve on 1af35473 (PR #178): The new test correctly asserts that a view-only user is denied DELETE on a team website goal even with a team manager role, checks state preservation, and runs…
+2026-12-22T05:14:56Z DELETE /api/websites/{websiteId}/goals/{goalId} [view-only] | reviewer -> integrator: review approve on 1af35473, PR #178
+2026-12-22T05:14:57Z DELETE /api/websites/{websiteId}/goals/{goalId} [view-only] | certificate ok (PR #178)
+2026-12-22T05:15:02Z DELETE /api/websites/{websiteId}/goals/{goalId} [view-only] | merged PR #178 as ffe2e067
+2026-12-22T05:15:02Z DELETE /api/websites/{websiteId}/goals/{goalId} [view-only] | done: merged PR #178
+2026-12-22T05:15:03Z DELETE /api/websites/{websiteId}/goals/{goalId} [view-only] | lesson: view-only:DELETE /api/websites/{websiteId}/goals/{goalId} (test) merged: unlike the failed test:GET /api/websites/{websiteId}/goals/{goalId}/stats it used the …
+2026-12-22T05:15:03Z POST /api/websites/{websiteId}/goals/{goalId} [view-only] | started, attempt 1
+2026-12-22T05:15:03Z POST /api/websites/{websiteId}/goals/{goalId} [view-only] | surveyor -> prober: queued test unit for POST /api/websites/{websiteId}/goals/{goalId}
+2026-12-22T05:15:03Z POST /api/websites/{websiteId}/goals/{goalId} | probe hostile: HTTP 401, pass
+2026-12-22T05:15:03Z POST /api/websites/{websiteId}/goals/{goalId} | probe hostile-swap: HTTP 404, pass
+2026-12-22T05:15:03Z POST /api/websites/{websiteId}/goals/{goalId} | probe view-only: HTTP 401, pass
+2026-12-22T05:15:03Z POST /api/websites/{websiteId}/goals/{goalId} | probe collaborator: HTTP 200, pass
+2026-12-22T05:15:03Z POST /api/websites/{websiteId}/goals/{goalId} | probe owner: HTTP 200, pass
+2026-12-22T05:15:03Z POST /api/websites/{websiteId}/goals/{goalId} [view-only] | prober -> patcher: probe before: pass
+2026-12-22T05:15:04Z POST /api/websites/{websiteId}/goals/{goalId} [view-only] | recalled 3 lesson(s), 1 from failures
+2026-12-22T05:15:05Z POST /api/websites/{websiteId}/goals/{goalId} [view-only] | Tirion session on google-3 (gemini-3.5-flash-lite)
+2026-12-22T05:16:02Z POST /api/websites/{websiteId}/goals/{goalId} [view-only] | provider fallback google-3 -> claude_code: exit 1: rate or usage limit: provider request failed: Google rejected request (RESOURCE_EXHAUSTED): You exceeded your current quota, please check your plan and…
+2026-12-22T05:16:02Z POST /api/websites/{websiteId}/goals/{goalId} [view-only] | Tirion session on claude_code (claude-sonnet-5-5)
+2026-12-22T05:16:21Z POST /api/websites/{websiteId}/goals/{goalId} [view-only] | failed: untrusted_node_modules
+2026-12-22T05:16:21Z POST /api/websites/{websiteId}/goals/{goalId} [view-only] | patcher -> integrator: unit failed: untrusted_node_modules
+2026-12-22T05:16:21Z POST /api/websites/{websiteId}/goals/{goalId} [view-only] | lesson: view-only:POST /api/websites/{websiteId}/goals/{goalId} (test) failed: untrusted_node_modules.
+2026-12-22T05:16:21Z POST /api/websites/{websiteId}/replays/saved/{replayId} [view-only] | started, attempt 1
+2026-12-22T05:16:21Z POST /api/websites/{websiteId}/replays/saved/{replayId} [view-only] | surveyor -> prober: queued test unit for POST /api/websites/{websiteId}/replays/saved/{replayId}
+2026-12-22T05:16:22Z POST /api/websites/{websiteId}/replays/saved/{replayId} [view-only] | prober -> integrator: unit skipped
+2026-12-22T05:16:22Z POST /api/websites/{websiteId}/replays/saved/{replayId} [view-only] | done: skipped, path needs ids the seed does not provide: replayId
+2026-12-22T05:16:22Z POST /api/websites/{websiteId}/reset [view-only] | started, attempt 1
+2026-12-22T05:16:22Z POST /api/websites/{websiteId}/reset [view-only] | surveyor -> prober: queued test unit for POST /api/websites/{websiteId}/reset
+2026-12-22T05:16:23Z POST /api/websites/{websiteId}/reset | probe hostile: HTTP 401, pass
+2026-12-22T05:16:23Z POST /api/websites/{websiteId}/reset | probe view-only: HTTP 401, pass
+2026-12-22T05:16:23Z POST /api/websites/{websiteId}/reset | probe collaborator: HTTP 200, pass
+2026-12-22T05:16:23Z POST /api/websites/{websiteId}/reset | probe owner: HTTP 200, pass
+2026-12-22T05:16:23Z POST /api/websites/{websiteId}/reset [view-only] | prober -> patcher: probe before: pass
+2026-12-22T05:16:23Z POST /api/websites/{websiteId}/reset [view-only] | recalled 3 lesson(s), 1 from failures
+2026-12-22T05:16:25Z POST /api/websites/{websiteId}/reset [view-only] | Tirion session on claude_code (claude-sonnet-5-5)
+2026-12-22T05:17:15Z POST /api/websites/{websiteId}/reset [view-only] | test run pass, 1 new test(s)
+2026-12-22T05:17:15Z POST /api/websites/{websiteId}/reset [view-only] | patcher -> integrator: test committed at 886274c5
+2026-12-22T05:17:23Z POST /api/websites/{websiteId}/reset [view-only] | opened PR #179 at 886274c5
+2026-12-22T05:17:23Z POST /api/websites/{websiteId}/reset [view-only] | integrator -> gatekeeper: PR #179 opened at 886274c5
+2026-12-22T05:22:31Z still waiting: view-only:POST /api/websites/{websiteId}/reset at gatekeeper, 5m
+2026-12-22T05:22:52Z POST /api/websites/{websiteId}/reset [view-only] | gate OK on 886274c5 (PR #179)
+2026-12-22T05:22:52Z POST /api/websites/{websiteId}/reset [view-only] | gatekeeper -> reviewer: gate OK on 886274c5, PR #179
+2026-12-22T05:22:55Z POST /api/websites/{websiteId}/reset [view-only] | review approve on 886274c5 (PR #179): The test correctly implements assertions for a view-only user denial on the specified route.; No unrelated files were modified and existing tests were not weak…
+2026-12-22T05:22:55Z POST /api/websites/{websiteId}/reset [view-only] | reviewer -> integrator: review approve on 886274c5, PR #179
+2026-12-22T05:22:56Z POST /api/websites/{websiteId}/reset [view-only] | certificate ok (PR #179)
+2026-12-22T05:23:01Z POST /api/websites/{websiteId}/reset [view-only] | merged PR #179 as 14bf8ddc
+2026-12-22T05:23:01Z POST /api/websites/{websiteId}/reset [view-only] | done: merged PR #179
+2026-12-22T05:23:01Z POST /api/websites/{websiteId}/reset [view-only] | lesson: view-only:POST /api/websites/{websiteId}/reset (test) merged: unlike the failed test:GET /api/websites/{websiteId}/goals/{goalId}/stats it used the same helper…
+2026-12-22T05:23:01Z POST /api/websites/{websiteId}/segments [view-only] | started, attempt 1
+2026-12-22T05:23:01Z POST /api/websites/{websiteId}/segments [view-only] | surveyor -> prober: queued test unit for POST /api/websites/{websiteId}/segments
+2026-12-22T05:23:02Z POST /api/websites/{websiteId}/segments | probe hostile: HTTP 401, pass
+2026-12-22T05:23:02Z POST /api/websites/{websiteId}/segments | probe view-only: HTTP 401, pass
+2026-12-22T05:23:02Z POST /api/websites/{websiteId}/segments | probe collaborator: HTTP 200, pass
+2026-12-22T05:23:02Z POST /api/websites/{websiteId}/segments | probe owner: HTTP 200, pass
+2026-12-22T05:23:02Z POST /api/websites/{websiteId}/segments [view-only] | prober -> patcher: probe before: pass
+2026-12-22T05:23:02Z POST /api/websites/{websiteId}/segments [view-only] | recalled 3 lesson(s), 1 from failures
+2026-12-22T05:23:04Z POST /api/websites/{websiteId}/segments [view-only] | Tirion session on claude_code (claude-sonnet-5-5)
+2026-12-22T05:23:53Z POST /api/websites/{websiteId}/segments [view-only] | test run pass, 1 new test(s)
+2026-12-22T05:23:54Z POST /api/websites/{websiteId}/segments [view-only] | patcher -> integrator: test committed at 451853b4
+2026-12-22T05:24:00Z POST /api/websites/{websiteId}/segments [view-only] | opened PR #180 at 451853b4
+2026-12-22T05:24:00Z POST /api/websites/{websiteId}/segments [view-only] | integrator -> gatekeeper: PR #180 opened at 451853b4
+2026-12-22T05:28:28Z POST /api/websites/{websiteId}/segments [view-only] | gate OK on 451853b4 (PR #180)
+2026-12-22T05:28:28Z POST /api/websites/{websiteId}/segments [view-only] | gatekeeper -> reviewer: gate OK on 451853b4, PR #180
+2026-12-22T05:28:38Z POST /api/websites/{websiteId}/segments [view-only] | review approve on 451853b4 (PR #180): The test correctly asserts that a user with a global view-only role and team manager role is denied POST requests to create segments, and verifies that the res…
+2026-12-22T05:28:38Z POST /api/websites/{websiteId}/segments [view-only] | reviewer -> integrator: review approve on 451853b4, PR #180
+2026-12-22T05:28:39Z POST /api/websites/{websiteId}/segments [view-only] | certificate ok (PR #180)
+2026-12-22T05:28:45Z POST /api/websites/{websiteId}/segments [view-only] | merged PR #180 as cc2cf3a0
+2026-12-22T05:28:45Z POST /api/websites/{websiteId}/segments [view-only] | done: merged PR #180
+2026-12-22T05:28:45Z POST /api/websites/{websiteId}/segments [view-only] | lesson: view-only:POST /api/websites/{websiteId}/segments (test) merged: unlike the failed test:GET /api/websites/{websiteId}/segments it used expect, test; new test i…
+2026-12-22T05:28:45Z DELETE /api/websites/{websiteId}/segments/{segmentId} [view-only] | started, attempt 1
+2026-12-22T05:28:45Z DELETE /api/websites/{websiteId}/segments/{segmentId} [view-only] | surveyor -> prober: queued test unit for DELETE /api/websites/{websiteId}/segments/{segmentId}
+2026-12-22T05:28:46Z DELETE /api/websites/{websiteId}/segments/{segmentId} | probe hostile: HTTP 401, pass
+2026-12-22T05:28:46Z DELETE /api/websites/{websiteId}/segments/{segmentId} | probe hostile-swap: HTTP 404, pass
+2026-12-22T05:28:46Z DELETE /api/websites/{websiteId}/segments/{segmentId} | probe view-only: HTTP 401, pass
+2026-12-22T05:28:46Z DELETE /api/websites/{websiteId}/segments/{segmentId} | probe collaborator: HTTP 200, pass
+2026-12-22T05:28:46Z DELETE /api/websites/{websiteId}/segments/{segmentId} | probe owner: HTTP 200, pass
+2026-12-22T05:28:46Z DELETE /api/websites/{websiteId}/segments/{segmentId} [view-only] | prober -> patcher: probe before: pass
+2026-12-22T05:28:46Z DELETE /api/websites/{websiteId}/segments/{segmentId} [view-only] | recalled 3 lesson(s), 1 from failures
+2026-12-22T05:28:48Z DELETE /api/websites/{websiteId}/segments/{segmentId} [view-only] | Tirion session on claude_code (claude-sonnet-5-5)
+2026-12-22T05:29:27Z DELETE /api/websites/{websiteId}/segments/{segmentId} [view-only] | test run pass, 1 new test(s)
+2026-12-22T05:29:28Z DELETE /api/websites/{websiteId}/segments/{segmentId} [view-only] | patcher -> integrator: test committed at 3bfc0201
+2026-12-22T05:29:34Z DELETE /api/websites/{websiteId}/segments/{segmentId} [view-only] | opened PR #181 at 3bfc0201
+2026-12-22T05:29:34Z DELETE /api/websites/{websiteId}/segments/{segmentId} [view-only] | integrator -> gatekeeper: PR #181 opened at 3bfc0201
+2026-12-22T05:33:29Z DELETE /api/websites/{websiteId}/segments/{segmentId} [view-only] | gate OK on 3bfc0201 (PR #181)
+2026-12-22T05:33:29Z DELETE /api/websites/{websiteId}/segments/{segmentId} [view-only] | gatekeeper -> reviewer: gate OK on 3bfc0201, PR #181
+2026-12-22T05:33:38Z DELETE /api/websites/{websiteId}/segments/{segmentId} [view-only] | review approve on 3bfc0201 (PR #181): The test properly asserts the view-only denial for DELETE on segments, verifying both the 401 status and that the resource remains unchanged.
+2026-12-22T05:33:38Z DELETE /api/websites/{websiteId}/segments/{segmentId} [view-only] | reviewer -> integrator: review approve on 3bfc0201, PR #181
+2026-12-22T05:33:39Z DELETE /api/websites/{websiteId}/segments/{segmentId} [view-only] | certificate ok (PR #181)
+2026-12-22T05:33:45Z DELETE /api/websites/{websiteId}/segments/{segmentId} [view-only] | merged PR #181 as e56bfbd8
+2026-12-22T05:33:45Z DELETE /api/websites/{websiteId}/segments/{segmentId} [view-only] | done: merged PR #181
+2026-12-22T05:33:45Z DELETE /api/websites/{websiteId}/segments/{segmentId} [view-only] | lesson: view-only:DELETE /api/websites/{websiteId}/segments/{segmentId} (test) merged: unlike the failed swap:DELETE /api/websites/{websiteId}/segments/{segmentId} it …
+2026-12-22T05:33:45Z POST /api/websites/{websiteId}/segments/{segmentId} [view-only] | started, attempt 1
+2026-12-22T05:33:45Z POST /api/websites/{websiteId}/segments/{segmentId} [view-only] | surveyor -> prober: queued test unit for POST /api/websites/{websiteId}/segments/{segmentId}
+2026-12-22T05:33:46Z POST /api/websites/{websiteId}/segments/{segmentId} | probe hostile: HTTP 401, pass
+2026-12-22T05:33:46Z POST /api/websites/{websiteId}/segments/{segmentId} | probe hostile-swap: HTTP 404, pass
+2026-12-22T05:33:46Z POST /api/websites/{websiteId}/segments/{segmentId} | probe view-only: HTTP 401, pass
+2026-12-22T05:33:46Z POST /api/websites/{websiteId}/segments/{segmentId} | probe collaborator: HTTP 200, pass
+2026-12-22T05:33:46Z POST /api/websites/{websiteId}/segments/{segmentId} | probe owner: HTTP 200, pass
+2026-12-22T05:33:46Z POST /api/websites/{websiteId}/segments/{segmentId} [view-only] | prober -> patcher: probe before: pass
+2026-12-22T05:33:46Z POST /api/websites/{websiteId}/segments/{segmentId} [view-only] | recalled 3 lesson(s), 1 from failures
+2026-12-22T05:33:48Z POST /api/websites/{websiteId}/segments/{segmentId} [view-only] | Tirion session on claude_code (claude-sonnet-5-5)
+2026-12-22T05:34:28Z POST /api/websites/{websiteId}/segments/{segmentId} [view-only] | test run pass, 1 new test(s)
+2026-12-22T05:34:28Z POST /api/websites/{websiteId}/segments/{segmentId} [view-only] | patcher -> integrator: test committed at 34d30f2e
+2026-12-22T05:34:35Z POST /api/websites/{websiteId}/segments/{segmentId} [view-only] | opened PR #182 at 34d30f2e
+2026-12-22T05:34:35Z POST /api/websites/{websiteId}/segments/{segmentId} [view-only] | integrator -> gatekeeper: PR #182 opened at 34d30f2e
+2026-12-22T05:39:46Z still waiting: view-only:POST /api/websites/{websiteId}/segments/{segmentId} at gatekeeper, 5m
+2026-12-22T05:40:00Z POST /api/websites/{websiteId}/segments/{segmentId} [view-only] | gate OK on 34d30f2e (PR #182)
+2026-12-22T05:40:00Z POST /api/websites/{websiteId}/segments/{segmentId} [view-only] | gatekeeper -> reviewer: gate OK on 34d30f2e, PR #182
+2026-12-22T05:40:06Z POST /api/websites/{websiteId}/segments/{segmentId} [view-only] | review approve on 34d30f2e (PR #182): The test correctly asserts the view-only denial for POST on segments, checks status codes and that the resource remains unchanged, and uses the correct test us…
+2026-12-22T05:40:06Z POST /api/websites/{websiteId}/segments/{segmentId} [view-only] | reviewer -> integrator: review approve on 34d30f2e, PR #182
+2026-12-22T05:40:07Z POST /api/websites/{websiteId}/segments/{segmentId} [view-only] | certificate ok (PR #182)
+2026-12-22T05:40:12Z POST /api/websites/{websiteId}/segments/{segmentId} [view-only] | merged PR #182 as ecad33a9
+2026-12-22T05:40:12Z POST /api/websites/{websiteId}/segments/{segmentId} [view-only] | done: merged PR #182
+2026-12-22T05:40:13Z POST /api/websites/{websiteId}/segments/{segmentId} [view-only] | lesson: view-only:POST /api/websites/{websiteId}/segments/{segmentId} (test) merged: unlike the failed swap:DELETE /api/websites/{websiteId}/segments/{segmentId} it us…
+2026-12-22T05:40:13Z DELETE /api/websites/{websiteId}/sessions/{sessionId} [view-only] | started, attempt 1
+2026-12-22T05:40:13Z DELETE /api/websites/{websiteId}/sessions/{sessionId} [view-only] | surveyor -> prober: queued test unit for DELETE /api/websites/{websiteId}/sessions/{sessionId}
+2026-12-22T05:40:13Z DELETE /api/websites/{websiteId}/sessions/{sessionId} | probe hostile: HTTP 401, pass
+2026-12-22T05:40:13Z DELETE /api/websites/{websiteId}/sessions/{sessionId} | probe hostile-swap: HTTP 404, pass
+2026-12-22T05:40:14Z DELETE /api/websites/{websiteId}/sessions/{sessionId} | probe view-only: HTTP 401, pass
+2026-12-22T05:40:14Z DELETE /api/websites/{websiteId}/sessions/{sessionId} | probe collaborator: HTTP 200, pass
+2026-12-22T05:40:14Z DELETE /api/websites/{websiteId}/sessions/{sessionId} | probe owner: HTTP 200, pass
+2026-12-22T05:40:14Z DELETE /api/websites/{websiteId}/sessions/{sessionId} [view-only] | prober -> patcher: probe before: pass
+2026-12-22T05:40:14Z DELETE /api/websites/{websiteId}/sessions/{sessionId} [view-only] | recalled 3 lesson(s), 1 from failures
+2026-12-22T05:40:15Z DELETE /api/websites/{websiteId}/sessions/{sessionId} [view-only] | Tirion session on claude_code (claude-sonnet-5-5)
+2026-12-22T05:41:22Z DELETE /api/websites/{websiteId}/sessions/{sessionId} [view-only] | test run pass, 1 new test(s)
+2026-12-22T05:41:22Z DELETE /api/websites/{websiteId}/sessions/{sessionId} [view-only] | patcher -> integrator: test committed at f2fb7e1b
+2026-12-22T05:41:29Z DELETE /api/websites/{websiteId}/sessions/{sessionId} [view-only] | opened PR #183 at f2fb7e1b
+2026-12-22T05:41:29Z DELETE /api/websites/{websiteId}/sessions/{sessionId} [view-only] | integrator -> gatekeeper: PR #183 opened at f2fb7e1b
+2026-12-22T05:45:34Z DELETE /api/websites/{websiteId}/sessions/{sessionId} [view-only] | gate OK on f2fb7e1b (PR #183)
+2026-12-22T05:45:34Z DELETE /api/websites/{websiteId}/sessions/{sessionId} [view-only] | gatekeeper -> reviewer: gate OK on f2fb7e1b, PR #183
+2026-12-22T05:45:36Z DELETE /api/websites/{websiteId}/sessions/{sessionId} [view-only] | review approve on f2fb7e1b (PR #183): The new test correctly asserts the view-only denial for DELETE /api/websites/{websiteId}/sessions/{sessionId}, uses the appropriate test user (created user dem…
+2026-12-22T05:45:36Z DELETE /api/websites/{websiteId}/sessions/{sessionId} [view-only] | reviewer -> integrator: review approve on f2fb7e1b, PR #183
+2026-12-22T05:45:37Z DELETE /api/websites/{websiteId}/sessions/{sessionId} [view-only] | certificate ok (PR #183)
+2026-12-22T05:45:42Z DELETE /api/websites/{websiteId}/sessions/{sessionId} [view-only] | merged PR #183 as d984cb20
+2026-12-22T05:45:42Z DELETE /api/websites/{websiteId}/sessions/{sessionId} [view-only] | done: merged PR #183
+2026-12-22T05:45:43Z DELETE /api/websites/{websiteId}/sessions/{sessionId} [view-only] | lesson: view-only:DELETE /api/websites/{websiteId}/sessions/{sessionId} (test) merged: unlike the failed test:GET /api/websites/{websiteId}/goals/{goalId}/stats it use…
+2026-12-22T05:45:43Z POST /api/websites/{websiteId}/shares [view-only] | started, attempt 1
+2026-12-22T05:45:43Z POST /api/websites/{websiteId}/shares [view-only] | surveyor -> prober: queued test unit for POST /api/websites/{websiteId}/shares
+2026-12-22T05:45:43Z POST /api/websites/{websiteId}/shares | probe hostile: HTTP 401, pass
+2026-12-22T05:45:43Z POST /api/websites/{websiteId}/shares | probe view-only: HTTP 401, pass
+2026-12-22T05:45:43Z POST /api/websites/{websiteId}/shares | probe collaborator: HTTP 200, pass
+2026-12-22T05:45:44Z POST /api/websites/{websiteId}/shares | probe owner: HTTP 200, pass
+2026-12-22T05:45:44Z POST /api/websites/{websiteId}/shares [view-only] | prober -> patcher: probe before: pass
+2026-12-22T05:45:44Z POST /api/websites/{websiteId}/shares [view-only] | recalled 3 lesson(s), 1 from failures
+2026-12-22T05:45:45Z POST /api/websites/{websiteId}/shares [view-only] | Tirion session on claude_code (claude-sonnet-5-5)
+2026-12-22T05:46:21Z POST /api/websites/{websiteId}/shares [view-only] | test run pass, 1 new test(s)
+2026-12-22T05:46:21Z POST /api/websites/{websiteId}/shares [view-only] | patcher -> integrator: test committed at 2df9ab8b
+2026-12-22T05:46:28Z POST /api/websites/{websiteId}/shares [view-only] | opened PR #184 at 2df9ab8b
+2026-12-22T05:46:28Z POST /api/websites/{websiteId}/shares [view-only] | integrator -> gatekeeper: PR #184 opened at 2df9ab8b
+2026-12-22T05:50:56Z POST /api/websites/{websiteId}/shares [view-only] | gate OK on 2df9ab8b (PR #184)
+2026-12-22T05:50:56Z POST /api/websites/{websiteId}/shares [view-only] | gatekeeper -> reviewer: gate OK on 2df9ab8b, PR #184
+2026-12-22T05:50:59Z POST /api/websites/{websiteId}/shares [view-only] | review approve on 2df9ab8b (PR #184): The test properly asserts the view-only denial for POST /api/websites/{websiteId}/shares, checks that the state is unchanged, uses the correct refused identity…
+2026-12-22T05:50:59Z POST /api/websites/{websiteId}/shares [view-only] | reviewer -> integrator: review approve on 2df9ab8b, PR #184
+2026-12-22T05:51:00Z POST /api/websites/{websiteId}/shares [view-only] | certificate ok (PR #184)
+2026-12-22T05:51:05Z POST /api/websites/{websiteId}/shares [view-only] | merged PR #184 as 230e19b6
+2026-12-22T05:51:05Z POST /api/websites/{websiteId}/shares [view-only] | done: merged PR #184
+2026-12-22T05:51:05Z POST /api/websites/{websiteId}/shares [view-only] | lesson: view-only:POST /api/websites/{websiteId}/shares (test) merged: unlike the failed test:GET /api/websites/{websiteId}/goals/{goalId}/stats it changed tests/api/s…
+2026-12-22T05:51:05Z | run finished: queue_empty
+2026-12-22T05:51:05Z run run-2026-12-22T00:38:30.787Z finished: queue_empty {"processed":63,"done":56,"failed":7,"held":0,"merged":39,"recovered":0}
+2026-12-22T05:51:05Z launcher: crew exited 0
+2026-12-22T05:51:05Z launcher: done

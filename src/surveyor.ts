@@ -443,6 +443,10 @@ export const ASPECTS = ["hostile", "swap", "view-only"] as const;
 
 export type Aspect = (typeof ASPECTS)[number];
 
+/** How a `swap` test gets its attacker: one that owns the parent it sends, or the route refuses at the parent check. */
+export const SWAP_SETUP =
+  "The attacker must really own the parent it sends. The test creates an ordinary user (role `user`, not a view-only one), logs it in, lets it create its own parent (websiteId or teamId), first asserts that this attacker gets 2xx on its own parent, then sends that parent with the owner's child ID, and cleans up. A refusal because the attacker has no access to the parent pins nothing";
+
 /** What a unit's test has to pin. The patch prompt and the Reviewer's prompt share this wording. */
 export function denialOf(
   { method, path, expect }: Pick<PolicyRule, "method" | "path" | "expect">,
@@ -458,7 +462,7 @@ export function denialOf(
     swap: {
       what: "parent-swap denial",
       assertion: `asserting that the hostile identity, sending its OWN parent ID (websiteId or teamId) in the path with the owner's child ID on ${target}, is denied with 401 or 404 as the route answers (or gets nothing of the owner's), and that after a write the owner's object is unchanged`,
-      setup: "",
+      setup: `. ${SWAP_SETUP}`,
     },
     "view-only": {
       what: "view-only denial",

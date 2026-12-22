@@ -1,0 +1,22 @@
+# each new view-only test, run alone, on Umami with the two view-only fixes reversed (umami-viewonly:red)
+1 failed | DELETE /api/share/id/{shareId} denies a view-only user even with a team manager role | Expected: 401 Received: 200 > 483 | expect(denied.status).toBe(401);
+1 failed | DELETE /api/websites/{websiteId} denies a view-only user even with a team manager role | Expected: 401 Received: 200 > 3161 | expect(denied.status).toBe(401);
+1 failed | DELETE /api/websites/{websiteId}/annotations/{annotationId} denies a view-only user even with a team manager role | Expected: 401 Received: 200 > 570 | expect(denied.status).toBe(401);
+1 failed | DELETE /api/websites/{websiteId}/funnels/{funnelId} denies a view-only user even with a team manager role | Expected: 401 Received: 200 > 3322 | expect(denied.status).toBe(401);
+1 failed | DELETE /api/websites/{websiteId}/goals/{goalId} denies a view-only user even with a team manager role | Expected: 401 Received: 200 > 3483 | expect(denied.status).toBe(401);
+1 failed | DELETE /api/websites/{websiteId}/segments/{segmentId} denies a view-only user even with a team manager role | Expected: 401 Received: 200 > 489 | expect(denied.status).toBe(401);
+1 failed | DELETE /api/websites/{websiteId}/sessions/{sessionId} denies a view-only user even with a team manager role | Expected: 401 Received: 200 > 3558 | expect(denied.status).toBe(401);
+1 failed | POST /api/share/id/{shareId} denies a view-only user even with a team manager role | Expected: 401 Received: 200 > 538 | expect(denied.status).toBe(401);
+1 failed | POST /api/teams/{teamId} denies a view-only user even with a team manager role | Expected: 401 Received: 200 > 426 | expect(denied.status).toBe(401);
+1 failed | POST /api/teams/{teamId}/users/{userId} denies a view-only user even with a team manager role | Expected: 401 Received: 200 > 472 | expect(denied.status).toBe(401);
+1 failed | POST /api/websites/{websiteId} denies a view-only user even with a team manager role | Expected: 401 Received: 200 > 3209 | expect(denied.status).toBe(401);
+1 failed | POST /api/websites/{websiteId}/annotations denies a view-only user even with a team manager role | Expected: 401 Received: 200 > 517 | expect(denied.status).toBe(401);
+1 failed | POST /api/websites/{websiteId}/annotations/{annotationId} denies a view-only user even with a team manager role | Expected: 401 Received: 200 > 620 | expect(denied.status).toBe(401);
+1 failed | POST /api/websites/{websiteId}/funnels denies a view-only user even with a team manager role | Expected: 401 Received: 200 > 3264 | expect(denied.status).toBe(401);
+1 failed | POST /api/websites/{websiteId}/funnels/{funnelId} denies a view-only user even with a team manager role | Expected: 401 Received: 200 > 3382 | expect(denied.status).toBe(401);
+1 failed | POST /api/websites/{websiteId}/goals denies a view-only user even with a team manager role | Expected: 401 Received: 200 > 3431 | expect(denied.status).toBe(401);
+1 failed | POST /api/websites/{websiteId}/reset denies a view-only user even with a team manager role | Expected: 401 Received: 200 > 2980 | expect(denied.status).toBe(401);
+1 failed | POST /api/websites/{websiteId}/segments denies a view-only user even with a team manager role | Expected: 401 Received: 200 > 165 | expect(denied.status).toBe(401);
+1 failed | POST /api/websites/{websiteId}/segments/{segmentId} denies a view-only user even with a team manager role | Expected: 401 Received: 200 > 546 | expect(denied.status).toBe(401);
+1 failed | POST /api/websites/{websiteId}/shares denies a view-only user even with a team manager role | Expected: 401 Received: 200 > 583 | expect(denied.status).toBe(401);
+1 passed | DELETE /api/teams/{teamId} denies a view-only user even with a team manager role | 

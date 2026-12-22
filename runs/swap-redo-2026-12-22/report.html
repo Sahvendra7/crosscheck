@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CrossCheck Morning Report</title>
+<style>
+:root { color-scheme: light; }
+* { box-sizing: border-box; }
+body { margin: 0 auto; max-width: 70rem; padding: 1rem; background: #fff; color: #1a1d21;
+  font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+h1 { font-size: 1.5rem; margin: 0 0 .25rem; }
+h2 { font-size: 1.15rem; margin: 2rem 0 .5rem; border-bottom: 2px solid #d0d4da; padding-bottom: .25rem; }
+a { color: #0b4f9c; }
+code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .9em; }
+.muted, .empty { color: #4a515b; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: .5rem; margin: 1rem 0; padding: 0; }
+.kpis div { border: 1px solid #d0d4da; border-radius: 6px; padding: .5rem .75rem; }
+.kpis dt { color: #4a515b; font-size: .8rem; }
+.kpis dd { margin: 0; font-size: 1.35rem; font-weight: 600; }
+.badge, .banner { border: 2px solid; border-radius: 6px; padding: .5rem .75rem; font-weight: 600; overflow-wrap: anywhere; }
+.badge.ok { color: #0f5323; background: #e6f4ea; }
+.badge.bad { color: #8a1010; background: #fdeaea; }
+.banner { color: #6b4200; background: #fff4db; }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; }
+th, td { border: 1px solid #d0d4da; padding: .35rem .6rem; text-align: left; vertical-align: top; }
+th { background: #f1f3f5; white-space: nowrap; }
+td { min-width: 5rem; overflow-wrap: break-word; }
+@media print {
+  body { max-width: none; padding: 0; font-size: 11px; }
+  .scroll { overflow: visible; }
+  td { min-width: 0; overflow-wrap: anywhere; }
+  tr, .kpis div { break-inside: avoid; }
+  h2 { break-after: avoid; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+</style>
+</head>
+<body>
+<header>
+<h1>CrossCheck Morning Report</h1>
+<p class="muted">Run window: 2026-12-22T08:58:50.104Z → 2026-12-22T09:12:06.680Z</p>
+<dl class="kpis">
+<div><dt>Total duration</dt><dd>13m 17s</dd></div>
+<div><dt>Units done</dt><dd>2</dd></div>
+<div><dt>Units failed</dt><dd>0</dd></div>
+<div><dt>Units held (of done)</dt><dd>0</dd></div>
+<div><dt>Breaches found</dt><dd>0</dd></div>
+<div><dt>PRs opened</dt><dd>2</dd></div>
+<div><dt>PRs merged</dt><dd>2</dd></div>
+<div><dt>Sonar fix-ups</dt><dd>0</dd></div>
+<div><dt>Sonar fix-ups passed</dt><dd>0</dd></div>
+</dl>
+<p class="badge ok">chain verified: 52 events, 0 duplicate PRs, 0 duplicate merges, 0 uncertified merges</p>
+</header>
+<section>
+<h2>Pull requests</h2>
+<div class="scroll"><table>
+<thead><tr><th scope="col">PR</th><th scope="col">Unit</th><th scope="col">Kind</th><th scope="col">Head SHA</th><th scope="col">Test run</th><th scope="col">Certificate</th><th scope="col">Sonar receipt</th><th scope="col">Merge commit</th></tr></thead>
+<tbody>
+<tr><td><a href="https://github.com/Sahvendra7/umami/pull/210">#210</a></td><td>swap:DELETE /api/websites/{websiteId}/annotations/{annotationId}</td><td>test</td><td><code title="7ea0fa53451718f2b7682858c92de9b8e597bd60">7ea0fa53</code></td><td>pass, 1 new</td><td>ok</td><td><a href="https://sonarcloud.io/summary/new_code?id=Sahvendra7_umami&amp;pullRequest=210">OK</a> · <span title="analyzed 7ea0fa53451718f2b7682858c92de9b8e597bd60">✓ SHA match</span></td><td><a href="https://github.com/Sahvendra7/umami/commit/f8d3277e558942ecdb09756e245fd88ecb7f62fc"><code title="f8d3277e558942ecdb09756e245fd88ecb7f62fc">f8d3277e</code></a></td></tr>
+<tr><td><a href="https://github.com/Sahvendra7/umami/pull/211">#211</a></td><td>swap:POST /api/websites/{websiteId}/goals/{goalId}</td><td>test</td><td><code title="007bbb947e68435d0a1e9445020f149bccd40b40">007bbb94</code></td><td>pass, 1 new</td><td>ok</td><td><a href="https://sonarcloud.io/summary/new_code?id=Sahvendra7_umami&amp;pullRequest=211">OK</a> · <span title="analyzed 007bbb947e68435d0a1e9445020f149bccd40b40">✓ SHA match</span></td><td><a href="https://github.com/Sahvendra7/umami/commit/60e8f7c477ab65886f4bc8b855e3d8423c7b2d37"><code title="60e8f7c477ab65886f4bc8b855e3d8423c7b2d37">60e8f7c4</code></a></td></tr>
+</tbody>
+</table></div>
+</section>
+<section>
+<h2>Already covered</h2>
+<p class="empty">None recorded.</p>
+</section>
+<section>
+<h2>Sonar fix-ups (red → green)</h2>
+<p class="empty">No Sonar fix-ups this run.</p>
+</section>
+<section>
+<h2>Reviews</h2>
+<div class="scroll"><table>
+<thead><tr><th scope="col">PR</th><th scope="col">Unit</th><th scope="col">Head SHA</th><th scope="col">Verdict</th><th scope="col">Reasons</th></tr></thead>
+<tbody>
+<tr><td>#210</td><td>swap:DELETE /api/websites/{websiteId}/annotations/{annotationId}</td><td><a href="https://github.com/Sahvendra7/umami/commit/7ea0fa53451718f2b7682858c92de9b8e597bd60"><code title="7ea0fa53451718f2b7682858c92de9b8e597bd60">7ea0fa53</code></a></td><td>approve</td><td>The test correctly creates an attacker user with its own parent website, verifies it has access to it, and attempts a parent swap attack on DELETE /api/websites/{websiteId}/annotations/{annotationId} using its own valid website ID with the owner&#39;s annotation ID. It asserts proper denial (401 or 404)</td></tr>
+<tr><td>#211</td><td>swap:POST /api/websites/{websiteId}/goals/{goalId}</td><td><a href="https://github.com/Sahvendra7/umami/commit/007bbb947e68435d0a1e9445020f149bccd40b40"><code title="007bbb947e68435d0a1e9445020f149bccd40b40">007bbb94</code></a></td><td>approve</td><td>The test correctly creates an independent user who owns their own parent website, asserts success on their own resource, and then attempts a parent swap attack on the owner&#39;s goal. It checks for expected denial status codes (401 or 404), verifies that the owner&#39;s object remains completely unchanged,</td></tr>
+</tbody>
+</table></div>
+</section>
+<section>
+<h2>Crew workflows</h2>
+<p>Handoffs: 12 · Resumed workflows: 0</p>
+<p class="empty">None resumed.</p>
+</section>
+<section>
+<h2>Provider ladder</h2>
+<div class="scroll"><table>
+<thead><tr><th scope="col">Profile</th><th scope="col">Model</th><th scope="col">Units</th><th scope="col">Session starts</th></tr></thead>
+<tbody>
+<tr><td>google</td><td>gemini-3.5-flash</td><td>1</td><td>1</td></tr>
+<tr><td>google-2</td><td>gemini-3.5-flash</td><td>1</td><td>1</td></tr>
+<tr><td>google-3</td><td>gemini-3.5-flash-lite</td><td>1</td><td>1</td></tr>
+<tr><td>claude_code</td><td>claude-sonnet-5-5</td><td>2</td><td>2</td></tr>
+</tbody>
+</table></div>
+<h3>Overrides</h3>
+<div class="scroll"><table>
+<thead><tr><th scope="col">Run</th><th scope="col">Tiers</th><th scope="col">Escalation to Claude</th></tr></thead>
+<tbody>
+<tr><td>run-2026-12-22T08:58:50.101Z</td><td>google:gemini-3.5-flash -&gt; google-2:gemini-3.5-flash -&gt; google-3:gemini-3.5-flash-lite -&gt; claude_code:claude-sonnet-5-5</td><td>on</td></tr>
+</tbody>
+</table></div>
+<h3>Fallbacks</h3>
+<div class="scroll"><table>
+<thead><tr><th scope="col">From → to</th><th scope="col">Reason</th><th scope="col">Unit</th><th scope="col">Time</th></tr></thead>
+<tbody>
+<tr><td>google → google-2</td><td>exit 1: rate or usage limit: provider request failed: Google rejected request (RESOURCE_EXHAUSTED): You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https&#58;/...</td><td>swap:DELETE /api/websites/{websiteId}/annotations/{annotationId}</td><td>2026-12-22T08:58:57.919Z</td></tr>
+<tr><td>google-2 → google-3</td><td>exit 1: rate or usage limit: provider request failed: Google rejected request (RESOURCE_EXHAUSTED): You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https&#58;/...</td><td>swap:DELETE /api/websites/{websiteId}/annotations/{annotationId}</td><td>2026-12-22T08:59:06.406Z</td></tr>
+<tr><td>google-3 → claude_code</td><td>exit 1: rate or usage limit: provider request failed: Google rejected request (RESOURCE_EXHAUSTED): You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https&#58;/...</td><td>swap:DELETE /api/websites/{websiteId}/annotations/{annotationId}</td><td>2026-12-22T09:00:03.851Z</td></tr>
+</tbody>
+</table></div>
+<h3>Escalated to Claude</h3>
+<p class="empty">None recorded.</p>
+<h3>Slept through cooldowns</h3>
+<p class="empty">None recorded.</p>
+</section>
+<section>
+<h2>Lessons learned</h2>
+<p>Prompts that received a failure lesson: 2</p>
+<div class="scroll"><table>
+<thead><tr><th scope="col">Lesson</th><th scope="col">Unit</th><th scope="col">Recorded</th><th scope="col">Recalls that injected it</th></tr></thead>
+<tbody>
+<tr><td>swap:POST /api/websites/{websiteId}/goals/{goalId} (test) merged: unlike the failed swap:POST /api/websites/{websiteId}/goals/{goalId} it used expect, test; new test in tests/api/websites.spec.ts using expect, test from ./fixtures.</td><td>swap:POST /api/websites/{websiteId}/goals/{goalId}</td><td>2026-12-22T09:12:06.644Z</td><td>0</td></tr>
+<tr><td>swap:DELETE /api/websites/{websiteId}/annotations/{annotationId} (test) merged: unlike the failed test:GET /api/websites/{websiteId}/goals/{goalId}/stats it changed tests/api/annotations.spec.ts; new test in tests/api/annotations.spec.ts using expect, test from ./fixtures.</td><td>swap:DELETE /api/websites/{websiteId}/annotations/{annotationId}</td><td>2026-12-22T09:06:11.881Z</td><td>0</td></tr>
+</tbody>
+</table></div>
+</section>
+<section>
+<h2>Needs you</h2>
+<p class="empty">Nothing needs you.</p>
+</section>
+</body>
+</html>
