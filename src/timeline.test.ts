@@ -66,6 +66,14 @@ describe("timelineLine", () => {
     [{ type: "LESSONS_RECALLED", at: AT, unitId: UNIT, lessonUnitIds: ["a"] }, "recalled 1 lesson(s), 0 from failures"],
     [{ type: "LESSON_ERROR", at: AT, unitId: UNIT, error: "disk full" }, "lessons memory error: disk full"],
     [{ type: "NEEDS_YOU", at: AT, unitId: UNIT, reason: "PR held" }, "needs you: PR held"],
+    [
+      { type: "SPEND_RECORDED", at: AT, unitId: UNIT, profile: "claude_code", model: "claude-sonnet-5-5", usage: { inputTokens: 118115, outputTokens: 5561, totalTokens: 123676, usd: 0.16 } },
+      "Tirion used 118115 in / 5561 out tokens on claude_code (claude-sonnet-5-5), about $0.16",
+    ],
+    [
+      { type: "SPEND_RECORDED", at: AT, unitId: UNIT, profile: "p", model: "m", usage: { inputTokens: 5, outputTokens: 1, totalTokens: 6 } },
+      "Tirion used 5 in / 1 out tokens on p (m)",
+    ],
   ];
 
   it.each(events)("words %j", (event, fact) => {

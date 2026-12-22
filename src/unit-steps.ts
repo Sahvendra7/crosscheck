@@ -565,6 +565,8 @@ const reviewInput: Step = async (ctx) => {
 /** The agent's answer, or the marker its error handler leaves when the reviewer stayed unreachable. */
 function answerOf(input: Readonly<Record<string, unknown>>): Verdict | undefined {
   if (input["unavailable"] === true) return { verdict: "hold", reasons: ["reviewer_unavailable"] };
+  const blockedBy = input["blockedBy"];
+  if (typeof blockedBy === "string") return { verdict: "hold", reasons: [`reviewer_guardrail_blocked: ${blockedBy}`] };
   return parseVerdict(String(input["content"] ?? ""));
 }
 

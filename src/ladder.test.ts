@@ -2,7 +2,7 @@ import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { openLedger, type Ledger } from "./ledger.js";
+import { openLedger, spendOf, type Ledger, type LedgerEntry, type SessionUsage } from "./ledger.js";
 import {
   classifyTirionExit,
   createLadder,
@@ -11,8 +11,11 @@ import {
   spawnTirionProcess,
   TIERS,
   TIERS_BY_KIND,
+  usageOf,
+  type LadderOptions,
   type LadderState,
   type SpawnResult,
+  type TirionResultFile,
 } from "./ladder.js";
 import { openState, type State } from "./state.js";
 import { safeUnitId } from "./unit-id.js";
@@ -829,5 +832,145 @@ describe("spawnTirionProcess", () => {
 
   it("rejects when the binary cannot be spawned", async () => {
     await expect(spawnTirionProcess([], {}, join(dir, "missing"))).rejects.toThrow();
+  });
+});
+
+describe("usageOf", () => {
+  it("reads a full usage.turn, with dollars from micros", () => {
+    const usage = {
+      turn: { input_tokens: 118115, output_tokens: 5561, cached_input_tokens: 100000, estimated_usd_micros: 160000 },
+      session: { input_tokens: 999999, output_tokens: 999999 },
+    };
+    expect(usageOf({ usage })).toEqual({
+      inputTokens: 118115,
+      outputTokens: 5561,
+      totalTokens: 123676,
+      cachedInputTokens: 100000,
+      usd: 0.16,
+    });
+  });
+
+  it("keeps a partial usage and leaves the missing parts out", () => {
+    expect(usageOf({ usage: { turn: { output_tokens: 7 } } })).toEqual({
+      inputTokens: 0,
+      outputTokens: 7,
+      totalTokens: 7,
+    });
+  });
+
+  it("ignores null fields, and is undefined without tokens", () => {
+    const turn = { input_tokens: 5, output_tokens: null, cached_input_tokens: null, estimated_usd_micros: null };
+    expect(usageOf({ usage: { turn } })).toEqual({ inputTokens: 5, outputTokens: 0, totalTokens: 5 });
+    expect(usageOf({ usage: { turn: { input_tokens: null, output_tokens: null, estimated_usd_micros: 5 } } })).toBeUndefined();
+  });
+
+  it.each<[string, unknown]>([
+    ["a string turn", { turn: "x" }],
+    ["a null turn", { turn: null }],
+    ["a string usage", "x"],
+    ["negative and non-finite numbers", { turn: { input_tokens: -1, output_tokens: Number.POSITIVE_INFINITY } }],
+    ["numbers as strings", { turn: { input_tokens: "5", output_tokens: "6" } }],
+    ["no turn", { session: { input_tokens: 5, output_tokens: 6 } }],
+  ])("is undefined for %s", (_name, usage) => {
+    expect(usageOf({ usage })).toBeUndefined();
+  });
+
+  it("is undefined for an absent usage or result", () => {
+    expect(usageOf({})).toBeUndefined();
+    expect(usageOf(undefined)).toBeUndefined();
+  });
+});
+
+describe("ladder spend", () => {
+  let dir: string;
+  let ledger: Ledger;
+  let state: State;
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), "cc-ladder-spend-"));
+    ledger = openLedger(join(dir, "run.db"));
+    state = openState(join(dir, "run.db"));
+  });
+  afterEach(() => {
+    ledger.close();
+    state.close();
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  const turn = { input_tokens: 100, output_tokens: 20, cached_input_tokens: 60, estimated_usd_micros: 2500 };
+  const task = { unitId: "u1", prompt: "p", cwd: "/work", timeoutSec: 60, resultDir: "" };
+  const make = (code: number, result: TirionResultFile | undefined, over: Partial<LadderOptions> = {}) =>
+    createLadder({
+      ledger,
+      state,
+      now: () => Date.parse("2026-12-19T00:00:00.000Z"),
+      spawnTirion: async () => ({ code, stderr: "", resultFile: "r.json" }),
+      readResult: () => result,
+      ...over,
+    });
+  const spends = () => ledger.list({ type: "SPEND_RECORDED" }).map((e) => e.event);
+
+  it("records the session's spend on success", async () => {
+    const out = await make(0, { usage: { turn } }).run({ ...task, kind: "fix" });
+    expect(out.kind).toBe("ok");
+    expect(spends()).toEqual([
+      {
+        type: "SPEND_RECORDED",
+        at: "2026-12-19T00:00:00.000Z",
+        unitId: "u1",
+        profile: "claude_code",
+        model: "claude-sonnet-5-5",
+        usage: { inputTokens: 100, outputTokens: 20, totalTokens: 120, cachedInputTokens: 60, usd: 0.0025 },
+      },
+    ]);
+  });
+
+  it("records it for a failed exit too, and the outcome is unchanged", async () => {
+    const out = await make(2, { usage: { turn } }).run({ ...task, kind: "fix" });
+    expect(out).toMatchObject({ kind: "unit_failed", profile: "claude_code" });
+    expect(spends()).toHaveLength(1);
+  });
+
+  it("records nothing without usage", async () => {
+    expect((await make(0, { final_text: "x" }).run(task)).kind).toBe("ok");
+    expect((await make(0, undefined).run(task)).kind).toBe("ok");
+    expect(spends()).toEqual([]);
+  });
+
+  it("still returns its normal outcome when appending the spend throws", async () => {
+    const failing: Ledger = {
+      ...ledger,
+      append(event) {
+        if (event.type === "SPEND_RECORDED") throw new Error("disk full");
+        return ledger.append(event);
+      },
+    };
+    const out = await make(0, { usage: { turn }, final_text: "done" }, { ledger: failing }).run(task);
+    expect(out).toMatchObject({ kind: "ok", finalText: "done" });
+    expect(spends()).toEqual([]);
+  });
+});
+
+describe("spendOf", () => {
+  const at = "2026-12-19T00:00:00.000Z";
+  const entry = (model: string, usage: SessionUsage, seq: number): LedgerEntry => ({
+    seq,
+    prev_hash: "",
+    hash: "",
+    event: { type: "SPEND_RECORDED", at, unitId: "u", profile: "p", model, usage },
+  });
+
+  it("is zero without sessions, and ignores other events", () => {
+    const other: LedgerEntry = { seq: 0, prev_hash: "", hash: "", event: { type: "NEEDS_YOU", at, unitId: "u", reason: "r" } };
+    expect(spendOf([])).toMatchObject({ inputTokens: 0, outputTokens: 0, totalTokens: 0, usd: 0 });
+    expect(spendOf([other])).toMatchObject({ totalTokens: 0, usd: 0 });
+  });
+
+  it("adds sessions up, using Tirion's dollars when it has them and 0 for an unlisted model without", () => {
+    const spend = spendOf([
+      entry("unlisted-model", { inputTokens: 100, outputTokens: 10, totalTokens: 110, usd: 0.5 }, 0),
+      entry("unlisted-model", { inputTokens: 40, outputTokens: 5, totalTokens: 45, cachedInputTokens: 30 }, 1),
+      entry("unlisted-model", { inputTokens: 1, outputTokens: 1, totalTokens: 2, usd: 0.25 }, 2),
+    ]);
+    expect(spend).toMatchObject({ inputTokens: 141, outputTokens: 16, totalTokens: 157, usd: 0.75 });
   });
 });
