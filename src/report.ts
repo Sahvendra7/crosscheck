@@ -164,6 +164,198 @@ export function collectCovered(events: readonly LedgerEvent[]): { unitId: string
   });
 }
 
+const plural = (n: number, one: string, many: string): string => String(n) + " " + (n === 1 ? one : many);
+
+/** Words for a path-looking token or the rest of a path whose folder names hold spaces. */
+function stripLocalPaths(text: string): string {
+  const words: string[] = [];
+  let inPath = false;
+  for (const word of text.split(/\s+/)) {
+    inPath = word.startsWith("/") || word.startsWith("~") || (inPath && word.includes("/"));
+    if (!inPath) words.push(word);
+    else if (words[words.length - 1] !== "<path>") words.push("<path>");
+  }
+  return words.join(" ");
+}
+
+/** One line of at most `max` characters, without local paths; the full text stays in the ledger. */
+export function cleanLine(text: string, max: number): string {
+  const line = stripLocalPaths(text.trim());
+  return line.length > max ? line.slice(0, max - 1) + "…" : line;
+}
+
+/** Plain causes for the failure reasons the crew writes; the first match wins. */
+const FAILURE_CAUSES: readonly { match: RegExp; cause: string }[] = [
+  {
+    match: /untrusted_node_modules/,
+    cause: "Tirion created a node_modules folder, which could hide a fake test runner, so the crew refused to run the tests",
+  },
+  { match: /^no_test_added/, cause: "Tirion added no new test" },
+  { match: /^no_changes/, cause: "Tirion changed nothing" },
+  { match: /^generated_test_failed/, cause: "the test Tirion wrote failed its own run" },
+  { match: /^locked_file_changed/, cause: "Tirion changed a locked file" },
+  { match: /did not produce a usable result/, cause: "the model gave no usable result" },
+  { match: /reviewer held|^held_for_review/, cause: "the reviewer held the pull request" },
+  { match: /^fix_already_proposed/, cause: "another job already proposed a fix for the same rule" },
+  { match: /^sonar fix-up failed|^gate_|Sonar quality gate/, cause: "the Sonar quality check failed or timed out" },
+  { match: /timeout|timed out/, cause: "the job ran out of time" },
+];
+
+type EndKind = "merged" | "covered" | "skipped" | "held" | "done" | "failed" | "unfinished";
+interface Ending {
+  kind: EndKind;
+  reason: string;
+}
+
+function doneEnding(detail: Record<string, unknown> | undefined): Ending {
+  if (detail?.["alreadyCovered"] === true) return { kind: "covered", reason: "" };
+  if (detail?.["skipped"] === true) return { kind: "skipped", reason: String(detail["reason"] ?? "") };
+  const reasons = detail?.["reasons"];
+  if (detail?.["held"] === true) return { kind: "held", reason: Array.isArray(reasons) ? reasons.join("; ") : "" };
+  return { kind: "done", reason: "" };
+}
+
+/** How each unit the ledger knows ended; a unit with no end yet is `unfinished`. */
+export function unitEndings(events: readonly LedgerEvent[]): Map<string, Ending> {
+  const endings = new Map<string, Ending>();
+  const merged = new Set<string>();
+  for (const e of events) {
+    if (e.type === "UNIT_QUEUED" || e.type === "UNIT_STARTED" || e.type === "PR_OPENED") {
+      if (!endings.has(e.unitId)) endings.set(e.unitId, { kind: "unfinished", reason: "" });
+    } else if (e.type === "UNIT_DONE") endings.set(e.unitId, doneEnding(e.detail));
+    else if (e.type === "UNIT_FAILED") endings.set(e.unitId, { kind: "failed", reason: e.reason });
+    else if (e.type === "MERGED") merged.add(e.unitId);
+  }
+  // A merge outranks whatever the unit ledgered after it.
+  for (const unitId of merged) endings.set(unitId, { kind: "merged", reason: "" });
+  return endings;
+}
+
+function countEndings(endings: ReadonlyMap<string, Ending>): Record<EndKind, number> {
+  const counts: Record<EndKind, number> = { merged: 0, covered: 0, skipped: 0, held: 0, done: 0, failed: 0, unfinished: 0 };
+  for (const { kind } of endings.values()) counts[kind]++;
+  return counts;
+}
+
+/** The ledger's numbers in one sentence; its parts add up to the units it knows. */
+function countsSentence(counts: Record<EndKind, number>, total: number): string {
+  if (total === 0) return "No jobs were queued.";
+  const rest: [number, string][] = [
+    [counts.covered + counts.skipped, "needed no new test"],
+    [counts.held, "held for review"],
+    [counts.done, "ended another way"],
+    [counts.failed, "failed"],
+    [counts.unfinished, "not finished"],
+  ];
+  const parts = [
+    String(counts.merged) + " of " + plural(total, "job", "jobs") + " ended in a merged pull request",
+    ...rest.filter(([n]) => n > 0).map(([n, text]) => String(n) + " " + text),
+  ];
+  const last = parts[parts.length - 1] as string;
+  if (parts.length === 1) return last + ".";
+  const head = parts.slice(0, -1).join(", ");
+  return head + (parts.length > 2 ? ", and " : " and ") + last + ".";
+}
+
+function ranSentence(starts: readonly Of<"RUN_STARTED">[], finishes: readonly Of<"RUN_FINISHED">[]): string {
+  const first = starts[0];
+  if (!first) return "No run has started.";
+  const last = finishes[finishes.length - 1];
+  if (!last || last.at < (starts[starts.length - 1] as Of<"RUN_STARTED">).at) return "The last run did not finish.";
+  const minutes = Math.max(0, Math.floor((Date.parse(last.at) - Date.parse(first.at)) / 60_000));
+  const hours = Math.floor(minutes / 60);
+  const parts: string[] = [];
+  if (hours > 0) parts.push(plural(hours, "hour", "hours"));
+  if (hours === 0 || minutes % 60 > 0) parts.push(plural(minutes % 60, "minute", "minutes"));
+  const how = last.reason === "queue_empty" ? "finished because the queue was empty" : "finished";
+  return "The crew ran for " + parts.join(" ") + " and " + how + ".";
+}
+
+/** Pull requests nobody merged whose unit is not otherwise over: they wait for a person. */
+function openPullRequests(events: readonly LedgerEvent[], endings: ReadonlyMap<string, Ending>): Of<"PR_OPENED">[] {
+  const merged = new Set(events.flatMap((e) => (e.type === "MERGED" ? [e.pr] : [])));
+  const latest = new Map<number, Of<"PR_OPENED">>();
+  for (const e of events) if (e.type === "PR_OPENED") latest.set(e.number, e);
+  return [...latest.values()].filter((p) => {
+    const kind = endings.get(p.unitId)?.kind;
+    return !merged.has(p.number) && (kind === "held" || kind === "unfinished");
+  });
+}
+
+function addTo(map: Map<string, string[]>, key: string, unitId: string): void {
+  const list = map.get(key);
+  if (list) list.push(unitId);
+  else map.set(key, [unitId]);
+}
+
+/** Failed and held units, one line per known cause with its unit names. */
+function failureLines(endings: ReadonlyMap<string, Ending>): string[] {
+  const byCause = new Map<string, string[]>();
+  const other: string[] = [];
+  for (const [unitId, { kind, reason }] of endings) {
+    if (kind !== "failed" && kind !== "held") continue;
+    const known = FAILURE_CAUSES.find((c) => c.match.test(reason));
+    if (known) addTo(byCause, known.cause, unitId);
+    else other.push("  - " + code(unitId) + ": " + (cleanLine(reason, 120) || "no reason recorded"));
+  }
+  const lines = FAILURE_CAUSES.flatMap(({ cause }) => {
+    const units = byCause.get(cause);
+    if (!units) return [];
+    return ["- " + plural(units.length, "job", "jobs") + " stopped because " + cause + ": " + units.map(code).join(", ") + "."];
+  });
+  if (other.length > 0) lines.push("- " + plural(other.length, "job", "jobs") + " stopped for another reason:", ...other);
+  return lines;
+}
+
+/** What went wrong, in plain words; empty when nothing did. */
+function wentWrongLines(endings: ReadonlyMap<string, Ending>, fallbacks: number, unfinishedRuns: number): string[] {
+  const lines = failureLines(endings);
+  if (fallbacks > 0) lines.push("- The crew fell back to another provider " + plural(fallbacks, "time", "times") + ".");
+  if (unfinishedRuns > 0) {
+    lines.push("- " + plural(unfinishedRuns, "run", "runs") + " started but never finished, so the crew probably crashed or was stopped.");
+  }
+  return lines;
+}
+
+/** Merged pull requests told apart by kind: the certificate says it, else the PR that was opened. */
+function mergedKinds(events: readonly LedgerEvent[]): { test: number; fix: number } {
+  const kindOfPr = new Map<number, string>();
+  const seen = new Set<string>();
+  const kinds = { test: 0, fix: 0 };
+  for (const e of events) {
+    if (e.type === "PR_OPENED" && e.kind && !kindOfPr.has(e.number)) kindOfPr.set(e.number, e.kind);
+    else if (e.type === "CERTIFICATE") kindOfPr.set(e.pr, e.certificate.kind);
+    else if (e.type === "MERGED" && !seen.has(e.unitId)) {
+      seen.add(e.unitId);
+      const kind = kindOfPr.get(e.pr);
+      if (kind === "test" || kind === "fix") kinds[kind]++;
+    }
+  }
+  return kinds;
+}
+
+function deliveredLines(events: readonly LedgerEvent[], endings: ReadonlyMap<string, Ending>, crew: ReturnType<typeof collectCrew>): string[] {
+  const counts = countEndings(endings);
+  const kinds = mergedKinds(events);
+  const breakdown = [plural(kinds.test, "test", "tests"), plural(kinds.fix, "fix", "fixes")];
+  const unknown = counts.merged - kinds.test - kinds.fix;
+  if (unknown > 0) breakdown.push(String(unknown) + " of unknown kind");
+  const lines = [
+    "- Merged: " + plural(counts.merged, "pull request", "pull requests") + (counts.merged > 0 ? " (" + breakdown.join(", ") + ")" : ""),
+    "- Already covered by an existing test: " + String(counts.covered),
+  ];
+  const skipped = new Map<string, string[]>();
+  for (const [unitId, { kind, reason }] of endings) {
+    if (kind === "skipped") addTo(skipped, cleanLine(reason, 120) || "no reason recorded", unitId);
+  }
+  for (const [reason, units] of skipped) {
+    lines.push("- " + plural(units.length, "job", "jobs") + " skipped (" + reason + "): " + units.map(code).join(", ") + ".");
+  }
+  if (skipped.size === 0) lines.push("- Skipped: 0");
+  lines.push("- Reviewer: " + String(crew.approved) + " approved, " + String(crew.reviews.length - crew.approved) + " held");
+  return lines;
+}
+
 /** The Morning Report, built only from the ledger (no clock, no network, no other state). */
 export function renderMorningReport(dbPath: string): string {
   const ledger = openLedger(dbPath);
@@ -258,6 +450,23 @@ export function renderMorningReport(dbPath: string): string {
       ? `OK: ${chain.checked} events, hash chain intact`
       : `BROKEN at seq ${chain.brokenAt} (${chain.reason}) after ${chain.checked} valid events`;
 
+    // What a person reads first: where the night ended, what waits for them, what failed, what was delivered.
+    const endings = unitEndings(events);
+    const needs = [
+      ...breaches.map((b) => "**Breach found:** " + b),
+      ...needsYou,
+      ...openPullRequests(events, endings).map(
+        (p) => `Pull request #${p.number} for ${code(p.unitId)} at ${code(p.headSha)} is open and not merged${tag(p.unitId)}`,
+      ),
+    ];
+    const headline = [
+      countsSentence(countEndings(endings), endings.size),
+      needs.length === 0 ? "Nothing needs you." : plural(needs.length, "item needs", "items need") + " you.",
+      ranSentence(starts, finishes),
+    ].join(" ");
+    const crew = collectCrew(events);
+    const wentWrong = wentWrongLines(endings, fallbacks.length, starts.length - finishes.length);
+
     const out: string[] = ["# CrossCheck Morning Report", ""];
     if (stubRuns.size > 0) {
       out.push(
@@ -269,12 +478,17 @@ export function renderMorningReport(dbPath: string): string {
       out.push(`## ${title}`, "", ...body, "");
     };
 
+    out.push(headline, "");
+    section("Needs you", bullets(needs, "Nothing needs you."));
+    section("What went wrong", wentWrong.length > 0 ? wentWrong : ["Nothing went wrong."]);
+    section("What the crew delivered", deliveredLines(events, endings, crew));
+    out.push("## Details", "");
     section("Run window", bullets(window, ""));
     section("Units", [
       `- Queued: ${queued.size}`,
       `- Done: ${done.size}`,
       `- Failed: ${failed.size}`,
-      ...failedEvents.map((e) => `  - ${code(e.unitId)}: ${e.reason}`),
+      ...failedEvents.map((e) => `  - ${code(e.unitId)}: ${cleanLine(e.reason, 200)}`),
     ]);
     const covered = collectCovered(events).map(
       (c) => `${code(c.unitId)}: ${code(c.spec)} :: ${code(c.title)}${tag(c.unitId)}`,
@@ -293,7 +507,6 @@ export function renderMorningReport(dbPath: string): string {
             ...bullets(fixupLines, ""),
           ],
     );
-    const crew = collectCrew(events);
     const verdicts = crew.reviews.map(
       (r) =>
         `#${r.pr} for ${code(r.unitId)} at ${short(r.headSha)}: ${r.verdict}${
@@ -323,7 +536,6 @@ export function renderMorningReport(dbPath: string): string {
       `Prompts that received a failure lesson: ${failureInjections}`,
       ...(lessonErrors > 0 ? [`Lessons memory errors: ${lessonErrors}`] : []),
     ]);
-    section("Needs you", bullets(needsYou, "Nothing needs you."));
     section("Chain verification", [chainLine]);
     return `${out.join("\n").trimEnd()}\n`;
   } finally {
