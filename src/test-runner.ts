@@ -39,6 +39,9 @@ export type TestRunResult =
 /** The words a swap test's title needs to count as an existing test: its attacker owns the parent it sends. */
 export const SWAP_OWNER_PHRASE = "attacker who owns";
 
+/** The words an ex-member test's title needs to count as an existing test: its user was removed from the team. */
+export const EX_MEMBER_PHRASE = "removed from the team";
+
 /** A test already in the repository, as Tirion names it. */
 export interface ExistingTest {
   spec: string;

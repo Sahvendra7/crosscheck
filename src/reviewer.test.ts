@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { SonarReceipt } from "./gatekeeper.js";
-import { SWAP_SETUP } from "./surveyor.js";
+import { EX_MEMBER_SETUP, SWAP_SETUP } from "./surveyor.js";
 import {
   DEFAULT_REVIEW_BASE_URL,
   DEFAULT_REVIEW_MODEL,
@@ -87,14 +87,30 @@ describe("buildReviewPrompt", () => {
     for (const aspect of ["hostile", "view-only", "ex-member"] as const) {
       const prompt = buildReviewPrompt(input({ aspect }));
       expect(prompt).not.toContain("owns the parent");
-      expect(prompt).not.toContain("Hold the test unless");
+      if (aspect !== "ex-member") expect(prompt).not.toContain("Hold the test unless");
     }
     expect(buildReviewPrompt(input())).not.toContain("owns the parent");
   });
 
+  it("tells the reviewer to hold an ex-member test unless the same login was a member first, and no other aspect", () => {
+    const exMember = buildReviewPrompt(input({ aspect: "ex-member" }));
+    expect(exMember).toContain(
+      `${EX_MEMBER_SETUP}. Hold the test unless the diff shows the same login getting a 2xx on the team's object while still a member, and then being removed from the team before the denied request.`,
+    );
+    for (const aspect of ["hostile", "swap", "view-only"] as const) {
+      expect(buildReviewPrompt(input({ aspect }))).not.toContain("being removed from the team before the denied request");
+    }
+  });
+
   it("puts the target's test users and roles in the prompt, and tells the reviewer to check who is refused", () => {
-    const facts = { identities: "Identities: `admin`, `user` and `viewer`.", policyRoles: "Hostile is `viewer`." };
-    expect(buildReviewPrompt(input({ facts }))).toContain(`Target facts: ${facts.identities} ${facts.policyRoles}`);
+    const facts = {
+      identities: "Identities: `admin`, `user` and `viewer`.",
+      policyRoles: "Hostile is `viewer`.",
+      denied: "Umami answers a denied signed-in user with 401.",
+    };
+    expect(buildReviewPrompt(input({ facts }))).toContain(
+      `Target facts: ${facts.identities} ${facts.policyRoles} ${facts.denied}`,
+    );
     expect(buildReviewPrompt(input())).not.toContain("Target facts:");
     const instructions = REVIEW_INSTRUCTIONS;
     expect(instructions).toContain("Work out which test user sends each request that the test asserts is denied");
@@ -165,15 +181,48 @@ describe("holdReasonsOf", () => {
 
   it.each([
     "test.skip('denies', async () => {",
+    'test.skip("denies", async () => {',
+    "test.skip(`denies ${name}`, async () => {",
     "test.only('denies', async () => {",
+    "test.only(seed.db === 'x', () => {",
     "it.fixme('denies', () => {",
     "describe.skip('rule', () => {",
+    "describe.skip(seed.db === 'x', 'why');",
     "test.describe.only('rule', () => {",
     "test.fail('denies', async () => {",
     "test.skip(true, 'later');",
+    "test.skip(1);",
+    "test.skip( true );",
     "test.fixme();",
   ])("holds a skipped or focused test: %s", (line) => {
     expect(reasons(`+${line}\n+expect(res.status()).toBe(403);`)).toEqual([SKIP]);
+  });
+
+  it.each([
+    "test.skip(\n+  'denies',\n+  () => {});",
+    "test.skip(\n+  true,\n+  'later',\n+);",
+    "test.fixme(\n+);",
+  ])("holds an unconditional skip whose first argument is on the next added line: %j", (lines) => {
+    expect(reasons(`+${lines}\n+expect(res.status()).toBe(403);`)).toEqual([SKIP]);
+  });
+
+  it.each([
+    "test.skip(seed.db === 'clickhouse', 'Session deletion requires relational storage');",
+    "test.fixme(isCloud, 'later');",
+    "test.fail(process.env.CI === 'true', 'flaky');",
+    "test.skip(({ browserName }) => browserName === 'webkit');",
+    "test.skip(trueish, 'x');",
+    "test.skip(10 > n, 'x');",
+    "test.skip(1 === n, 'x');",
+    "test.skip(true || other, 'x');",
+    "test.skip;",
+  ])("leaves a conditional skip to the model: %s", (line) => {
+    expect(reasons(`+${line}\n+expect(res.status()).toBe(403);`)).toEqual([]);
+  });
+
+  it("leaves a conditional skip whose condition is on the next added line to the model", () => {
+    const diff = "+test.skip(\n+  seed.db === 'clickhouse',\n+  'why',\n+);\n+expect(res.status()).toBe(403);";
+    expect(reasons(diff)).toEqual([]);
   });
 
   it("reports both reasons", () => {

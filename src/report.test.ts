@@ -179,18 +179,64 @@ describe("renderMorningReport", () => {
     ]);
     const md = renderMorningReport(db);
     const headline =
-      "2 of 7 jobs ended in a merged pull request, 2 needed no new test, 1 held for review, 1 failed, and 1 not finished. " +
-      "2 items need you. The crew ran for 2 hours 5 minutes and finished because the queue was empty.";
-    expect(md.startsWith(`# CrossCheck Morning Report\n\n${headline}\n\n## Needs you\n\n- \`e\`: test PR #3 held\n`)).toBe(true);
-    expect(md).toContain("- Pull request #3 for `e` at `h` is open and not merged\n");
+      "2 of 7 jobs ended in a merged pull request, 1 were already covered by an existing test, 1 could not be checked, " +
+      "1 held for review, 1 failed, and 1 not finished. 1 item needs you. The crew ran for 2 hours 5 minutes and finished because the queue was empty.";
+    expect(md.startsWith(`# CrossCheck Morning Report\n\n${headline}\n\n## Needs you\n\n- \`e\`: test PR #3 held (pull request #3)\n\n`)).toBe(true);
+    expect(md).not.toContain("is open and not merged");
     expect(md).not.toContain("Pull request #1");
     expect(md).toContain("- 1 job stopped because the reviewer held the pull request: `e`.\n");
     expect(md).toContain("- 1 job stopped because Tirion created a node_modules folder");
     expect(md).toContain("- Merged: 2 pull requests (1 test, 1 fix)\n- Already covered by an existing test: 1\n");
-    expect(md).toContain("- 1 job skipped (no parent id): `d`.\n");
+    expect(md).toContain("## Not checked\n\n- 1 job could not be checked because no parent id: `d`.\n");
+    expect(md).not.toContain("skipped");
     expect(md).toContain("- Reviewer: 0 approved, 0 held\n");
+    expect(md.indexOf("## What went wrong")).toBeLessThan(md.indexOf("## Not checked"));
+    expect(md.indexOf("## Not checked")).toBeLessThan(md.indexOf("## What the crew delivered"));
     expect(md.indexOf("## What the crew delivered")).toBeLessThan(md.indexOf("## Details\n\n## Run window"));
     expect(md.indexOf("## Details")).toBeLessThan(md.indexOf("## Units"));
+  });
+
+  it("leaves zero counts out of the headline and keeps skipped jobs apart from covered ones", () => {
+    const done = (unitId: string, detail: Record<string, unknown>): LedgerEvent => ({ type: "UNIT_DONE", at: at(1), unitId, detail });
+    seed([
+      ...["a", "b", "c"].map((unitId): LedgerEvent => ({ type: "UNIT_QUEUED", at: at(0), unitId })),
+      done("a", { skipped: true, reason: "path needs ids the seed does not provide: replayId" }),
+      done("b", { skipped: true, reason: "path needs ids the seed does not provide: replayId" }),
+      done("c", { skipped: true, reason: "no ex-member identity was seeded" }),
+    ]);
+    const md = renderMorningReport(db);
+    expect(md).toContain("0 of 3 jobs ended in a merged pull request and 3 could not be checked.");
+    expect(md).not.toContain("already covered by an existing test,");
+    expect(md).toContain("- 2 jobs could not be checked because the crew has no replayId to test with: `a`, `b`.\n");
+    expect(md).toContain("- 1 job could not be checked because the crew has no ex-member user to test with: `c`.\n");
+    expect(md).not.toContain("the seed does not provide");
+  });
+
+  it("lists one Needs you entry per unit: its last reason, cleaned, with its open pull request", () => {
+    const opened = (unitId: string, number: number): LedgerEvent => ({ type: "PR_OPENED", at: at(1), unitId, number, headSha: "h" });
+    const needs = (unitId: string, reason: string): LedgerEvent => ({ type: "NEEDS_YOU", at: at(2), unitId, reason });
+    seed([
+      ...["p", "q", "r", "s"].map((unitId): LedgerEvent => ({ type: "UNIT_QUEUED", at: at(0), unitId })),
+      opened("p", 4),
+      opened("r", 5),
+      opened("s", 6),
+      needs("p", "first reason"),
+      needs("p", "x".repeat(250)),
+      needs("p", "look in /Users/me/My Project/a.ts please " + "y".repeat(250)),
+      needs("q", "no pull request here"),
+      needs("q", "still none"),
+      { type: "MERGED", at: at(3), unitId: "s", pr: 6, mergeSha: "m" },
+      { type: "UNIT_DONE", at: at(3), unitId: "s" },
+    ]);
+    const md = renderMorningReport(db);
+    const section = md.slice(md.indexOf("## Needs you"), md.indexOf("## What went wrong"));
+    const lines = section.split("\n").filter((l) => l.startsWith("- "));
+    expect(lines).toHaveLength(3);
+    expect(lines[0]).toBe("- `p`: look in <path> please " + "y".repeat(200 - "look in <path> please ".length - 1) + "… (pull request #4)");
+    expect(lines[1]).toBe("- `q`: still none");
+    expect(lines[2]).toBe("- Pull request #5 for `r` at `h` is open and not merged");
+    expect(md).not.toContain("first reason");
+    expect(md).toContain("3 items need you.");
   });
 
   it("groups failures by plain cause, cleans other reasons and cuts the Units lines", () => {
@@ -245,7 +291,7 @@ describe("renderMorningReport", () => {
     const md = renderMorningReport(db);
     expect(md).toContain("# CrossCheck Morning Report\n\nNo jobs were queued. Nothing needs you. No run has started.\n");
     expect(md).toContain("## What went wrong\n\nNothing went wrong.\n");
-    expect(md).toContain("- Merged: 0 pull requests\n- Already covered by an existing test: 0\n- Skipped: 0\n- Reviewer: 0 approved, 0 held\n");
+    expect(md).toContain("- Merged: 0 pull requests\n- Already covered by an existing test: 0\n- Reviewer: 0 approved, 0 held\n");
   });
 
   it("keeps the stub warning above the headline", () => {

@@ -20,7 +20,7 @@ import { openState, type State } from "./state.js";
 import type { Heartbeat } from "./timeline.js";
 import { ASPECTS, denialOf, fixGroupFor, loadPolicy, type Aspect, type PolicyRule } from "./surveyor.js";
 import { bundledTarget, type Target } from "./target.js";
-import { SWAP_OWNER_PHRASE } from "./test-runner.js";
+import { EX_MEMBER_PHRASE, SWAP_OWNER_PHRASE } from "./test-runner.js";
 import { asProbeVerdict, type NodeId, type ReviewRecord, type UnitContext, type UnitProgress } from "./unit-steps.js";
 import { openWorkflowStore, runUnitWorkflow, workflowDbPath } from "./unit-workflow.js";
 
@@ -181,6 +181,11 @@ function aspectTask(rule: PolicyRule, aspect: Exclude<Aspect, "hostile">): strin
     ...(aspect === "swap"
       ? [
           `An existing swap test counts only if its title says \`${SWAP_OWNER_PHRASE}\` the parent. Any other swap test for this operation stays exactly as it is, and the right one is added next to it under a new title that contains the words \`${SWAP_OWNER_PHRASE}\`.`,
+        ]
+      : []),
+    ...(aspect === "ex-member"
+      ? [
+          `An existing ex-member test counts only if its title contains the words \`${EX_MEMBER_PHRASE}\`. Any other ex-member test for this operation stays exactly as it is, and the right one is added next to it under a new title that contains the words \`${EX_MEMBER_PHRASE}\`.`,
         ]
       : []),
     "Name that test on a line of its own in your final answer, in the exact form `EXISTING_TEST: <spec file> :: <test title>` (the spec file's path from the repository root).",
@@ -435,7 +440,7 @@ export async function runCrew(opts: RunCrewOptions): Promise<CrewResult> {
       integrator: opts.integrator,
       ladder: opts.ladder,
       reviewModel: opts.reviewer.model,
-      facts: { identities: facts.identities, policyRoles: facts.policyRoles },
+      facts: { identities: facts.identities, policyRoles: facts.policyRoles, denied: facts.denied },
       prompts: {
         patch: (patchRule, kind, evidence, lessons, aspect) =>
           buildPrompt(patchRule, kind, evidence, lessons, aspect, opts.target),

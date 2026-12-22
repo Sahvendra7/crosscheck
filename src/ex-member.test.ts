@@ -321,4 +321,15 @@ describe("ex-member test prompt", () => {
       expect(buildPrompt(rule, "test", [], [], aspect)).not.toContain("THEN removes it from the team");
     }
   });
+
+  it("counts an existing test only if its title says the user was removed from the team", () => {
+    const prompt = buildPrompt(rule, "test", [], [], "ex-member");
+    expect(prompt).toContain("An existing ex-member test counts only if its title contains the words `removed from the team`.");
+    expect(prompt).toContain(
+      "Any other ex-member test for this operation stays exactly as it is, and the right one is added next to it under a new title that contains the words `removed from the team`.",
+    );
+    for (const aspect of ["hostile", "swap", "view-only"] as const) {
+      expect(buildPrompt(rule, "test", [], [], aspect)).not.toContain("`removed from the team`");
+    }
+  });
 });

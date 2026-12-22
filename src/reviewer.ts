@@ -6,7 +6,7 @@ import { createHash } from "node:crypto";
 import { agent, chatCompletionsModel, type ModelProvider } from "@future-agi/omega-core";
 import type { SonarReceipt } from "./gatekeeper.js";
 import type { TestRunSummary } from "./integrator.js";
-import { denialOf, SWAP_SETUP, type Aspect, type PolicyRule } from "./surveyor.js";
+import { denialOf, EX_MEMBER_SETUP, SWAP_SETUP, type Aspect, type PolicyRule } from "./surveyor.js";
 
 export const DEFAULT_REVIEW_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai";
 export const DEFAULT_REVIEW_MODEL = "gemini-3.5-flash-lite";
@@ -59,7 +59,7 @@ export interface ReviewInput {
   /** Which denial the unit's test has to pin; a missing one means `hostile`. */
   aspect?: Aspect;
   /** The target's test users and roles, so the reviewer can tell who sends a denied request. */
-  facts?: { identities: string; policyRoles: string };
+  facts?: { identities: string; policyRoles: string; denied: string };
   /** The probe's verdict and, when known, what each identity saw. */
   before: string;
   after: string;
@@ -89,12 +89,17 @@ export function buildReviewPrompt(input: ReviewInput): string {
     `Unit kind: ${kind}`,
     `Policy rule: ${rule.id} (resource ${rule.resource}, action ${rule.action}, route ${rule.routeFile})`,
     `Expectations: owner ${e.owner}, collaborator ${e.collaborator}, hostile ${e.hostile}`,
-    ...(facts ? [`Target facts: ${facts.identities} ${facts.policyRoles}`] : []),
+    ...(facts ? [`Target facts: ${facts.identities} ${facts.policyRoles} ${facts.denied}`] : []),
     `Unit aspect: ${aspect}. The denial under review is the ${what}.`,
     `${task}, ${assertion}.`,
     "Do not hold it for not also pinning the denial of another aspect.",
     ...(aspect === "swap"
       ? [`${SWAP_SETUP}. Hold the test unless the diff shows the attacker creating or owning the parent it sends.`]
+      : []),
+    ...(aspect === "ex-member"
+      ? [
+          `${EX_MEMBER_SETUP}. Hold the test unless the diff shows the same login getting a 2xx on the team's object while still a member, and then being removed from the team before the denied request.`,
+        ]
       : []),
     `Probe before the patch: ${before}`,
     `Probe after the patch: ${after}`,
@@ -111,7 +116,31 @@ export function buildReviewPrompt(input: ReviewInput): string {
   ].join("\n");
 }
 
-const SKIPPED_TEST = /\b(?:test|it|describe)\.(?:skip|only|fixme|fail)\b/;
+const SKIPPED_TEST = /\b(test|it|describe)\.(skip|only|fixme|fail)\b/g;
+/** A first argument that makes a skip unconditional: a title, a literal `true` or `1`, or none at all. */
+const UNCONDITIONAL_ARGUMENT = /^(?:["'`)]|(?:true|1)\s*(?:[,)]|$))/;
+
+/** Whether the call after a `.skip`, `.fixme` or `.fail` is unconditional; its argument may sit on the next line. */
+function isUnconditionalCall(rest: string, nextLine: string): boolean {
+  const open = rest.trimStart();
+  if (!open.startsWith("(")) return false;
+  const argument = open.slice(1).trimStart() || nextLine.trimStart();
+  return UNCONDITIONAL_ARGUMENT.test(argument);
+}
+
+/**
+ * Whether an added line skips or focuses a test for good. `.only` and `describe.skip` always count; a skip that
+ * waits on a condition (`test.skip(seed.db === 'x', 'why')`) is a legitimate guard and is left to the model.
+ */
+function skipsOrFocuses(added: readonly string[]): boolean {
+  return added.some((line, i) =>
+    [...line.matchAll(SKIPPED_TEST)].some((match) => {
+      const [found, receiver, name] = match;
+      if (name === "only" || (receiver === "describe" && name === "skip")) return true;
+      return isUnconditionalCall(line.slice((match.index ?? 0) + found.length), added[i + 1] ?? "");
+    }),
+  );
+}
 const DENIAL_STATUS = /\b40[134]\b/;
 
 /** Whether an added `expect(...)` statement, possibly wrapped over lines, names a denial status. */
@@ -136,7 +165,7 @@ export function holdReasonsOf({ rule, kind, aspect = "hostile", diff }: Pick<Rev
     .map((line) => line.slice(1))
     .filter((line) => !line.trimStart().startsWith("//"));
   const reasons: string[] = [];
-  if (added.some((line) => SKIPPED_TEST.test(line))) reasons.push("the diff skips or focuses a test");
+  if (skipsOrFocuses(added)) reasons.push("the diff skips or focuses a test");
   // A fix may add no API test, and a public rule's test pins a 2xx.
   const pinsDenial = kind === "test" && !(aspect === "hostile" && rule.expect.hostile === "public");
   if (pinsDenial && !assertsDenialStatus(added.join("\n"))) {

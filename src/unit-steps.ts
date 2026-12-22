@@ -72,7 +72,7 @@ export interface UnitContext {
   ladder: Ladder;
   reviewModel: string;
   /** The target's test users and roles, told to the Reviewer. */
-  facts: Pick<PromptFacts, "identities" | "policyRoles">;
+  facts: Pick<PromptFacts, "identities" | "policyRoles" | "denied">;
   prompts: {
     patch: typeof buildPrompt;
     fixup: typeof buildSonarFixupPrompt;

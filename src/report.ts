@@ -241,7 +241,9 @@ function countEndings(endings: ReadonlyMap<string, Ending>): Record<EndKind, num
 function countsSentence(counts: Record<EndKind, number>, total: number): string {
   if (total === 0) return "No jobs were queued.";
   const rest: [number, string][] = [
-    [counts.covered + counts.skipped, "needed no new test"],
+    [counts.covered, "were already covered by an existing test"],
+    // A skipped job was never tested, so it is not the same as covered.
+    [counts.skipped, "could not be checked"],
     [counts.held, "held for review"],
     [counts.done, "ended another way"],
     [counts.failed, "failed"],
@@ -282,6 +284,27 @@ function openPullRequests(events: readonly LedgerEvent[], endings: ReadonlyMap<s
   });
 }
 
+/** One entry per unit that asked for a person: its last reason, with its open pull request when it has one. */
+function needsYouLines(
+  events: readonly LedgerEvent[],
+  endings: ReadonlyMap<string, Ending>,
+  tag: (unitId: string) => string,
+): string[] {
+  const lastReason = new Map<string, string>();
+  for (const e of events) if (e.type === "NEEDS_YOU") lastReason.set(e.unitId, e.reason);
+  const open = new Map(openPullRequests(events, endings).map((p) => [p.unitId, p]));
+  const lines: string[] = [];
+  for (const [unitId, reason] of lastReason) {
+    const pr = open.get(unitId);
+    open.delete(unitId);
+    lines.push(code(unitId) + ": " + cleanLine(reason, 200) + (pr ? " (pull request #" + String(pr.number) + ")" + tag(unitId) : ""));
+  }
+  for (const p of open.values()) {
+    lines.push(`Pull request #${p.number} for ${code(p.unitId)} at ${code(p.headSha)} is open and not merged${tag(p.unitId)}`);
+  }
+  return lines;
+}
+
 function addTo(map: Map<string, string[]>, key: string, unitId: string): void {
   const list = map.get(key);
   if (list) list.push(unitId);
@@ -305,6 +328,29 @@ function failureLines(endings: ReadonlyMap<string, Ending>): string[] {
   });
   if (other.length > 0) lines.push("- " + plural(other.length, "job", "jobs") + " stopped for another reason:", ...other);
   return lines;
+}
+
+/** The prober's reasons for skipping a rule, in plain words; any other reason is shown cleaned. */
+function notCheckedCause(reason: string): string {
+  const ids = /^path needs ids the seed does not provide: (.+)$/.exec(reason)?.[1];
+  if (ids) return "the crew has no " + ids + " to test with";
+  const identity = /^no (\S+) identity was seeded$/.exec(reason)?.[1];
+  if (identity) return "the crew has no " + identity + " user to test with";
+  const seedFailed = /^seed_failed: (.+)$/.exec(reason)?.[1];
+  if (seedFailed) return "the crew could not create the ids it needs (" + seedFailed + ")";
+  if (reason.startsWith("rule is escalated")) return "the rule is escalated to a person, so the crew does not probe it";
+  return cleanLine(reason, 120) || "no reason was recorded";
+}
+
+/** Skipped jobs, one line per cause with its unit names: nobody could check them. */
+function notCheckedLines(endings: ReadonlyMap<string, Ending>): string[] {
+  const byCause = new Map<string, string[]>();
+  for (const [unitId, { kind, reason }] of endings) {
+    if (kind === "skipped") addTo(byCause, notCheckedCause(reason), unitId);
+  }
+  return [...byCause].map(
+    ([cause, units]) => "- " + plural(units.length, "job", "jobs") + " could not be checked because " + cause + ": " + units.map(code).join(", ") + ".",
+  );
 }
 
 /** What went wrong, in plain words; empty when nothing did. */
@@ -344,14 +390,6 @@ function deliveredLines(events: readonly LedgerEvent[], endings: ReadonlyMap<str
     "- Merged: " + plural(counts.merged, "pull request", "pull requests") + (counts.merged > 0 ? " (" + breakdown.join(", ") + ")" : ""),
     "- Already covered by an existing test: " + String(counts.covered),
   ];
-  const skipped = new Map<string, string[]>();
-  for (const [unitId, { kind, reason }] of endings) {
-    if (kind === "skipped") addTo(skipped, cleanLine(reason, 120) || "no reason recorded", unitId);
-  }
-  for (const [reason, units] of skipped) {
-    lines.push("- " + plural(units.length, "job", "jobs") + " skipped (" + reason + "): " + units.map(code).join(", ") + ".");
-  }
-  if (skipped.size === 0) lines.push("- Skipped: 0");
   lines.push("- Reviewer: " + String(crew.approved) + " approved, " + String(crew.reviews.length - crew.approved) + " held");
   return lines;
 }
@@ -428,7 +466,6 @@ export function renderMorningReport(dbPath: string): string {
       (e) => `${e.at}: ${code(e.unitId)} from ${code(e.fromProfile)} (${code(e.fromModel)}): ${e.reason}${tag(e.unitId)}`,
     );
     const slept = of("RUN_SLEPT").map((e) => `${e.at} until ${e.until}: ${e.reason}`);
-    const needsYou = of("NEEDS_YOU").map((e) => `${code(e.unitId)}: ${e.reason}`);
 
     const fixups = collectFixups(events);
     const short = (sha: string | undefined): string => (sha ? code(sha.slice(0, 8)) : "—");
@@ -454,10 +491,7 @@ export function renderMorningReport(dbPath: string): string {
     const endings = unitEndings(events);
     const needs = [
       ...breaches.map((b) => "**Breach found:** " + b),
-      ...needsYou,
-      ...openPullRequests(events, endings).map(
-        (p) => `Pull request #${p.number} for ${code(p.unitId)} at ${code(p.headSha)} is open and not merged${tag(p.unitId)}`,
-      ),
+      ...needsYouLines(events, endings, tag),
     ];
     const headline = [
       countsSentence(countEndings(endings), endings.size),
@@ -481,6 +515,8 @@ export function renderMorningReport(dbPath: string): string {
     out.push(headline, "");
     section("Needs you", bullets(needs, "Nothing needs you."));
     section("What went wrong", wentWrong.length > 0 ? wentWrong : ["Nothing went wrong."]);
+    const notChecked = notCheckedLines(endings);
+    if (notChecked.length > 0) section("Not checked", notChecked);
     section("What the crew delivered", deliveredLines(events, endings, crew));
     out.push("## Details", "");
     section("Run window", bullets(window, ""));

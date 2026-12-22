@@ -393,7 +393,7 @@ describe("Playwright test runner", () => {
 
     const patchWith = (
       finalText: string,
-      aspect?: "swap" | "view-only" | "hostile",
+      aspect?: "swap" | "view-only" | "ex-member" | "hostile",
       edit?: (cwd: string) => void,
       method = "GET",
     ): Promise<PatchOutcome> => {
@@ -442,6 +442,26 @@ describe("Playwright test runner", () => {
       expect(reasonOf(await patchWith(text, "swap"))).toBe("no_test_added");
       expect(calls.filter((c) => !c.onBase)).toHaveLength(0);
       expect(await patchWith(text, "view-only")).toEqual({ kind: "covered", spec: SPEC, title: plain });
+    });
+
+    it("counts an ex-member test as covered only when its title says the user was removed from the team", async () => {
+      const plain = "viewer reads a website";
+      const removed = "GET is denied once the user is Removed From The Team";
+      await declare(
+        `test("${plain}", async () => {\n  await viewer.get("/api/websites/1");\n});\n` +
+          `test("${removed}", async () => {\n  await viewer.get("/api/websites/1");\n});\n`,
+      );
+      const text = `EXISTING_TEST: ${SPEC} :: ${plain}\n`;
+      onBranch = { code: 0, stdout: titled("expected", plain) };
+      expect(reasonOf(await patchWith(text, "ex-member"))).toBe("no_test_added");
+      expect(calls.filter((c) => !c.onBase)).toHaveLength(0);
+
+      onBranch = { code: 0, stdout: titled("expected", removed) };
+      expect(await patchWith(`EXISTING_TEST: ${SPEC} :: ${removed}\n`, "ex-member")).toEqual({
+        kind: "covered",
+        spec: SPEC,
+        title: removed,
+      });
     });
 
     it("fails as before when the named test does not run green", async () => {
