@@ -9,6 +9,7 @@ import {
   createReviewer,
   createReviewerFromEnv,
   createStubReviewer,
+  holdReasonsOf,
   keyFallbackFetch,
   isCompleteStream,
   parseVerdict,
@@ -97,6 +98,9 @@ describe("buildReviewPrompt", () => {
     const instructions = REVIEW_INSTRUCTIONS;
     expect(instructions).toContain("Work out which test user sends each request that the test asserts is denied");
     expect(instructions).toContain("Hold if that user is `admin`, the owner, or anyone the facts do not name as the refused identity");
+    expect(instructions).toContain("Hold when no assertion checks the HTTP status of the denied request");
+    expect(instructions).toContain("Hold when that status assertion also accepts a 2xx, unless the test then asserts that the 2xx answer holds nothing");
+    expect(instructions).toContain("Do not hold a test for asserting that status");
   });
 
   it("says when there is no test run, condition or diff", () => {
@@ -120,6 +124,85 @@ describe("buildReviewPrompt", () => {
     const { inside } = delimited(buildReviewPrompt(input({ diff })));
     expect(inside).toContain(`[TRUNCATED: diff cut at ${MAX_DIFF_CHARS} of ${diff.length} characters]`);
     expect(inside.startsWith(`${"x".repeat(MAX_DIFF_CHARS)}\n`)).toBe(true);
+  });
+});
+
+describe("holdReasonsOf", () => {
+  const SKIP = "the diff skips or focuses a test";
+  const NO_STATUS = "no added assertion checks the HTTP status of the denied request";
+  const reasons = (diff: string | undefined, over: Partial<ReviewInput> = {}): string[] =>
+    holdReasonsOf({ ...input(over), diff });
+
+  it.each([
+    "+expect(res.status()).toBe(403);",
+    "+expect(res.status()).toBe(401);",
+    "+expect(response.status).toEqual(404);",
+    "+expect([401, 404]).toContain(res.status());",
+    "+expect(\n+  res.status(),\n+).toBe(403);",
+    "+expect(res.status()).toBe(\n+  403,\n+);",
+    "+await expect(res).toHaveProperty('status', 404);",
+  ])("lets %j through", (diff) => {
+    expect(reasons(diff)).toEqual([]);
+  });
+
+  it("holds when only an unchanged-object check is left", () => {
+    const diff = "+test('denies with 403 status', async () => {\n+  expect(after).toEqual(before);\n+});";
+    expect(reasons(diff)).toEqual([NO_STATUS]);
+  });
+
+  it.each([
+    "+expect(res.status()).toBe(200);",
+    "+expect(res.ok()).toBe(false); // 403",
+    "+// expect(res.status()).toBe(403);",
+    " expect(res.status()).toBe(403);",
+    "-expect(res.status()).toBe(403);",
+    "+++ b/expect(res.status()).toBe(403);",
+    "",
+  ])("holds %j: no added line asserts a denial status", (diff) => {
+    expect(reasons(diff)).toEqual([NO_STATUS]);
+  });
+
+  it.each([
+    "test.skip('denies', async () => {",
+    "test.only('denies', async () => {",
+    "it.fixme('denies', () => {",
+    "describe.skip('rule', () => {",
+    "test.describe.only('rule', () => {",
+    "test.fail('denies', async () => {",
+    "test.skip(true, 'later');",
+    "test.fixme();",
+  ])("holds a skipped or focused test: %s", (line) => {
+    expect(reasons(`+${line}\n+expect(res.status()).toBe(403);`)).toEqual([SKIP]);
+  });
+
+  it("reports both reasons", () => {
+    expect(reasons("+test.skip('x', () => {});")).toEqual([SKIP, NO_STATUS]);
+  });
+
+  it.each([
+    "-test.skip('denies', () => {",
+    " test.only('denies', () => {",
+    "+latest.skip('x');",
+    "+test.skipped = 1;",
+  ])("does not read %j as a skipped test", (line) => {
+    expect(reasons(`${line}\n+expect(res.status()).toBe(403);`)).toEqual([]);
+  });
+
+  it("does not ask for a status assertion of a fix or of a public rule's hostile test", () => {
+    const diff = "+expect(after).toEqual(before);";
+    expect(reasons(diff, { kind: "fix" })).toEqual([]);
+    const rule = { ...input().rule, expect: { owner: "allow", collaborator: "allow", hostile: "public" } } as const;
+    expect(reasons(diff, { rule })).toEqual([]);
+    expect(reasons(diff, { rule, aspect: "hostile" })).toEqual([]);
+    expect(reasons(diff, { rule, aspect: "swap" })).toEqual([NO_STATUS]);
+  });
+
+  it("still holds a skipped test of a fix or a public rule", () => {
+    expect(reasons("+test.skip('x', () => {});", { kind: "fix" })).toEqual([SKIP]);
+  });
+
+  it("leaves a missing diff to the model", () => {
+    expect(reasons(undefined)).toEqual([]);
   });
 });
 
