@@ -49,7 +49,7 @@ OpenAPI Spec + ROLE_PERMISSIONS
   [2. Prober]   ──► 3 identities (Owner / Collaborator / Hostile)
         │           + Parent-Swap BOLA probe (own websiteId + victim segmentId)
         │           + Response-body & owner read-back oracle
-        │           + `crosscheck eval` offline oracle suite (16/16, 100% P/R, 0% FPR)
+        │           + `crosscheck eval` offline oracle suite (18/18, 100% P/R, 0% FPR)
         ▼
   [3. Patcher]  ──► Omega SubagentSupervisor + LocalSandbox({inheritEnv:false})
         │           + Omega FileMemoryStore (cross-unit lessons recalled into prompt)
@@ -81,10 +81,11 @@ Each unit runs as its own Omega workflow (`src/unit-workflow.ts`), checkpointed 
 | Patcher | has Tirion write the test or fix, then runs it twice | a tested commit |
 | Integrator | opens the PR; at the end, merges it | the PR and its head SHA |
 | Gatekeeper | waits for SonarQube Cloud on that exact SHA; a red gate goes back to Tirion once | the Sonar verdict |
-| Reviewer | an Omega model agent that reads the diff for weak or unrelated tests | approve or hold |
+| Reviewer | code holds skipped tests and tests that never check the denial; an Omega model agent reads the rest | approve or hold |
 
 - Every handover is a `HANDOFF` event in the ledger. Code decides everything except the Reviewer's opinion, and **the Reviewer can only hold a PR**: it cannot merge, or overrule a red gate or a failed test.
 - After a crash the unit continues from its last finished step (`WORKFLOW_RESUMED` lists the steps it did not repeat). `verify` fails a run that merged without the Reviewer's approval of that exact commit.
+- Replayed on 20 weak tests we had merged and 105 sabotaged copies, the Reviewer now holds all of them and none of 48 others ([results and limits](./runs/benchmarks/2026-12-22-reviewer-replay/)).
 - The workflow and the Reviewer were added on 2026-12-21/22. Runs published before that used the same gates and ledger, without them.
 
 ### Unplug Any Sponsor (Nothing Is Bolted On)
@@ -110,11 +111,15 @@ Full raw logs, diffs, prompts, and Tirion session files live in [`runs/benchmark
 | **GREEN** (**Tirion's independent 29s fix**) | **126** | **0** | 0 | 21 | **11 passed** |
 
 - Without seeing Umami's real fix, Tirion independently replaced the lookup with `getWebsiteSegment(websiteId, segmentId)` (`+8 -4` lines in 29s) with **zero over-blocking** across all 126 active rules, and wrote 3 regression tests (`57s`) covering hostile, outsider, **swapped IDs**, owner, and collaborator.
-- In addition, **`crosscheck eval`** ([`docs/EVALS.md`](./docs/EVALS.md)) provides a **16/16** deterministic offline oracle benchmark (**100% precision, 100% recall, 0% FPR**) runnable offline with zero API keys.
+- In addition, **`crosscheck eval`** ([`docs/EVALS.md`](./docs/EVALS.md)) provides a **18/18** deterministic offline oracle benchmark (**100% precision, 100% recall, 0% FPR**) runnable offline with zero API keys.
 
 ### Second benchmark: a real bug class CrossCheck first missed
 
 Umami `f8b51b1d8` and `cd130e47c` fixed users downgraded to `view-only` who could still write through a team role. With both fixes reversed, our original three-identity probe found **nothing**. We added a fourth identity, `view-only`, and it found **23** breaches there and **0** on today's Umami. Tirion's 32-second fix for one of those rules cleared 12 of the 23. The identity was added *because of* these bugs, so this shows coverage of the class, not a blind detection: [`runs/benchmarks/2026-12-21-view-only/`](./runs/benchmarks/2026-12-21-view-only/).
+
+### A third question: does leaving the team end the access?
+
+The newest identity, `ex-member`, is a team manager who logs in and is then removed. Their login still works, so only a fresh membership check stops them. Today's Umami refused them on all **116** routes we could probe. The crew can now write tests that pin this.
 
 ---
 
@@ -151,7 +156,7 @@ Real overnight engineering isn't spotless — here are the real bugs, rate limit
 ```bash
 npm ci && npm run build && npm test && npm run typecheck
 
-# 1. Deterministic offline oracle evaluation suite (16/16, zero API keys)
+# 1. Deterministic offline oracle evaluation suite (18/18, zero API keys)
 node dist/cli.js eval
 
 # 2. Offline pull-the-plug (SIGKILL) crash-resume drill (zero API keys)

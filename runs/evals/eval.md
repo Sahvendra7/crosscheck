@@ -1,8 +1,8 @@
 # CrossCheck oracle eval
 
-16/16 cases match, 0 fail.
+18/18 cases match, 0 fail.
 
-Positive class: `breach`. TP 6, FP 0, TN 10, FN 0.
+Positive class: `breach`. TP 7, FP 0, TN 11, FN 0.
 
 - Precision: 100.0%
 - Recall: 100.0%
@@ -28,3 +28,5 @@ An empty denominator (0/0) counts as 100% for precision and recall, and 0% for t
 | ✅ | Status-only guard (benchmark -v1): swapped parent gets 200 [] | `GET /api/websites/{websiteId}/sessions/{sessionId}/activity` | pass | pass |
 | ✅ | view-only RED: the server ignores the global role, so a view-only team manager deletes a segment | `DELETE /api/websites/{websiteId}/segments/{segmentId}` | breach | breach |
 | ✅ | view-only GREEN: a view-only team manager is refused the segment delete | `DELETE /api/websites/{websiteId}/segments/{segmentId}` | pass | pass |
+| ✅ | ex-member RED: the server remembers removed members, so a removed team manager still reads a segment | `GET /api/websites/{websiteId}/segments/{segmentId}` | breach | breach |
+| ✅ | ex-member GREEN: a removed team manager is refused the segment read | `GET /api/websites/{websiteId}/segments/{segmentId}` | pass | pass |

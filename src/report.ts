@@ -166,15 +166,25 @@ export function collectCovered(events: readonly LedgerEvent[]): { unitId: string
 
 const plural = (n: number, one: string, many: string): string => String(n) + " " + (n === 1 ? one : many);
 
-/** Words for a path-looking token or the rest of a path whose folder names hold spaces. */
+const MACHINE_PATH_START = /^(?:~|\/(?:Users|home|root|private|tmp|var|opt))\//;
+
+/** Words for a machine path (API routes stay), including folder names with spaces that more segments follow. */
 function stripLocalPaths(text: string): string {
+  const parts = text.split(/\s+/);
+  // more[i]: word i is a later segment of a path (or a space-split folder name before one)
+  const more: boolean[] = new Array<boolean>(parts.length + 1).fill(false);
+  for (let i = parts.length - 1; i >= 0; i--) {
+    const word = parts[i];
+    const startsToken = word.startsWith("/") || word.startsWith("~");
+    more[i] = !startsToken && (word.includes("/") || more[i + 1]);
+  }
   const words: string[] = [];
   let inPath = false;
-  for (const word of text.split(/\s+/)) {
-    inPath = word.startsWith("/") || word.startsWith("~") || (inPath && word.includes("/"));
+  parts.forEach((word, i) => {
+    inPath = MACHINE_PATH_START.test(word) || (inPath && more[i]);
     if (!inPath) words.push(word);
     else if (words[words.length - 1] !== "<path>") words.push("<path>");
-  }
+  });
   return words.join(" ");
 }
 

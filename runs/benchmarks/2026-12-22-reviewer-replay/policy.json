@@ -1,0 +1,2720 @@
+{
+  "generatedFrom": {
+    "roles": "ec5a09ca121b9299c0aec3ed4eb335a2f55c3e4108d3e54860d0a5c2c7148379",
+    "spec": "6497f705cebca54ec11757c5d041f8031c3089d4b1a49a558bf7bd5dae4c1e2e"
+  },
+  "rules": [
+    {
+      "action": "update",
+      "class": "admin",
+      "expect": {
+        "collaborator": "deny",
+        "hostile": "deny",
+        "owner": "n/a"
+      },
+      "id": "POST /api/admin/teams/{teamId}/2fa",
+      "method": "POST",
+      "operationRef": {
+        "method": "POST",
+        "path": "/api/admin/teams/{teamId}/2fa"
+      },
+      "path": "/api/admin/teams/{teamId}/2fa",
+      "resource": "team",
+      "routeFile": "src/app/api/admin/teams/[teamId]/2fa/route.ts"
+    },
+    {
+      "action": "delete",
+      "class": "admin",
+      "expect": {
+        "collaborator": "deny",
+        "hostile": "deny",
+        "owner": "n/a"
+      },
+      "id": "DELETE /api/admin/users/{userId}/2fa",
+      "method": "DELETE",
+      "operationRef": {
+        "method": "DELETE",
+        "path": "/api/admin/users/{userId}/2fa"
+      },
+      "path": "/api/admin/users/{userId}/2fa",
+      "resource": "user",
+      "routeFile": "src/app/api/admin/users/[userId]/2fa/route.ts"
+    },
+    {
+      "action": "view",
+      "class": "admin",
+      "expect": {
+        "collaborator": "deny",
+        "hostile": "deny",
+        "owner": "n/a"
+      },
+      "id": "GET /api/admin/users/{userId}/2fa",
+      "method": "GET",
+      "operationRef": {
+        "method": "GET",
+        "path": "/api/admin/users/{userId}/2fa"
+      },
+      "path": "/api/admin/users/{userId}/2fa",
+      "resource": "user",
+      "routeFile": "src/app/api/admin/users/[userId]/2fa/route.ts"
+    },
+    {
+      "action": "update",
+      "class": "admin",
+      "expect": {
+        "collaborator": "deny",
+        "hostile": "deny",
+        "owner": "n/a"
+      },
+      "id": "POST /api/admin/users/{userId}/2fa",
+      "method": "POST",
+      "operationRef": {
+        "method": "POST",
+        "path": "/api/admin/users/{userId}/2fa"
+      },
+      "path": "/api/admin/users/{userId}/2fa",
+      "resource": "user",
+      "routeFile": "src/app/api/admin/users/[userId]/2fa/route.ts"
+    },
+    {
+      "action": "delete",
+      "class": "escalate",
+      "expect": {
+        "collaborator": "escalate",
+        "hostile": "escalate",
+        "owner": "escalate"
+      },
+      "id": "DELETE /api/boards/{boardId}",
+      "method": "DELETE",
+      "operationRef": {
+        "method": "DELETE",
+        "path": "/api/boards/{boardId}"
+      },
+      "path": "/api/boards/{boardId}",
+      "reason": "no declared permission for user to delete board",
+      "resource": "board",
+      "routeFile": "src/app/api/boards/[boardId]/route.ts"
+    },
+    {
+      "action": "view",
+      "class": "owner",
+      "expect": {
+        "collaborator": "allow",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "GET /api/boards/{boardId}",
+      "method": "GET",
+      "operationRef": {
+        "method": "GET",
+        "path": "/api/boards/{boardId}"
+      },
+      "path": "/api/boards/{boardId}",
+      "resource": "board",
+      "routeFile": "src/app/api/boards/[boardId]/route.ts"
+    },
+    {
+      "action": "update",
+      "class": "escalate",
+      "expect": {
+        "collaborator": "escalate",
+        "hostile": "escalate",
+        "owner": "escalate"
+      },
+      "id": "POST /api/boards/{boardId}",
+      "method": "POST",
+      "operationRef": {
+        "method": "POST",
+        "path": "/api/boards/{boardId}"
+      },
+      "path": "/api/boards/{boardId}",
+      "reason": "no declared permission for user to update board",
+      "resource": "board",
+      "routeFile": "src/app/api/boards/[boardId]/route.ts"
+    },
+    {
+      "action": "update",
+      "class": "escalate",
+      "expect": {
+        "collaborator": "escalate",
+        "hostile": "escalate",
+        "owner": "escalate"
+      },
+      "id": "POST /api/boards/{boardId}/clone",
+      "method": "POST",
+      "operationRef": {
+        "method": "POST",
+        "path": "/api/boards/{boardId}/clone"
+      },
+      "path": "/api/boards/{boardId}/clone",
+      "reason": "no declared permission for user to update board",
+      "resource": "board",
+      "routeFile": "src/app/api/boards/[boardId]/clone/route.ts"
+    },
+    {
+      "action": "view",
+      "class": "owner",
+      "expect": {
+        "collaborator": "allow",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "GET /api/boards/{boardId}/shares",
+      "method": "GET",
+      "operationRef": {
+        "method": "GET",
+        "path": "/api/boards/{boardId}/shares"
+      },
+      "path": "/api/boards/{boardId}/shares",
+      "resource": "board",
+      "routeFile": "src/app/api/boards/[boardId]/shares/route.ts"
+    },
+    {
+      "action": "update",
+      "class": "escalate",
+      "expect": {
+        "collaborator": "escalate",
+        "hostile": "escalate",
+        "owner": "escalate"
+      },
+      "id": "POST /api/boards/{boardId}/shares",
+      "method": "POST",
+      "operationRef": {
+        "method": "POST",
+        "path": "/api/boards/{boardId}/shares"
+      },
+      "path": "/api/boards/{boardId}/shares",
+      "reason": "no declared permission for user to update board",
+      "resource": "board",
+      "routeFile": "src/app/api/boards/[boardId]/shares/route.ts"
+    },
+    {
+      "action": "delete",
+      "class": "escalate",
+      "expect": {
+        "collaborator": "escalate",
+        "hostile": "escalate",
+        "owner": "escalate"
+      },
+      "id": "DELETE /api/links/{linkId}",
+      "method": "DELETE",
+      "operationRef": {
+        "method": "DELETE",
+        "path": "/api/links/{linkId}"
+      },
+      "path": "/api/links/{linkId}",
+      "reason": "no declared permission for user to delete link",
+      "resource": "link",
+      "routeFile": "src/app/api/links/[linkId]/route.ts"
+    },
+    {
+      "action": "view",
+      "class": "owner",
+      "expect": {
+        "collaborator": "allow",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "GET /api/links/{linkId}",
+      "method": "GET",
+      "operationRef": {
+        "method": "GET",
+        "path": "/api/links/{linkId}"
+      },
+      "path": "/api/links/{linkId}",
+      "resource": "link",
+      "routeFile": "src/app/api/links/[linkId]/route.ts"
+    },
+    {
+      "action": "update",
+      "class": "escalate",
+      "expect": {
+        "collaborator": "escalate",
+        "hostile": "escalate",
+        "owner": "escalate"
+      },
+      "id": "POST /api/links/{linkId}",
+      "method": "POST",
+      "operationRef": {
+        "method": "POST",
+        "path": "/api/links/{linkId}"
+      },
+      "path": "/api/links/{linkId}",
+      "reason": "no declared permission for user to update link",
+      "resource": "link",
+      "routeFile": "src/app/api/links/[linkId]/route.ts"
+    },
+    {
+      "action": "view",
+      "class": "owner",
+      "expect": {
+        "collaborator": "allow",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "GET /api/links/{linkId}/shares",
+      "method": "GET",
+      "operationRef": {
+        "method": "GET",
+        "path": "/api/links/{linkId}/shares"
+      },
+      "path": "/api/links/{linkId}/shares",
+      "resource": "link",
+      "routeFile": "src/app/api/links/[linkId]/shares/route.ts"
+    },
+    {
+      "action": "update",
+      "class": "escalate",
+      "expect": {
+        "collaborator": "escalate",
+        "hostile": "escalate",
+        "owner": "escalate"
+      },
+      "id": "POST /api/links/{linkId}/shares",
+      "method": "POST",
+      "operationRef": {
+        "method": "POST",
+        "path": "/api/links/{linkId}/shares"
+      },
+      "path": "/api/links/{linkId}/shares",
+      "reason": "no declared permission for user to update link",
+      "resource": "link",
+      "routeFile": "src/app/api/links/[linkId]/shares/route.ts"
+    },
+    {
+      "action": "delete",
+      "class": "escalate",
+      "expect": {
+        "collaborator": "escalate",
+        "hostile": "escalate",
+        "owner": "escalate"
+      },
+      "id": "DELETE /api/me/api-keys/{keyId}",
+      "method": "DELETE",
+      "operationRef": {
+        "method": "DELETE",
+        "path": "/api/me/api-keys/{keyId}"
+      },
+      "path": "/api/me/api-keys/{keyId}",
+      "reason": "no declared permission for user to delete apiKey",
+      "resource": "apiKey",
+      "routeFile": "src/app/api/me/api-keys/[keyId]/route.ts"
+    },
+    {
+      "action": "delete",
+      "class": "escalate",
+      "expect": {
+        "collaborator": "escalate",
+        "hostile": "escalate",
+        "owner": "escalate"
+      },
+      "id": "DELETE /api/pixels/{pixelId}",
+      "method": "DELETE",
+      "operationRef": {
+        "method": "DELETE",
+        "path": "/api/pixels/{pixelId}"
+      },
+      "path": "/api/pixels/{pixelId}",
+      "reason": "no declared permission for user to delete pixel",
+      "resource": "pixel",
+      "routeFile": "src/app/api/pixels/[pixelId]/route.ts"
+    },
+    {
+      "action": "view",
+      "class": "owner",
+      "expect": {
+        "collaborator": "allow",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "GET /api/pixels/{pixelId}",
+      "method": "GET",
+      "operationRef": {
+        "method": "GET",
+        "path": "/api/pixels/{pixelId}"
+      },
+      "path": "/api/pixels/{pixelId}",
+      "resource": "pixel",
+      "routeFile": "src/app/api/pixels/[pixelId]/route.ts"
+    },
+    {
+      "action": "update",
+      "class": "escalate",
+      "expect": {
+        "collaborator": "escalate",
+        "hostile": "escalate",
+        "owner": "escalate"
+      },
+      "id": "POST /api/pixels/{pixelId}",
+      "method": "POST",
+      "operationRef": {
+        "method": "POST",
+        "path": "/api/pixels/{pixelId}"
+      },
+      "path": "/api/pixels/{pixelId}",
+      "reason": "no declared permission for user to update pixel",
+      "resource": "pixel",
+      "routeFile": "src/app/api/pixels/[pixelId]/route.ts"
+    },
+    {
+      "action": "view",
+      "class": "owner",
+      "expect": {
+        "collaborator": "allow",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "GET /api/pixels/{pixelId}/shares",
+      "method": "GET",
+      "operationRef": {
+        "method": "GET",
+        "path": "/api/pixels/{pixelId}/shares"
+      },
+      "path": "/api/pixels/{pixelId}/shares",
+      "resource": "pixel",
+      "routeFile": "src/app/api/pixels/[pixelId]/shares/route.ts"
+    },
+    {
+      "action": "update",
+      "class": "escalate",
+      "expect": {
+        "collaborator": "escalate",
+        "hostile": "escalate",
+        "owner": "escalate"
+      },
+      "id": "POST /api/pixels/{pixelId}/shares",
+      "method": "POST",
+      "operationRef": {
+        "method": "POST",
+        "path": "/api/pixels/{pixelId}/shares"
+      },
+      "path": "/api/pixels/{pixelId}/shares",
+      "reason": "no declared permission for user to update pixel",
+      "resource": "pixel",
+      "routeFile": "src/app/api/pixels/[pixelId]/shares/route.ts"
+    },
+    {
+      "action": "view",
+      "class": "owner",
+      "expect": {
+        "collaborator": "allow",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "GET /api/realtime/{websiteId}",
+      "method": "GET",
+      "operationRef": {
+        "method": "GET",
+        "path": "/api/realtime/{websiteId}"
+      },
+      "path": "/api/realtime/{websiteId}",
+      "resource": "website",
+      "routeFile": "src/app/api/realtime/[websiteId]/route.ts"
+    },
+    {
+      "action": "delete",
+      "class": "owner",
+      "expect": {
+        "collaborator": "allow",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "DELETE /api/share/id/{shareId}",
+      "inheritsFrom": "entity",
+      "method": "DELETE",
+      "operationRef": {
+        "method": "DELETE",
+        "path": "/api/share/id/{shareId}"
+      },
+      "path": "/api/share/id/{shareId}",
+      "resource": "share",
+      "routeFile": "src/app/api/share/id/[shareId]/route.ts"
+    },
+    {
+      "action": "view",
+      "class": "owner",
+      "expect": {
+        "collaborator": "allow",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "GET /api/share/id/{shareId}",
+      "inheritsFrom": "entity",
+      "method": "GET",
+      "operationRef": {
+        "method": "GET",
+        "path": "/api/share/id/{shareId}"
+      },
+      "path": "/api/share/id/{shareId}",
+      "resource": "share",
+      "routeFile": "src/app/api/share/id/[shareId]/route.ts"
+    },
+    {
+      "action": "update",
+      "class": "owner",
+      "expect": {
+        "collaborator": "allow",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "POST /api/share/id/{shareId}",
+      "inheritsFrom": "entity",
+      "method": "POST",
+      "operationRef": {
+        "method": "POST",
+        "path": "/api/share/id/{shareId}"
+      },
+      "path": "/api/share/id/{shareId}",
+      "resource": "share",
+      "routeFile": "src/app/api/share/id/[shareId]/route.ts"
+    },
+    {
+      "action": "delete",
+      "class": "owner",
+      "expect": {
+        "collaborator": "deny",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "DELETE /api/teams/{teamId}",
+      "method": "DELETE",
+      "operationRef": {
+        "method": "DELETE",
+        "path": "/api/teams/{teamId}"
+      },
+      "path": "/api/teams/{teamId}",
+      "resource": "team",
+      "routeFile": "src/app/api/teams/[teamId]/route.ts"
+    },
+    {
+      "action": "view",
+      "class": "owner",
+      "expect": {
+        "collaborator": "allow",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "GET /api/teams/{teamId}",
+      "method": "GET",
+      "operationRef": {
+        "method": "GET",
+        "path": "/api/teams/{teamId}"
+      },
+      "path": "/api/teams/{teamId}",
+      "resource": "team",
+      "routeFile": "src/app/api/teams/[teamId]/route.ts"
+    },
+    {
+      "action": "update",
+      "class": "owner",
+      "expect": {
+        "collaborator": "deny",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "POST /api/teams/{teamId}",
+      "method": "POST",
+      "operationRef": {
+        "method": "POST",
+        "path": "/api/teams/{teamId}"
+      },
+      "path": "/api/teams/{teamId}",
+      "resource": "team",
+      "routeFile": "src/app/api/teams/[teamId]/route.ts"
+    },
+    {
+      "action": "view",
+      "class": "owner",
+      "expect": {
+        "collaborator": "allow",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "GET /api/teams/{teamId}/boards",
+      "method": "GET",
+      "operationRef": {
+        "method": "GET",
+        "path": "/api/teams/{teamId}/boards"
+      },
+      "path": "/api/teams/{teamId}/boards",
+      "resource": "team",
+      "routeFile": "src/app/api/teams/[teamId]/boards/route.ts"
+    },
+    {
+      "action": "view",
+      "class": "owner",
+      "expect": {
+        "collaborator": "allow",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "GET /api/teams/{teamId}/links",
+      "method": "GET",
+      "operationRef": {
+        "method": "GET",
+        "path": "/api/teams/{teamId}/links"
+      },
+      "path": "/api/teams/{teamId}/links",
+      "resource": "team",
+      "routeFile": "src/app/api/teams/[teamId]/links/route.ts"
+    },
+    {
+      "action": "view",
+      "class": "owner",
+      "expect": {
+        "collaborator": "allow",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "GET /api/teams/{teamId}/pixels",
+      "method": "GET",
+      "operationRef": {
+        "method": "GET",
+        "path": "/api/teams/{teamId}/pixels"
+      },
+      "path": "/api/teams/{teamId}/pixels",
+      "resource": "team",
+      "routeFile": "src/app/api/teams/[teamId]/pixels/route.ts"
+    },
+    {
+      "action": "view",
+      "class": "owner",
+      "expect": {
+        "collaborator": "allow",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "GET /api/teams/{teamId}/users",
+      "method": "GET",
+      "operationRef": {
+        "method": "GET",
+        "path": "/api/teams/{teamId}/users"
+      },
+      "path": "/api/teams/{teamId}/users",
+      "resource": "team",
+      "routeFile": "src/app/api/teams/[teamId]/users/route.ts"
+    },
+    {
+      "action": "update",
+      "class": "owner",
+      "expect": {
+        "collaborator": "deny",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "POST /api/teams/{teamId}/users",
+      "method": "POST",
+      "operationRef": {
+        "method": "POST",
+        "path": "/api/teams/{teamId}/users"
+      },
+      "path": "/api/teams/{teamId}/users",
+      "resource": "team",
+      "routeFile": "src/app/api/teams/[teamId]/users/route.ts"
+    },
+    {
+      "action": "delete",
+      "class": "owner",
+      "expect": {
+        "collaborator": "n/a",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "DELETE /api/teams/{teamId}/users/{userId}",
+      "method": "DELETE",
+      "operationRef": {
+        "method": "DELETE",
+        "path": "/api/teams/{teamId}/users/{userId}"
+      },
+      "override": {
+        "evidence": "src/permissions/team.ts:101",
+        "reason": "The probed member is the collaborator, and a member may remove themself (leave the team), so a 2xx would not be a breach and would leave the owner nothing to remove."
+      },
+      "path": "/api/teams/{teamId}/users/{userId}",
+      "resource": "team",
+      "routeFile": "src/app/api/teams/[teamId]/users/[userId]/route.ts",
+      "swap": true
+    },
+    {
+      "action": "view",
+      "class": "owner",
+      "expect": {
+        "collaborator": "deny",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "GET /api/teams/{teamId}/users/{userId}",
+      "method": "GET",
+      "operationRef": {
+        "method": "GET",
+        "path": "/api/teams/{teamId}/users/{userId}"
+      },
+      "override": {
+        "evidence": "src/app/api/teams/[teamId]/users/[userId]/route.ts:21",
+        "reason": "Reading one membership requires canUpdateTeam (team owner or manager), so a plain team member is correctly denied."
+      },
+      "path": "/api/teams/{teamId}/users/{userId}",
+      "resource": "team",
+      "routeFile": "src/app/api/teams/[teamId]/users/[userId]/route.ts",
+      "swap": true
+    },
+    {
+      "action": "update",
+      "class": "owner",
+      "expect": {
+        "collaborator": "deny",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "POST /api/teams/{teamId}/users/{userId}",
+      "method": "POST",
+      "operationRef": {
+        "method": "POST",
+        "path": "/api/teams/{teamId}/users/{userId}"
+      },
+      "path": "/api/teams/{teamId}/users/{userId}",
+      "resource": "team",
+      "routeFile": "src/app/api/teams/[teamId]/users/[userId]/route.ts",
+      "swap": true
+    },
+    {
+      "action": "view",
+      "class": "owner",
+      "expect": {
+        "collaborator": "allow",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "GET /api/teams/{teamId}/websites",
+      "method": "GET",
+      "operationRef": {
+        "method": "GET",
+        "path": "/api/teams/{teamId}/websites"
+      },
+      "path": "/api/teams/{teamId}/websites",
+      "resource": "team",
+      "routeFile": "src/app/api/teams/[teamId]/websites/route.ts"
+    },
+    {
+      "action": "delete",
+      "class": "escalate",
+      "expect": {
+        "collaborator": "escalate",
+        "hostile": "escalate",
+        "owner": "escalate"
+      },
+      "id": "DELETE /api/users/{userId}",
+      "method": "DELETE",
+      "operationRef": {
+        "method": "DELETE",
+        "path": "/api/users/{userId}"
+      },
+      "path": "/api/users/{userId}",
+      "reason": "no declared permission for user to delete user",
+      "resource": "user",
+      "routeFile": "src/app/api/users/[userId]/route.ts"
+    },
+    {
+      "action": "view",
+      "class": "owner",
+      "expect": {
+        "collaborator": "deny",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "GET /api/users/{userId}",
+      "method": "GET",
+      "operationRef": {
+        "method": "GET",
+        "path": "/api/users/{userId}"
+      },
+      "path": "/api/users/{userId}",
+      "resource": "user",
+      "routeFile": "src/app/api/users/[userId]/route.ts"
+    },
+    {
+      "action": "update",
+      "class": "escalate",
+      "expect": {
+        "collaborator": "escalate",
+        "hostile": "escalate",
+        "owner": "escalate"
+      },
+      "id": "POST /api/users/{userId}",
+      "method": "POST",
+      "operationRef": {
+        "method": "POST",
+        "path": "/api/users/{userId}"
+      },
+      "path": "/api/users/{userId}",
+      "reason": "no declared permission for user to update user",
+      "resource": "user",
+      "routeFile": "src/app/api/users/[userId]/route.ts"
+    },
+    {
+      "action": "view",
+      "class": "owner",
+      "expect": {
+        "collaborator": "deny",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "GET /api/users/{userId}/teams",
+      "method": "GET",
+      "operationRef": {
+        "method": "GET",
+        "path": "/api/users/{userId}/teams"
+      },
+      "path": "/api/users/{userId}/teams",
+      "resource": "user",
+      "routeFile": "src/app/api/users/[userId]/teams/route.ts"
+    },
+    {
+      "action": "view",
+      "class": "owner",
+      "expect": {
+        "collaborator": "deny",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "GET /api/users/{userId}/websites",
+      "method": "GET",
+      "operationRef": {
+        "method": "GET",
+        "path": "/api/users/{userId}/websites"
+      },
+      "path": "/api/users/{userId}/websites",
+      "resource": "user",
+      "routeFile": "src/app/api/users/[userId]/websites/route.ts"
+    },
+    {
+      "action": "delete",
+      "class": "owner",
+      "expect": {
+        "collaborator": "allow",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "DELETE /api/websites/{websiteId}",
+      "method": "DELETE",
+      "operationRef": {
+        "method": "DELETE",
+        "path": "/api/websites/{websiteId}"
+      },
+      "path": "/api/websites/{websiteId}",
+      "resource": "website",
+      "routeFile": "src/app/api/websites/[websiteId]/route.ts"
+    },
+    {
+      "action": "view",
+      "class": "owner",
+      "expect": {
+        "collaborator": "allow",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "GET /api/websites/{websiteId}",
+      "method": "GET",
+      "operationRef": {
+        "method": "GET",
+        "path": "/api/websites/{websiteId}"
+      },
+      "path": "/api/websites/{websiteId}",
+      "resource": "website",
+      "routeFile": "src/app/api/websites/[websiteId]/route.ts"
+    },
+    {
+      "action": "update",
+      "class": "owner",
+      "expect": {
+        "collaborator": "allow",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "POST /api/websites/{websiteId}",
+      "method": "POST",
+      "operationRef": {
+        "method": "POST",
+        "path": "/api/websites/{websiteId}"
+      },
+      "path": "/api/websites/{websiteId}",
+      "resource": "website",
+      "routeFile": "src/app/api/websites/[websiteId]/route.ts"
+    },
+    {
+      "action": "view",
+      "class": "owner",
+      "expect": {
+        "collaborator": "allow",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "GET /api/websites/{websiteId}/active",
+      "method": "GET",
+      "operationRef": {
+        "method": "GET",
+        "path": "/api/websites/{websiteId}/active"
+      },
+      "path": "/api/websites/{websiteId}/active",
+      "resource": "website",
+      "routeFile": "src/app/api/websites/[websiteId]/active/route.ts"
+    },
+    {
+      "action": "view",
+      "class": "owner",
+      "expect": {
+        "collaborator": "allow",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "GET /api/websites/{websiteId}/annotations",
+      "method": "GET",
+      "operationRef": {
+        "method": "GET",
+        "path": "/api/websites/{websiteId}/annotations"
+      },
+      "path": "/api/websites/{websiteId}/annotations",
+      "resource": "website",
+      "routeFile": "src/app/api/websites/[websiteId]/annotations/route.ts"
+    },
+    {
+      "action": "update",
+      "class": "owner",
+      "expect": {
+        "collaborator": "allow",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "POST /api/websites/{websiteId}/annotations",
+      "method": "POST",
+      "operationRef": {
+        "method": "POST",
+        "path": "/api/websites/{websiteId}/annotations"
+      },
+      "path": "/api/websites/{websiteId}/annotations",
+      "resource": "website",
+      "routeFile": "src/app/api/websites/[websiteId]/annotations/route.ts"
+    },
+    {
+      "action": "delete",
+      "class": "owner",
+      "expect": {
+        "collaborator": "allow",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "DELETE /api/websites/{websiteId}/annotations/{annotationId}",
+      "method": "DELETE",
+      "operationRef": {
+        "method": "DELETE",
+        "path": "/api/websites/{websiteId}/annotations/{annotationId}"
+      },
+      "path": "/api/websites/{websiteId}/annotations/{annotationId}",
+      "resource": "website",
+      "routeFile": "src/app/api/websites/[websiteId]/annotations/[annotationId]/route.ts",
+      "swap": true
+    },
+    {
+      "action": "view",
+      "class": "owner",
+      "expect": {
+        "collaborator": "allow",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "GET /api/websites/{websiteId}/annotations/{annotationId}",
+      "method": "GET",
+      "operationRef": {
+        "method": "GET",
+        "path": "/api/websites/{websiteId}/annotations/{annotationId}"
+      },
+      "path": "/api/websites/{websiteId}/annotations/{annotationId}",
+      "resource": "website",
+      "routeFile": "src/app/api/websites/[websiteId]/annotations/[annotationId]/route.ts",
+      "swap": true
+    },
+    {
+      "action": "update",
+      "class": "owner",
+      "expect": {
+        "collaborator": "allow",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "POST /api/websites/{websiteId}/annotations/{annotationId}",
+      "method": "POST",
+      "operationRef": {
+        "method": "POST",
+        "path": "/api/websites/{websiteId}/annotations/{annotationId}"
+      },
+      "path": "/api/websites/{websiteId}/annotations/{annotationId}",
+      "resource": "website",
+      "routeFile": "src/app/api/websites/[websiteId]/annotations/[annotationId]/route.ts",
+      "swap": true
+    },
+    {
+      "action": "view",
+      "class": "owner",
+      "expect": {
+        "collaborator": "allow",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "GET /api/websites/{websiteId}/attribution",
+      "method": "GET",
+      "operationRef": {
+        "method": "GET",
+        "path": "/api/websites/{websiteId}/attribution"
+      },
+      "path": "/api/websites/{websiteId}/attribution",
+      "resource": "website",
+      "routeFile": "src/app/api/websites/[websiteId]/attribution/route.ts"
+    },
+    {
+      "action": "view",
+      "class": "owner",
+      "expect": {
+        "collaborator": "allow",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "GET /api/websites/{websiteId}/breakdown",
+      "method": "GET",
+      "operationRef": {
+        "method": "GET",
+        "path": "/api/websites/{websiteId}/breakdown"
+      },
+      "path": "/api/websites/{websiteId}/breakdown",
+      "resource": "website",
+      "routeFile": "src/app/api/websites/[websiteId]/breakdown/route.ts"
+    },
+    {
+      "action": "view",
+      "class": "owner",
+      "expect": {
+        "collaborator": "allow",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "GET /api/websites/{websiteId}/daterange",
+      "method": "GET",
+      "operationRef": {
+        "method": "GET",
+        "path": "/api/websites/{websiteId}/daterange"
+      },
+      "path": "/api/websites/{websiteId}/daterange",
+      "resource": "website",
+      "routeFile": "src/app/api/websites/[websiteId]/daterange/route.ts"
+    },
+    {
+      "action": "view",
+      "class": "owner",
+      "expect": {
+        "collaborator": "allow",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "GET /api/websites/{websiteId}/errors",
+      "method": "GET",
+      "operationRef": {
+        "method": "GET",
+        "path": "/api/websites/{websiteId}/errors"
+      },
+      "path": "/api/websites/{websiteId}/errors",
+      "resource": "website",
+      "routeFile": "src/app/api/websites/[websiteId]/errors/route.ts"
+    },
+    {
+      "action": "view",
+      "class": "owner",
+      "expect": {
+        "collaborator": "allow",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "GET /api/websites/{websiteId}/errors/{issueId}",
+      "method": "GET",
+      "operationRef": {
+        "method": "GET",
+        "path": "/api/websites/{websiteId}/errors/{issueId}"
+      },
+      "path": "/api/websites/{websiteId}/errors/{issueId}",
+      "resource": "website",
+      "routeFile": "src/app/api/websites/[websiteId]/errors/[issueId]/route.ts",
+      "swap": true
+    },
+    {
+      "action": "update",
+      "class": "owner",
+      "expect": {
+        "collaborator": "allow",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "PATCH /api/websites/{websiteId}/errors/{issueId}",
+      "method": "PATCH",
+      "operationRef": {
+        "method": "PATCH",
+        "path": "/api/websites/{websiteId}/errors/{issueId}"
+      },
+      "path": "/api/websites/{websiteId}/errors/{issueId}",
+      "resource": "website",
+      "routeFile": "src/app/api/websites/[websiteId]/errors/[issueId]/route.ts",
+      "swap": true
+    },
+    {
+      "action": "view",
+      "class": "owner",
+      "expect": {
+        "collaborator": "allow",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "GET /api/websites/{websiteId}/errors/{issueId}/events",
+      "method": "GET",
+      "operationRef": {
+        "method": "GET",
+        "path": "/api/websites/{websiteId}/errors/{issueId}/events"
+      },
+      "path": "/api/websites/{websiteId}/errors/{issueId}/events",
+      "resource": "website",
+      "routeFile": "src/app/api/websites/[websiteId]/errors/[issueId]/events/route.ts",
+      "swap": true
+    },
+    {
+      "action": "view",
+      "class": "owner",
+      "expect": {
+        "collaborator": "allow",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "GET /api/websites/{websiteId}/errors/{issueId}/events/{eventId}",
+      "method": "GET",
+      "operationRef": {
+        "method": "GET",
+        "path": "/api/websites/{websiteId}/errors/{issueId}/events/{eventId}"
+      },
+      "path": "/api/websites/{websiteId}/errors/{issueId}/events/{eventId}",
+      "resource": "website",
+      "routeFile": "src/app/api/websites/[websiteId]/errors/[issueId]/events/[eventId]/route.ts",
+      "swap": true
+    },
+    {
+      "action": "view",
+      "class": "owner",
+      "expect": {
+        "collaborator": "allow",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "GET /api/websites/{websiteId}/errors/{issueId}/values",
+      "method": "GET",
+      "operationRef": {
+        "method": "GET",
+        "path": "/api/websites/{websiteId}/errors/{issueId}/values"
+      },
+      "path": "/api/websites/{websiteId}/errors/{issueId}/values",
+      "resource": "website",
+      "routeFile": "src/app/api/websites/[websiteId]/errors/[issueId]/values/route.ts",
+      "swap": true
+    },
+    {
+      "action": "view",
+      "class": "owner",
+      "expect": {
+        "collaborator": "allow",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "GET /api/websites/{websiteId}/errors/stats",
+      "method": "GET",
+      "operationRef": {
+        "method": "GET",
+        "path": "/api/websites/{websiteId}/errors/stats"
+      },
+      "path": "/api/websites/{websiteId}/errors/stats",
+      "resource": "website",
+      "routeFile": "src/app/api/websites/[websiteId]/errors/stats/route.ts"
+    },
+    {
+      "action": "view",
+      "class": "owner",
+      "expect": {
+        "collaborator": "allow",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "GET /api/websites/{websiteId}/errors/values",
+      "method": "GET",
+      "operationRef": {
+        "method": "GET",
+        "path": "/api/websites/{websiteId}/errors/values"
+      },
+      "path": "/api/websites/{websiteId}/errors/values",
+      "resource": "website",
+      "routeFile": "src/app/api/websites/[websiteId]/errors/values/route.ts"
+    },
+    {
+      "action": "view",
+      "class": "owner",
+      "expect": {
+        "collaborator": "allow",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "GET /api/websites/{websiteId}/event-data",
+      "method": "GET",
+      "operationRef": {
+        "method": "GET",
+        "path": "/api/websites/{websiteId}/event-data"
+      },
+      "path": "/api/websites/{websiteId}/event-data",
+      "resource": "website",
+      "routeFile": "src/app/api/websites/[websiteId]/event-data/route.ts"
+    },
+    {
+      "action": "view",
+      "class": "owner",
+      "expect": {
+        "collaborator": "allow",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "GET /api/websites/{websiteId}/event-data-pivot",
+      "method": "GET",
+      "operationRef": {
+        "method": "GET",
+        "path": "/api/websites/{websiteId}/event-data-pivot"
+      },
+      "path": "/api/websites/{websiteId}/event-data-pivot",
+      "resource": "website",
+      "routeFile": "src/app/api/websites/[websiteId]/event-data-pivot/route.ts"
+    },
+    {
+      "action": "view",
+      "class": "owner",
+      "expect": {
+        "collaborator": "allow",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "GET /api/websites/{websiteId}/event-data-pivot/array-series",
+      "method": "GET",
+      "operationRef": {
+        "method": "GET",
+        "path": "/api/websites/{websiteId}/event-data-pivot/array-series"
+      },
+      "path": "/api/websites/{websiteId}/event-data-pivot/array-series",
+      "resource": "website",
+      "routeFile": "src/app/api/websites/[websiteId]/event-data-pivot/array-series/route.ts"
+    },
+    {
+      "action": "view",
+      "class": "owner",
+      "expect": {
+        "collaborator": "allow",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "GET /api/websites/{websiteId}/event-data-pivot/date-series",
+      "method": "GET",
+      "operationRef": {
+        "method": "GET",
+        "path": "/api/websites/{websiteId}/event-data-pivot/date-series"
+      },
+      "path": "/api/websites/{websiteId}/event-data-pivot/date-series",
+      "resource": "website",
+      "routeFile": "src/app/api/websites/[websiteId]/event-data-pivot/date-series/route.ts"
+    },
+    {
+      "action": "view",
+      "class": "owner",
+      "expect": {
+        "collaborator": "allow",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "GET /api/websites/{websiteId}/event-data-pivot/numeric-series",
+      "method": "GET",
+      "operationRef": {
+        "method": "GET",
+        "path": "/api/websites/{websiteId}/event-data-pivot/numeric-series"
+      },
+      "path": "/api/websites/{websiteId}/event-data-pivot/numeric-series",
+      "resource": "website",
+      "routeFile": "src/app/api/websites/[websiteId]/event-data-pivot/numeric-series/route.ts"
+    },
+    {
+      "action": "view",
+      "class": "owner",
+      "expect": {
+        "collaborator": "allow",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "GET /api/websites/{websiteId}/event-data-pivot/numeric-stats",
+      "method": "GET",
+      "operationRef": {
+        "method": "GET",
+        "path": "/api/websites/{websiteId}/event-data-pivot/numeric-stats"
+      },
+      "path": "/api/websites/{websiteId}/event-data-pivot/numeric-stats",
+      "resource": "website",
+      "routeFile": "src/app/api/websites/[websiteId]/event-data-pivot/numeric-stats/route.ts"
+    },
+    {
+      "action": "view",
+      "class": "owner",
+      "expect": {
+        "collaborator": "allow",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "GET /api/websites/{websiteId}/event-data-pivot/property-series",
+      "method": "GET",
+      "operationRef": {
+        "method": "GET",
+        "path": "/api/websites/{websiteId}/event-data-pivot/property-series"
+      },
+      "path": "/api/websites/{websiteId}/event-data-pivot/property-series",
+      "resource": "website",
+      "routeFile": "src/app/api/websites/[websiteId]/event-data-pivot/property-series/route.ts"
+    },
+    {
+      "action": "view",
+      "class": "owner",
+      "expect": {
+        "collaborator": "allow",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "GET /api/websites/{websiteId}/event-data/{eventId}",
+      "method": "GET",
+      "operationRef": {
+        "method": "GET",
+        "path": "/api/websites/{websiteId}/event-data/{eventId}"
+      },
+      "path": "/api/websites/{websiteId}/event-data/{eventId}",
+      "resource": "website",
+      "routeFile": "src/app/api/websites/[websiteId]/event-data/[eventId]/route.ts",
+      "swap": true
+    },
+    {
+      "action": "view",
+      "class": "owner",
+      "expect": {
+        "collaborator": "allow",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "GET /api/websites/{websiteId}/event-data/events",
+      "method": "GET",
+      "operationRef": {
+        "method": "GET",
+        "path": "/api/websites/{websiteId}/event-data/events"
+      },
+      "path": "/api/websites/{websiteId}/event-data/events",
+      "resource": "website",
+      "routeFile": "src/app/api/websites/[websiteId]/event-data/events/route.ts"
+    },
+    {
+      "action": "view",
+      "class": "owner",
+      "expect": {
+        "collaborator": "allow",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "GET /api/websites/{websiteId}/event-data/fields",
+      "method": "GET",
+      "operationRef": {
+        "method": "GET",
+        "path": "/api/websites/{websiteId}/event-data/fields"
+      },
+      "path": "/api/websites/{websiteId}/event-data/fields",
+      "resource": "website",
+      "routeFile": "src/app/api/websites/[websiteId]/event-data/fields/route.ts"
+    },
+    {
+      "action": "view",
+      "class": "owner",
+      "expect": {
+        "collaborator": "allow",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "GET /api/websites/{websiteId}/event-data/properties",
+      "method": "GET",
+      "operationRef": {
+        "method": "GET",
+        "path": "/api/websites/{websiteId}/event-data/properties"
+      },
+      "path": "/api/websites/{websiteId}/event-data/properties",
+      "resource": "website",
+      "routeFile": "src/app/api/websites/[websiteId]/event-data/properties/route.ts"
+    },
+    {
+      "action": "view",
+      "class": "owner",
+      "expect": {
+        "collaborator": "allow",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "GET /api/websites/{websiteId}/event-data/stats",
+      "method": "GET",
+      "operationRef": {
+        "method": "GET",
+        "path": "/api/websites/{websiteId}/event-data/stats"
+      },
+      "path": "/api/websites/{websiteId}/event-data/stats",
+      "resource": "website",
+      "routeFile": "src/app/api/websites/[websiteId]/event-data/stats/route.ts"
+    },
+    {
+      "action": "view",
+      "class": "owner",
+      "expect": {
+        "collaborator": "allow",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "GET /api/websites/{websiteId}/event-data/values",
+      "method": "GET",
+      "operationRef": {
+        "method": "GET",
+        "path": "/api/websites/{websiteId}/event-data/values"
+      },
+      "path": "/api/websites/{websiteId}/event-data/values",
+      "resource": "website",
+      "routeFile": "src/app/api/websites/[websiteId]/event-data/values/route.ts"
+    },
+    {
+      "action": "view",
+      "class": "owner",
+      "expect": {
+        "collaborator": "allow",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "GET /api/websites/{websiteId}/events",
+      "method": "GET",
+      "operationRef": {
+        "method": "GET",
+        "path": "/api/websites/{websiteId}/events"
+      },
+      "path": "/api/websites/{websiteId}/events",
+      "resource": "website",
+      "routeFile": "src/app/api/websites/[websiteId]/events/route.ts"
+    },
+    {
+      "action": "view",
+      "class": "owner",
+      "expect": {
+        "collaborator": "allow",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "GET /api/websites/{websiteId}/events/series",
+      "method": "GET",
+      "operationRef": {
+        "method": "GET",
+        "path": "/api/websites/{websiteId}/events/series"
+      },
+      "path": "/api/websites/{websiteId}/events/series",
+      "resource": "website",
+      "routeFile": "src/app/api/websites/[websiteId]/events/series/route.ts"
+    },
+    {
+      "action": "view",
+      "class": "owner",
+      "expect": {
+        "collaborator": "allow",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "GET /api/websites/{websiteId}/events/stats",
+      "method": "GET",
+      "operationRef": {
+        "method": "GET",
+        "path": "/api/websites/{websiteId}/events/stats"
+      },
+      "path": "/api/websites/{websiteId}/events/stats",
+      "resource": "website",
+      "routeFile": "src/app/api/websites/[websiteId]/events/stats/route.ts"
+    },
+    {
+      "action": "view",
+      "class": "owner",
+      "expect": {
+        "collaborator": "allow",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "GET /api/websites/{websiteId}/export",
+      "method": "GET",
+      "operationRef": {
+        "method": "GET",
+        "path": "/api/websites/{websiteId}/export"
+      },
+      "path": "/api/websites/{websiteId}/export",
+      "resource": "website",
+      "routeFile": "src/app/api/websites/[websiteId]/export/route.ts"
+    },
+    {
+      "action": "view",
+      "class": "owner",
+      "expect": {
+        "collaborator": "allow",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "GET /api/websites/{websiteId}/funnels",
+      "method": "GET",
+      "operationRef": {
+        "method": "GET",
+        "path": "/api/websites/{websiteId}/funnels"
+      },
+      "path": "/api/websites/{websiteId}/funnels",
+      "resource": "website",
+      "routeFile": "src/app/api/websites/[websiteId]/funnels/route.ts"
+    },
+    {
+      "action": "update",
+      "class": "owner",
+      "expect": {
+        "collaborator": "allow",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "POST /api/websites/{websiteId}/funnels",
+      "method": "POST",
+      "operationRef": {
+        "method": "POST",
+        "path": "/api/websites/{websiteId}/funnels"
+      },
+      "path": "/api/websites/{websiteId}/funnels",
+      "resource": "website",
+      "routeFile": "src/app/api/websites/[websiteId]/funnels/route.ts"
+    },
+    {
+      "action": "delete",
+      "class": "owner",
+      "expect": {
+        "collaborator": "allow",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "DELETE /api/websites/{websiteId}/funnels/{funnelId}",
+      "method": "DELETE",
+      "operationRef": {
+        "method": "DELETE",
+        "path": "/api/websites/{websiteId}/funnels/{funnelId}"
+      },
+      "path": "/api/websites/{websiteId}/funnels/{funnelId}",
+      "resource": "website",
+      "routeFile": "src/app/api/websites/[websiteId]/funnels/[funnelId]/route.ts",
+      "swap": true
+    },
+    {
+      "action": "view",
+      "class": "owner",
+      "expect": {
+        "collaborator": "allow",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "GET /api/websites/{websiteId}/funnels/{funnelId}",
+      "method": "GET",
+      "operationRef": {
+        "method": "GET",
+        "path": "/api/websites/{websiteId}/funnels/{funnelId}"
+      },
+      "path": "/api/websites/{websiteId}/funnels/{funnelId}",
+      "resource": "website",
+      "routeFile": "src/app/api/websites/[websiteId]/funnels/[funnelId]/route.ts",
+      "swap": true
+    },
+    {
+      "action": "update",
+      "class": "owner",
+      "expect": {
+        "collaborator": "allow",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "POST /api/websites/{websiteId}/funnels/{funnelId}",
+      "method": "POST",
+      "operationRef": {
+        "method": "POST",
+        "path": "/api/websites/{websiteId}/funnels/{funnelId}"
+      },
+      "path": "/api/websites/{websiteId}/funnels/{funnelId}",
+      "resource": "website",
+      "routeFile": "src/app/api/websites/[websiteId]/funnels/[funnelId]/route.ts",
+      "swap": true
+    },
+    {
+      "action": "view",
+      "class": "owner",
+      "expect": {
+        "collaborator": "allow",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "GET /api/websites/{websiteId}/funnels/{funnelId}/breakdown",
+      "method": "GET",
+      "operationRef": {
+        "method": "GET",
+        "path": "/api/websites/{websiteId}/funnels/{funnelId}/breakdown"
+      },
+      "path": "/api/websites/{websiteId}/funnels/{funnelId}/breakdown",
+      "resource": "website",
+      "routeFile": "src/app/api/websites/[websiteId]/funnels/[funnelId]/breakdown/route.ts",
+      "swap": true
+    },
+    {
+      "action": "view",
+      "class": "owner",
+      "expect": {
+        "collaborator": "allow",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "GET /api/websites/{websiteId}/funnels/{funnelId}/chart",
+      "method": "GET",
+      "operationRef": {
+        "method": "GET",
+        "path": "/api/websites/{websiteId}/funnels/{funnelId}/chart"
+      },
+      "path": "/api/websites/{websiteId}/funnels/{funnelId}/chart",
+      "resource": "website",
+      "routeFile": "src/app/api/websites/[websiteId]/funnels/[funnelId]/chart/route.ts",
+      "swap": true
+    },
+    {
+      "action": "view",
+      "class": "owner",
+      "expect": {
+        "collaborator": "allow",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "GET /api/websites/{websiteId}/funnels/{funnelId}/stats",
+      "method": "GET",
+      "operationRef": {
+        "method": "GET",
+        "path": "/api/websites/{websiteId}/funnels/{funnelId}/stats"
+      },
+      "path": "/api/websites/{websiteId}/funnels/{funnelId}/stats",
+      "resource": "website",
+      "routeFile": "src/app/api/websites/[websiteId]/funnels/[funnelId]/stats/route.ts",
+      "swap": true
+    },
+    {
+      "action": "view",
+      "class": "owner",
+      "expect": {
+        "collaborator": "allow",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "GET /api/websites/{websiteId}/funnels/{funnelId}/times",
+      "method": "GET",
+      "operationRef": {
+        "method": "GET",
+        "path": "/api/websites/{websiteId}/funnels/{funnelId}/times"
+      },
+      "path": "/api/websites/{websiteId}/funnels/{funnelId}/times",
+      "resource": "website",
+      "routeFile": "src/app/api/websites/[websiteId]/funnels/[funnelId]/times/route.ts",
+      "swap": true
+    },
+    {
+      "action": "view",
+      "class": "owner",
+      "expect": {
+        "collaborator": "allow",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "GET /api/websites/{websiteId}/funnels/stats",
+      "method": "GET",
+      "operationRef": {
+        "method": "GET",
+        "path": "/api/websites/{websiteId}/funnels/stats"
+      },
+      "path": "/api/websites/{websiteId}/funnels/stats",
+      "resource": "website",
+      "routeFile": "src/app/api/websites/[websiteId]/funnels/stats/route.ts"
+    },
+    {
+      "action": "view",
+      "class": "owner",
+      "expect": {
+        "collaborator": "allow",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "GET /api/websites/{websiteId}/goals",
+      "method": "GET",
+      "operationRef": {
+        "method": "GET",
+        "path": "/api/websites/{websiteId}/goals"
+      },
+      "path": "/api/websites/{websiteId}/goals",
+      "resource": "website",
+      "routeFile": "src/app/api/websites/[websiteId]/goals/route.ts"
+    },
+    {
+      "action": "update",
+      "class": "owner",
+      "expect": {
+        "collaborator": "allow",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "POST /api/websites/{websiteId}/goals",
+      "method": "POST",
+      "operationRef": {
+        "method": "POST",
+        "path": "/api/websites/{websiteId}/goals"
+      },
+      "path": "/api/websites/{websiteId}/goals",
+      "resource": "website",
+      "routeFile": "src/app/api/websites/[websiteId]/goals/route.ts"
+    },
+    {
+      "action": "delete",
+      "class": "owner",
+      "expect": {
+        "collaborator": "allow",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "DELETE /api/websites/{websiteId}/goals/{goalId}",
+      "method": "DELETE",
+      "operationRef": {
+        "method": "DELETE",
+        "path": "/api/websites/{websiteId}/goals/{goalId}"
+      },
+      "path": "/api/websites/{websiteId}/goals/{goalId}",
+      "resource": "website",
+      "routeFile": "src/app/api/websites/[websiteId]/goals/[goalId]/route.ts",
+      "swap": true
+    },
+    {
+      "action": "view",
+      "class": "owner",
+      "expect": {
+        "collaborator": "allow",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "GET /api/websites/{websiteId}/goals/{goalId}",
+      "method": "GET",
+      "operationRef": {
+        "method": "GET",
+        "path": "/api/websites/{websiteId}/goals/{goalId}"
+      },
+      "path": "/api/websites/{websiteId}/goals/{goalId}",
+      "resource": "website",
+      "routeFile": "src/app/api/websites/[websiteId]/goals/[goalId]/route.ts",
+      "swap": true
+    },
+    {
+      "action": "update",
+      "class": "owner",
+      "expect": {
+        "collaborator": "allow",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "POST /api/websites/{websiteId}/goals/{goalId}",
+      "method": "POST",
+      "operationRef": {
+        "method": "POST",
+        "path": "/api/websites/{websiteId}/goals/{goalId}"
+      },
+      "path": "/api/websites/{websiteId}/goals/{goalId}",
+      "resource": "website",
+      "routeFile": "src/app/api/websites/[websiteId]/goals/[goalId]/route.ts",
+      "swap": true
+    },
+    {
+      "action": "view",
+      "class": "owner",
+      "expect": {
+        "collaborator": "allow",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "GET /api/websites/{websiteId}/goals/{goalId}/breakdown",
+      "method": "GET",
+      "operationRef": {
+        "method": "GET",
+        "path": "/api/websites/{websiteId}/goals/{goalId}/breakdown"
+      },
+      "path": "/api/websites/{websiteId}/goals/{goalId}/breakdown",
+      "resource": "website",
+      "routeFile": "src/app/api/websites/[websiteId]/goals/[goalId]/breakdown/route.ts",
+      "swap": true
+    },
+    {
+      "action": "view",
+      "class": "owner",
+      "expect": {
+        "collaborator": "allow",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "GET /api/websites/{websiteId}/goals/{goalId}/chart",
+      "method": "GET",
+      "operationRef": {
+        "method": "GET",
+        "path": "/api/websites/{websiteId}/goals/{goalId}/chart"
+      },
+      "path": "/api/websites/{websiteId}/goals/{goalId}/chart",
+      "resource": "website",
+      "routeFile": "src/app/api/websites/[websiteId]/goals/[goalId]/chart/route.ts",
+      "swap": true
+    },
+    {
+      "action": "view",
+      "class": "owner",
+      "expect": {
+        "collaborator": "allow",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "GET /api/websites/{websiteId}/goals/{goalId}/stats",
+      "method": "GET",
+      "operationRef": {
+        "method": "GET",
+        "path": "/api/websites/{websiteId}/goals/{goalId}/stats"
+      },
+      "path": "/api/websites/{websiteId}/goals/{goalId}/stats",
+      "resource": "website",
+      "routeFile": "src/app/api/websites/[websiteId]/goals/[goalId]/stats/route.ts",
+      "swap": true
+    },
+    {
+      "action": "view",
+      "class": "owner",
+      "expect": {
+        "collaborator": "allow",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "GET /api/websites/{websiteId}/goals/{goalId}/summary",
+      "method": "GET",
+      "operationRef": {
+        "method": "GET",
+        "path": "/api/websites/{websiteId}/goals/{goalId}/summary"
+      },
+      "path": "/api/websites/{websiteId}/goals/{goalId}/summary",
+      "resource": "website",
+      "routeFile": "src/app/api/websites/[websiteId]/goals/[goalId]/summary/route.ts",
+      "swap": true
+    },
+    {
+      "action": "view",
+      "class": "owner",
+      "expect": {
+        "collaborator": "allow",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "GET /api/websites/{websiteId}/goals/stats",
+      "method": "GET",
+      "operationRef": {
+        "method": "GET",
+        "path": "/api/websites/{websiteId}/goals/stats"
+      },
+      "path": "/api/websites/{websiteId}/goals/stats",
+      "resource": "website",
+      "routeFile": "src/app/api/websites/[websiteId]/goals/stats/route.ts"
+    },
+    {
+      "action": "view",
+      "class": "owner",
+      "expect": {
+        "collaborator": "allow",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "GET /api/websites/{websiteId}/heatmaps",
+      "method": "GET",
+      "operationRef": {
+        "method": "GET",
+        "path": "/api/websites/{websiteId}/heatmaps"
+      },
+      "path": "/api/websites/{websiteId}/heatmaps",
+      "resource": "website",
+      "routeFile": "src/app/api/websites/[websiteId]/heatmaps/route.ts"
+    },
+    {
+      "action": "view",
+      "class": "owner",
+      "expect": {
+        "collaborator": "allow",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "GET /api/websites/{websiteId}/journeys",
+      "method": "GET",
+      "operationRef": {
+        "method": "GET",
+        "path": "/api/websites/{websiteId}/journeys"
+      },
+      "path": "/api/websites/{websiteId}/journeys",
+      "resource": "website",
+      "routeFile": "src/app/api/websites/[websiteId]/journeys/route.ts"
+    },
+    {
+      "action": "view",
+      "class": "owner",
+      "expect": {
+        "collaborator": "allow",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "GET /api/websites/{websiteId}/metrics",
+      "method": "GET",
+      "operationRef": {
+        "method": "GET",
+        "path": "/api/websites/{websiteId}/metrics"
+      },
+      "path": "/api/websites/{websiteId}/metrics",
+      "resource": "website",
+      "routeFile": "src/app/api/websites/[websiteId]/metrics/route.ts"
+    },
+    {
+      "action": "view",
+      "class": "owner",
+      "expect": {
+        "collaborator": "allow",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "GET /api/websites/{websiteId}/metrics/expanded",
+      "method": "GET",
+      "operationRef": {
+        "method": "GET",
+        "path": "/api/websites/{websiteId}/metrics/expanded"
+      },
+      "path": "/api/websites/{websiteId}/metrics/expanded",
+      "resource": "website",
+      "routeFile": "src/app/api/websites/[websiteId]/metrics/expanded/route.ts"
+    },
+    {
+      "action": "view",
+      "class": "owner",
+      "expect": {
+        "collaborator": "allow",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "GET /api/websites/{websiteId}/pageviews",
+      "method": "GET",
+      "operationRef": {
+        "method": "GET",
+        "path": "/api/websites/{websiteId}/pageviews"
+      },
+      "path": "/api/websites/{websiteId}/pageviews",
+      "resource": "website",
+      "routeFile": "src/app/api/websites/[websiteId]/pageviews/route.ts"
+    },
+    {
+      "action": "view",
+      "class": "owner",
+      "expect": {
+        "collaborator": "allow",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "GET /api/websites/{websiteId}/performance/chart",
+      "method": "GET",
+      "operationRef": {
+        "method": "GET",
+        "path": "/api/websites/{websiteId}/performance/chart"
+      },
+      "path": "/api/websites/{websiteId}/performance/chart",
+      "resource": "website",
+      "routeFile": "src/app/api/websites/[websiteId]/performance/chart/route.ts"
+    },
+    {
+      "action": "view",
+      "class": "owner",
+      "expect": {
+        "collaborator": "allow",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "GET /api/websites/{websiteId}/performance/metrics",
+      "method": "GET",
+      "operationRef": {
+        "method": "GET",
+        "path": "/api/websites/{websiteId}/performance/metrics"
+      },
+      "path": "/api/websites/{websiteId}/performance/metrics",
+      "resource": "website",
+      "routeFile": "src/app/api/websites/[websiteId]/performance/metrics/route.ts"
+    },
+    {
+      "action": "view",
+      "class": "owner",
+      "expect": {
+        "collaborator": "allow",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "GET /api/websites/{websiteId}/performance/stats",
+      "method": "GET",
+      "operationRef": {
+        "method": "GET",
+        "path": "/api/websites/{websiteId}/performance/stats"
+      },
+      "path": "/api/websites/{websiteId}/performance/stats",
+      "resource": "website",
+      "routeFile": "src/app/api/websites/[websiteId]/performance/stats/route.ts"
+    },
+    {
+      "action": "view",
+      "class": "public",
+      "expect": {
+        "collaborator": "public",
+        "hostile": "public",
+        "owner": "public"
+      },
+      "id": "GET /api/websites/{websiteId}/recorder",
+      "method": "GET",
+      "operationRef": {
+        "method": "GET",
+        "path": "/api/websites/{websiteId}/recorder"
+      },
+      "path": "/api/websites/{websiteId}/recorder",
+      "resource": "website",
+      "routeFile": "src/app/api/websites/[websiteId]/recorder/route.ts"
+    },
+    {
+      "action": "view",
+      "class": "owner",
+      "expect": {
+        "collaborator": "allow",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "GET /api/websites/{websiteId}/replays",
+      "method": "GET",
+      "operationRef": {
+        "method": "GET",
+        "path": "/api/websites/{websiteId}/replays"
+      },
+      "path": "/api/websites/{websiteId}/replays",
+      "resource": "website",
+      "routeFile": "src/app/api/websites/[websiteId]/replays/route.ts"
+    },
+    {
+      "action": "view",
+      "class": "owner",
+      "expect": {
+        "collaborator": "allow",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "GET /api/websites/{websiteId}/replays/{replayId}",
+      "method": "GET",
+      "operationRef": {
+        "method": "GET",
+        "path": "/api/websites/{websiteId}/replays/{replayId}"
+      },
+      "path": "/api/websites/{websiteId}/replays/{replayId}",
+      "resource": "website",
+      "routeFile": "src/app/api/websites/[websiteId]/replays/[replayId]/route.ts",
+      "swap": true
+    },
+    {
+      "action": "view",
+      "class": "owner",
+      "expect": {
+        "collaborator": "allow",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "GET /api/websites/{websiteId}/replays/saved",
+      "method": "GET",
+      "operationRef": {
+        "method": "GET",
+        "path": "/api/websites/{websiteId}/replays/saved"
+      },
+      "path": "/api/websites/{websiteId}/replays/saved",
+      "resource": "website",
+      "routeFile": "src/app/api/websites/[websiteId]/replays/saved/route.ts"
+    },
+    {
+      "action": "view",
+      "class": "owner",
+      "expect": {
+        "collaborator": "allow",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "GET /api/websites/{websiteId}/replays/saved/{replayId}",
+      "method": "GET",
+      "operationRef": {
+        "method": "GET",
+        "path": "/api/websites/{websiteId}/replays/saved/{replayId}"
+      },
+      "path": "/api/websites/{websiteId}/replays/saved/{replayId}",
+      "resource": "website",
+      "routeFile": "src/app/api/websites/[websiteId]/replays/saved/[replayId]/route.ts",
+      "swap": true
+    },
+    {
+      "action": "update",
+      "class": "owner",
+      "expect": {
+        "collaborator": "allow",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "POST /api/websites/{websiteId}/replays/saved/{replayId}",
+      "method": "POST",
+      "operationRef": {
+        "method": "POST",
+        "path": "/api/websites/{websiteId}/replays/saved/{replayId}"
+      },
+      "path": "/api/websites/{websiteId}/replays/saved/{replayId}",
+      "resource": "website",
+      "routeFile": "src/app/api/websites/[websiteId]/replays/saved/[replayId]/route.ts",
+      "swap": true
+    },
+    {
+      "action": "update",
+      "class": "owner",
+      "expect": {
+        "collaborator": "allow",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "POST /api/websites/{websiteId}/reset",
+      "method": "POST",
+      "operationRef": {
+        "method": "POST",
+        "path": "/api/websites/{websiteId}/reset"
+      },
+      "path": "/api/websites/{websiteId}/reset",
+      "resource": "website",
+      "routeFile": "src/app/api/websites/[websiteId]/reset/route.ts"
+    },
+    {
+      "action": "view",
+      "class": "owner",
+      "expect": {
+        "collaborator": "allow",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "GET /api/websites/{websiteId}/retention",
+      "method": "GET",
+      "operationRef": {
+        "method": "GET",
+        "path": "/api/websites/{websiteId}/retention"
+      },
+      "path": "/api/websites/{websiteId}/retention",
+      "resource": "website",
+      "routeFile": "src/app/api/websites/[websiteId]/retention/route.ts"
+    },
+    {
+      "action": "view",
+      "class": "owner",
+      "expect": {
+        "collaborator": "allow",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "GET /api/websites/{websiteId}/revenue/chart",
+      "method": "GET",
+      "operationRef": {
+        "method": "GET",
+        "path": "/api/websites/{websiteId}/revenue/chart"
+      },
+      "path": "/api/websites/{websiteId}/revenue/chart",
+      "resource": "website",
+      "routeFile": "src/app/api/websites/[websiteId]/revenue/chart/route.ts"
+    },
+    {
+      "action": "view",
+      "class": "owner",
+      "expect": {
+        "collaborator": "allow",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "GET /api/websites/{websiteId}/revenue/metrics",
+      "method": "GET",
+      "operationRef": {
+        "method": "GET",
+        "path": "/api/websites/{websiteId}/revenue/metrics"
+      },
+      "path": "/api/websites/{websiteId}/revenue/metrics",
+      "resource": "website",
+      "routeFile": "src/app/api/websites/[websiteId]/revenue/metrics/route.ts"
+    },
+    {
+      "action": "view",
+      "class": "owner",
+      "expect": {
+        "collaborator": "allow",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "GET /api/websites/{websiteId}/revenue/sessions",
+      "method": "GET",
+      "operationRef": {
+        "method": "GET",
+        "path": "/api/websites/{websiteId}/revenue/sessions"
+      },
+      "path": "/api/websites/{websiteId}/revenue/sessions",
+      "resource": "website",
+      "routeFile": "src/app/api/websites/[websiteId]/revenue/sessions/route.ts"
+    },
+    {
+      "action": "view",
+      "class": "owner",
+      "expect": {
+        "collaborator": "allow",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "GET /api/websites/{websiteId}/revenue/stats",
+      "method": "GET",
+      "operationRef": {
+        "method": "GET",
+        "path": "/api/websites/{websiteId}/revenue/stats"
+      },
+      "path": "/api/websites/{websiteId}/revenue/stats",
+      "resource": "website",
+      "routeFile": "src/app/api/websites/[websiteId]/revenue/stats/route.ts"
+    },
+    {
+      "action": "view",
+      "class": "owner",
+      "expect": {
+        "collaborator": "allow",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "GET /api/websites/{websiteId}/segments",
+      "method": "GET",
+      "operationRef": {
+        "method": "GET",
+        "path": "/api/websites/{websiteId}/segments"
+      },
+      "path": "/api/websites/{websiteId}/segments",
+      "resource": "website",
+      "routeFile": "src/app/api/websites/[websiteId]/segments/route.ts"
+    },
+    {
+      "action": "update",
+      "class": "owner",
+      "expect": {
+        "collaborator": "allow",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "POST /api/websites/{websiteId}/segments",
+      "method": "POST",
+      "operationRef": {
+        "method": "POST",
+        "path": "/api/websites/{websiteId}/segments"
+      },
+      "path": "/api/websites/{websiteId}/segments",
+      "resource": "website",
+      "routeFile": "src/app/api/websites/[websiteId]/segments/route.ts"
+    },
+    {
+      "action": "delete",
+      "class": "owner",
+      "expect": {
+        "collaborator": "allow",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "DELETE /api/websites/{websiteId}/segments/{segmentId}",
+      "method": "DELETE",
+      "operationRef": {
+        "method": "DELETE",
+        "path": "/api/websites/{websiteId}/segments/{segmentId}"
+      },
+      "path": "/api/websites/{websiteId}/segments/{segmentId}",
+      "resource": "website",
+      "routeFile": "src/app/api/websites/[websiteId]/segments/[segmentId]/route.ts",
+      "swap": true
+    },
+    {
+      "action": "view",
+      "class": "owner",
+      "expect": {
+        "collaborator": "allow",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "GET /api/websites/{websiteId}/segments/{segmentId}",
+      "method": "GET",
+      "operationRef": {
+        "method": "GET",
+        "path": "/api/websites/{websiteId}/segments/{segmentId}"
+      },
+      "path": "/api/websites/{websiteId}/segments/{segmentId}",
+      "resource": "website",
+      "routeFile": "src/app/api/websites/[websiteId]/segments/[segmentId]/route.ts",
+      "swap": true
+    },
+    {
+      "action": "update",
+      "class": "owner",
+      "expect": {
+        "collaborator": "allow",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "POST /api/websites/{websiteId}/segments/{segmentId}",
+      "method": "POST",
+      "operationRef": {
+        "method": "POST",
+        "path": "/api/websites/{websiteId}/segments/{segmentId}"
+      },
+      "path": "/api/websites/{websiteId}/segments/{segmentId}",
+      "resource": "website",
+      "routeFile": "src/app/api/websites/[websiteId]/segments/[segmentId]/route.ts",
+      "swap": true
+    },
+    {
+      "action": "view",
+      "class": "owner",
+      "expect": {
+        "collaborator": "allow",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "GET /api/websites/{websiteId}/session-data-pivot",
+      "method": "GET",
+      "operationRef": {
+        "method": "GET",
+        "path": "/api/websites/{websiteId}/session-data-pivot"
+      },
+      "path": "/api/websites/{websiteId}/session-data-pivot",
+      "resource": "website",
+      "routeFile": "src/app/api/websites/[websiteId]/session-data-pivot/route.ts"
+    },
+    {
+      "action": "view",
+      "class": "owner",
+      "expect": {
+        "collaborator": "allow",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "GET /api/websites/{websiteId}/session-data/array-series",
+      "method": "GET",
+      "operationRef": {
+        "method": "GET",
+        "path": "/api/websites/{websiteId}/session-data/array-series"
+      },
+      "path": "/api/websites/{websiteId}/session-data/array-series",
+      "resource": "website",
+      "routeFile": "src/app/api/websites/[websiteId]/session-data/array-series/route.ts"
+    },
+    {
+      "action": "view",
+      "class": "owner",
+      "expect": {
+        "collaborator": "allow",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "GET /api/websites/{websiteId}/session-data/date-series",
+      "method": "GET",
+      "operationRef": {
+        "method": "GET",
+        "path": "/api/websites/{websiteId}/session-data/date-series"
+      },
+      "path": "/api/websites/{websiteId}/session-data/date-series",
+      "resource": "website",
+      "routeFile": "src/app/api/websites/[websiteId]/session-data/date-series/route.ts"
+    },
+    {
+      "action": "view",
+      "class": "owner",
+      "expect": {
+        "collaborator": "allow",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "GET /api/websites/{websiteId}/session-data/numeric-series",
+      "method": "GET",
+      "operationRef": {
+        "method": "GET",
+        "path": "/api/websites/{websiteId}/session-data/numeric-series"
+      },
+      "path": "/api/websites/{websiteId}/session-data/numeric-series",
+      "resource": "website",
+      "routeFile": "src/app/api/websites/[websiteId]/session-data/numeric-series/route.ts"
+    },
+    {
+      "action": "view",
+      "class": "owner",
+      "expect": {
+        "collaborator": "allow",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "GET /api/websites/{websiteId}/session-data/numeric-stats",
+      "method": "GET",
+      "operationRef": {
+        "method": "GET",
+        "path": "/api/websites/{websiteId}/session-data/numeric-stats"
+      },
+      "path": "/api/websites/{websiteId}/session-data/numeric-stats",
+      "resource": "website",
+      "routeFile": "src/app/api/websites/[websiteId]/session-data/numeric-stats/route.ts"
+    },
+    {
+      "action": "view",
+      "class": "owner",
+      "expect": {
+        "collaborator": "allow",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "GET /api/websites/{websiteId}/session-data/properties",
+      "method": "GET",
+      "operationRef": {
+        "method": "GET",
+        "path": "/api/websites/{websiteId}/session-data/properties"
+      },
+      "path": "/api/websites/{websiteId}/session-data/properties",
+      "resource": "website",
+      "routeFile": "src/app/api/websites/[websiteId]/session-data/properties/route.ts"
+    },
+    {
+      "action": "view",
+      "class": "owner",
+      "expect": {
+        "collaborator": "allow",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "GET /api/websites/{websiteId}/session-data/property-series",
+      "method": "GET",
+      "operationRef": {
+        "method": "GET",
+        "path": "/api/websites/{websiteId}/session-data/property-series"
+      },
+      "path": "/api/websites/{websiteId}/session-data/property-series",
+      "resource": "website",
+      "routeFile": "src/app/api/websites/[websiteId]/session-data/property-series/route.ts"
+    },
+    {
+      "action": "view",
+      "class": "owner",
+      "expect": {
+        "collaborator": "allow",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "GET /api/websites/{websiteId}/session-data/stats",
+      "method": "GET",
+      "operationRef": {
+        "method": "GET",
+        "path": "/api/websites/{websiteId}/session-data/stats"
+      },
+      "path": "/api/websites/{websiteId}/session-data/stats",
+      "resource": "website",
+      "routeFile": "src/app/api/websites/[websiteId]/session-data/stats/route.ts"
+    },
+    {
+      "action": "view",
+      "class": "owner",
+      "expect": {
+        "collaborator": "allow",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "GET /api/websites/{websiteId}/session-data/values",
+      "method": "GET",
+      "operationRef": {
+        "method": "GET",
+        "path": "/api/websites/{websiteId}/session-data/values"
+      },
+      "path": "/api/websites/{websiteId}/session-data/values",
+      "resource": "website",
+      "routeFile": "src/app/api/websites/[websiteId]/session-data/values/route.ts"
+    },
+    {
+      "action": "view",
+      "class": "owner",
+      "expect": {
+        "collaborator": "allow",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "GET /api/websites/{websiteId}/sessions",
+      "method": "GET",
+      "operationRef": {
+        "method": "GET",
+        "path": "/api/websites/{websiteId}/sessions"
+      },
+      "path": "/api/websites/{websiteId}/sessions",
+      "resource": "website",
+      "routeFile": "src/app/api/websites/[websiteId]/sessions/route.ts"
+    },
+    {
+      "action": "delete",
+      "class": "owner",
+      "expect": {
+        "collaborator": "allow",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "DELETE /api/websites/{websiteId}/sessions/{sessionId}",
+      "method": "DELETE",
+      "operationRef": {
+        "method": "DELETE",
+        "path": "/api/websites/{websiteId}/sessions/{sessionId}"
+      },
+      "path": "/api/websites/{websiteId}/sessions/{sessionId}",
+      "resource": "website",
+      "routeFile": "src/app/api/websites/[websiteId]/sessions/[sessionId]/route.ts",
+      "swap": true
+    },
+    {
+      "action": "view",
+      "class": "owner",
+      "expect": {
+        "collaborator": "allow",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "GET /api/websites/{websiteId}/sessions/{sessionId}",
+      "method": "GET",
+      "operationRef": {
+        "method": "GET",
+        "path": "/api/websites/{websiteId}/sessions/{sessionId}"
+      },
+      "path": "/api/websites/{websiteId}/sessions/{sessionId}",
+      "resource": "website",
+      "routeFile": "src/app/api/websites/[websiteId]/sessions/[sessionId]/route.ts",
+      "swap": true
+    },
+    {
+      "action": "view",
+      "class": "owner",
+      "expect": {
+        "collaborator": "allow",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "GET /api/websites/{websiteId}/sessions/{sessionId}/activity",
+      "method": "GET",
+      "operationRef": {
+        "method": "GET",
+        "path": "/api/websites/{websiteId}/sessions/{sessionId}/activity"
+      },
+      "path": "/api/websites/{websiteId}/sessions/{sessionId}/activity",
+      "resource": "website",
+      "routeFile": "src/app/api/websites/[websiteId]/sessions/[sessionId]/activity/route.ts",
+      "swap": true
+    },
+    {
+      "action": "view",
+      "class": "owner",
+      "expect": {
+        "collaborator": "allow",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "GET /api/websites/{websiteId}/sessions/{sessionId}/properties",
+      "method": "GET",
+      "operationRef": {
+        "method": "GET",
+        "path": "/api/websites/{websiteId}/sessions/{sessionId}/properties"
+      },
+      "path": "/api/websites/{websiteId}/sessions/{sessionId}/properties",
+      "resource": "website",
+      "routeFile": "src/app/api/websites/[websiteId]/sessions/[sessionId]/properties/route.ts",
+      "swap": true
+    },
+    {
+      "action": "view",
+      "class": "owner",
+      "expect": {
+        "collaborator": "allow",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "GET /api/websites/{websiteId}/sessions/{sessionId}/replays",
+      "method": "GET",
+      "operationRef": {
+        "method": "GET",
+        "path": "/api/websites/{websiteId}/sessions/{sessionId}/replays"
+      },
+      "path": "/api/websites/{websiteId}/sessions/{sessionId}/replays",
+      "resource": "website",
+      "routeFile": "src/app/api/websites/[websiteId]/sessions/[sessionId]/replays/route.ts",
+      "swap": true
+    },
+    {
+      "action": "view",
+      "class": "owner",
+      "expect": {
+        "collaborator": "allow",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "GET /api/websites/{websiteId}/sessions/stats",
+      "method": "GET",
+      "operationRef": {
+        "method": "GET",
+        "path": "/api/websites/{websiteId}/sessions/stats"
+      },
+      "path": "/api/websites/{websiteId}/sessions/stats",
+      "resource": "website",
+      "routeFile": "src/app/api/websites/[websiteId]/sessions/stats/route.ts"
+    },
+    {
+      "action": "view",
+      "class": "owner",
+      "expect": {
+        "collaborator": "allow",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "GET /api/websites/{websiteId}/sessions/weekly",
+      "method": "GET",
+      "operationRef": {
+        "method": "GET",
+        "path": "/api/websites/{websiteId}/sessions/weekly"
+      },
+      "path": "/api/websites/{websiteId}/sessions/weekly",
+      "resource": "website",
+      "routeFile": "src/app/api/websites/[websiteId]/sessions/weekly/route.ts"
+    },
+    {
+      "action": "view",
+      "class": "owner",
+      "expect": {
+        "collaborator": "allow",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "GET /api/websites/{websiteId}/shares",
+      "method": "GET",
+      "operationRef": {
+        "method": "GET",
+        "path": "/api/websites/{websiteId}/shares"
+      },
+      "path": "/api/websites/{websiteId}/shares",
+      "resource": "website",
+      "routeFile": "src/app/api/websites/[websiteId]/shares/route.ts"
+    },
+    {
+      "action": "update",
+      "class": "owner",
+      "expect": {
+        "collaborator": "allow",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "POST /api/websites/{websiteId}/shares",
+      "method": "POST",
+      "operationRef": {
+        "method": "POST",
+        "path": "/api/websites/{websiteId}/shares"
+      },
+      "path": "/api/websites/{websiteId}/shares",
+      "resource": "website",
+      "routeFile": "src/app/api/websites/[websiteId]/shares/route.ts"
+    },
+    {
+      "action": "view",
+      "class": "owner",
+      "expect": {
+        "collaborator": "allow",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "GET /api/websites/{websiteId}/stats",
+      "method": "GET",
+      "operationRef": {
+        "method": "GET",
+        "path": "/api/websites/{websiteId}/stats"
+      },
+      "path": "/api/websites/{websiteId}/stats",
+      "resource": "website",
+      "routeFile": "src/app/api/websites/[websiteId]/stats/route.ts"
+    },
+    {
+      "action": "update",
+      "class": "owner",
+      "expect": {
+        "collaborator": "deny",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "POST /api/websites/{websiteId}/transfer",
+      "method": "POST",
+      "operationRef": {
+        "method": "POST",
+        "path": "/api/websites/{websiteId}/transfer"
+      },
+      "override": {
+        "evidence": "src/permissions/website.ts:278",
+        "reason": "Only the user who personally owns a website may move it into a team; a team website has no userId, so a team member is correctly denied."
+      },
+      "path": "/api/websites/{websiteId}/transfer",
+      "resource": "website",
+      "routeFile": "src/app/api/websites/[websiteId]/transfer/route.ts"
+    },
+    {
+      "action": "view",
+      "class": "owner",
+      "expect": {
+        "collaborator": "allow",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "GET /api/websites/{websiteId}/utm/metrics",
+      "method": "GET",
+      "operationRef": {
+        "method": "GET",
+        "path": "/api/websites/{websiteId}/utm/metrics"
+      },
+      "path": "/api/websites/{websiteId}/utm/metrics",
+      "resource": "website",
+      "routeFile": "src/app/api/websites/[websiteId]/utm/metrics/route.ts"
+    },
+    {
+      "action": "view",
+      "class": "owner",
+      "expect": {
+        "collaborator": "allow",
+        "hostile": "deny",
+        "owner": "allow"
+      },
+      "id": "GET /api/websites/{websiteId}/values",
+      "method": "GET",
+      "operationRef": {
+        "method": "GET",
+        "path": "/api/websites/{websiteId}/values"
+      },
+      "path": "/api/websites/{websiteId}/values",
+      "resource": "website",
+      "routeFile": "src/app/api/websites/[websiteId]/values/route.ts"
+    }
+  ],
+  "version": 1
+}

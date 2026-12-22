@@ -287,6 +287,23 @@ describe("renderMorningReport", () => {
     expect(md).not.toContain("/Users/me");
   });
 
+  it("hides machine paths, even with spaces in folder names, but keeps API routes readable", () => {
+    const fail = (unitId: string, reason: string): LedgerEvent => ({ type: "UNIT_FAILED", at: at(1), unitId, reason });
+    seed([
+      { type: "RUN_STARTED", at: at(0), runId: "r1" },
+      fail("a", "test PR #97 for test:GET /api/websites/{websiteId}/goals/{goalId}/stats held"),
+      fail("b", "cannot open ~/Desktop/Night Shift/umami-fork/x held"),
+      fail("c", "cannot open /Users/me/My Big Project/src/x.ts held"),
+      fail("d", "see /tmp/out.log then GET /api/teams/{teamId}"),
+    ]);
+    const md = renderMorningReport(db);
+    expect(md).toContain("  - `a`: test PR #97 for test:GET /api/websites/{websiteId}/goals/{goalId}/stats held\n");
+    expect(md).toContain("  - `b`: cannot open <path> held\n");
+    expect(md).toContain("  - `c`: cannot open <path> held\n");
+    expect(md).toContain("  - `d`: see <path> then GET /api/teams/{teamId}\n");
+    for (const left of ["Night", "Shift", "umami-fork", "Big", "Project", "/tmp", "/Users"]) expect(md).not.toContain(left);
+  });
+
   it("says nothing went wrong, and nothing was delivered, on an empty night", () => {
     const md = renderMorningReport(db);
     expect(md).toContain("# CrossCheck Morning Report\n\nNo jobs were queued. Nothing needs you. No run has started.\n");
