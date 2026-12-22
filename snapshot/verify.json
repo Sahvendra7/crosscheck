@@ -2,20 +2,127 @@
   "ok": true,
   "chain": {
     "ok": true,
-    "checked": 760
+    "checked": 4352
   },
   "duplicatePrs": [],
   "duplicateMerges": [],
   "uncertifiedMerges": [],
-  "unitsQueued": 134,
-  "unitsDone": 48,
-  "unitsFailed": 4,
-  "prsOpened": 43,
-  "prsMerged": 29,
-  "prsHeldSonarTimeout": 14,
-  "fallbacks": 6,
-  "escalationsToClaude": 4,
-  "providerExhaustedEscalations": 0,
-  "omegaLessons": 47,
-  "omegaPromptsInjected": 46
+  "runs": [
+    {
+      "id": "overnight-2026-12-19",
+      "label": "Overnight Shift #1",
+      "events": 760,
+      "merged": 29,
+      "lessons": 47,
+      "prompts": 46,
+      "fallbacks": 6,
+      "escalations": 4
+    },
+    {
+      "id": "requeue-2026-12-20",
+      "label": "Morning requeue",
+      "events": 206,
+      "merged": 13,
+      "lessons": 14,
+      "prompts": 13,
+      "fallbacks": 2,
+      "escalations": 0
+    },
+    {
+      "id": "rerun-53-2026-12-20",
+      "label": "Rerun of #53",
+      "events": 17,
+      "merged": 1,
+      "lessons": 1,
+      "prompts": 0,
+      "fallbacks": 1,
+      "escalations": 0
+    },
+    {
+      "id": "overnight-2-2026-12-20",
+      "label": "Overnight Shift #2",
+      "events": 1104,
+      "merged": 68,
+      "lessons": 75,
+      "prompts": 74,
+      "fallbacks": 22,
+      "escalations": 3
+    },
+    {
+      "id": "redo-97-2026-12-21",
+      "label": "Redo of #97",
+      "events": 23,
+      "merged": 1,
+      "lessons": 1,
+      "prompts": 0,
+      "fallbacks": 2,
+      "escalations": 1
+    },
+    {
+      "id": "trial-2026-12-22",
+      "label": "Trial A (5 crashes, one bug)",
+      "events": 173,
+      "merged": 2,
+      "lessons": 6,
+      "prompts": 6,
+      "fallbacks": 3,
+      "escalations": 1
+    },
+    {
+      "id": "trial-b-2026-12-22",
+      "label": "Trial B",
+      "events": 155,
+      "merged": 3,
+      "lessons": 4,
+      "prompts": 4,
+      "fallbacks": 2,
+      "escalations": 4
+    },
+    {
+      "id": "overnight-3-2026-12-22",
+      "label": "Shift #3",
+      "events": 1144,
+      "merged": 39,
+      "lessons": 46,
+      "prompts": 53,
+      "fallbacks": 14,
+      "escalations": 2
+    },
+    {
+      "id": "trial-c-2026-12-22",
+      "label": "Trial C: corrected swaps",
+      "events": 74,
+      "merged": 3,
+      "lessons": 3,
+      "prompts": 3,
+      "fallbacks": 3,
+      "escalations": 0
+    },
+    {
+      "id": "swap-rerun-2026-12-22",
+      "label": "Corrected swap rerun",
+      "events": 644,
+      "merged": 22,
+      "lessons": 24,
+      "prompts": 29,
+      "fallbacks": 8,
+      "escalations": 4
+    },
+    {
+      "id": "swap-redo-2026-12-22",
+      "label": "Corrected swap redo",
+      "events": 52,
+      "merged": 2,
+      "lessons": 2,
+      "prompts": 2,
+      "fallbacks": 3,
+      "escalations": 0
+    }
+  ],
+  "prsMerged": 189,
+  "prsHeldOpen": 0,
+  "fallbacks": 66,
+  "escalationsToClaude": 19,
+  "omegaLessons": 223,
+  "omegaPromptsInjected": 230
 }
