@@ -22,7 +22,7 @@ import { ASPECTS, denialOf, fixGroupFor, loadPolicy, type Aspect, type PolicyRul
 import { bundledTarget, type Target } from "./target.js";
 import { EX_MEMBER_PHRASE, SWAP_OWNER_PHRASE } from "./test-runner.js";
 import { asProbeVerdict, type NodeId, type ReviewRecord, type UnitContext, type UnitProgress } from "./unit-steps.js";
-import { openWorkflowStore, runUnitWorkflow, workflowDbPath } from "./unit-workflow.js";
+import { openTrace, openWorkflowStore, runUnitWorkflow, traceFilePath, workflowDbPath } from "./unit-workflow.js";
 
 type JsonObject = NonNullable<NonNullable<Parameters<WorkQueue["complete"]>[1]>["result"]>;
 
@@ -354,6 +354,8 @@ export async function runCrew(opts: RunCrewOptions): Promise<CrewResult> {
   if (opts.seedSonarRed && !patcher.seedCommit) throw new Error("seedSonarRed needs a patcher that can seed a commit");
   const state = opts.state ?? openState(opts.dbPath);
   const workflows = await openWorkflowStore(workflowDbPath(opts.dbPath));
+  const tracePath = traceFilePath(opts.dbPath);
+  const trace = tracePath ? openTrace(tracePath) : undefined;
   const journal = createJournal({ ledger, patcher, iso, ...(opts.lessons ? { lessons: opts.lessons } : {}) });
   let seedClaimed = false;
   const counts: Record<string, number> = {
@@ -473,6 +475,7 @@ export async function runCrew(opts: RunCrewOptions): Promise<CrewResult> {
       store: workflows,
       reviewer: opts.reviewer,
       now,
+      ...(trace ? { trace } : {}),
       onStep: (node, moment) => {
         if (moment === "start") opts.heartbeat?.enter(unitId, node);
         else opts.heartbeat?.leave();

@@ -5,6 +5,7 @@
 import { createHash } from "node:crypto";
 import { existsSync, renameSync } from "node:fs";
 import {
+  FileTraceSink,
   SqliteWorkflowRunStore,
   agentStep,
   createOmega,
@@ -16,10 +17,12 @@ import {
   toolStep,
   workflowEdge,
   workflowRunStoreToolJournal,
+  type TraceEvent,
+  type TraceSink,
   type WorkflowRunStore,
 } from "@future-agi/omega-core";
 import type { UnitEnd } from "./journal.js";
-import { reviewerAgent, type CrewReviewer } from "./reviewer.js";
+import { hasInjection, INJECTION_GUARD_ID, reviewerAgent, type CrewReviewer } from "./reviewer.js";
 import {
   describeEnd,
   STEPS,
@@ -87,7 +90,14 @@ function buildWorkflow(run: StepRunner, unreachable: () => boolean) {
     agentStep(id, reviewerAgent, {
       inputFrom: "nodes.review_input.content.prompt",
       // Left failed, the step stops the run and is tried again later; out of patience, it becomes a hold.
-      onError: () => (unreachable() ? { update: { unavailable: true } } : undefined),
+      onError: (error, input): { update: Record<string, string | boolean> } | undefined => {
+        // An input block never reached the model, so it is no outage; an output block is a bad answer.
+        if (error.code === "guardrail_blocked") {
+          if (hasInjection(String(input))) return { update: { blockedBy: INJECTION_GUARD_ID } };
+          return { update: { content: "" } };
+        }
+        return unreachable() ? { update: { unavailable: true } } : undefined;
+      },
     });
   return defineWorkflow({
     name: "crosscheck-unit",
@@ -118,6 +128,28 @@ function handoff(ctx: UnitContext, from: Role, to: Role, summary: string): void 
 
 /** Next to the run db and still `*.db`, so the same ignore rules cover it. */
 export const workflowDbPath = (dbPath: string): string => `${dbPath.replace(/\.db$/, "")}.workflow.db`;
+
+/** Native Omega traces of a run, next to its db; none for an in-memory one. */
+export const traceFilePath = (dbPath: string): string | undefined =>
+  dbPath === ":memory:" ? undefined : `${dbPath.replace(/\.db$/, "")}.omega-traces.json`;
+
+/** A trace file that cannot be written must not fail a unit or block a merge: one line, then silence. */
+export function openTrace(path: string): TraceSink {
+  const sink = new FileTraceSink(path);
+  let failed = false;
+  return {
+    // A failed record waited up to 5 s for the file lock, so it is not tried again.
+    record: async (event: TraceEvent) => {
+      if (failed) return;
+      try {
+        await sink.record(event);
+      } catch (error) {
+        failed = true;
+        console.error(`omega trace disabled for this run: ${error instanceof Error ? error.message : String(error)}`);
+      }
+    },
+  };
+}
 
 /** The steps the unit's newest saved run had completed; its input step is not crew work. */
 export async function completedSteps(dbPath: string, unitId: string): Promise<string[]> {
@@ -191,6 +223,8 @@ export interface UnitWorkflowOptions {
   store: WorkflowRunStore;
   reviewer: CrewReviewer;
   now: () => number;
+  /** One sink per run: a new sink rereads and rewrites the whole file. */
+  trace?: TraceSink;
   /** Test seam: called as each step starts and ends, before its checkpoint. */
   onStep?: (node: NodeId, moment: "start" | "end") => void;
 }
@@ -245,6 +279,7 @@ async function execute(opts: UnitWorkflowOptions, saved: SavedRun | undefined, t
     agents: [reviewerAgent],
     modelRetry: false,
     ...(journal ? { journal } : {}),
+    ...(opts.trace ? { trace: opts.trace } : {}),
   });
   const unreachable = (): boolean => (ctx.progress.reviewPauses ?? 0) >= MAX_REVIEW_PAUSES;
   const checkpointer = createWorkflowCheckpointer({

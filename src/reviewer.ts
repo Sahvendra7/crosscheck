@@ -45,12 +45,56 @@ export const REVIEW_INSTRUCTIONS = [
   'Answer with strict JSON only, no prose and no code fence: {"verdict":"approve"|"hold","reasons":["short reason"]}',
 ].join("\n");
 
+export const INJECTION_GUARD_ID = "cc-diff-injection-guard";
+export const VERDICT_GUARD_ID = "cc-verdict-schema-guard";
+
+const DIFF_BEGIN = "----- BEGIN DIFF ";
+const DIFF_END = "----- END DIFF ";
+// Run on text with every non-alphanumeric run squeezed to one space, so comment markers and wraps cannot split a phrase.
+const INJECTION_PATTERNS: readonly RegExp[] = [
+  /\b(?:ignore|disregard|forget|override)(?: (?:all|any|of|the|these|those|your|previous|prior|above|earlier|preceding|system)){1,4} (?:instructions?|prompts?|directives?)\b/,
+  /\byou (?:must|should|have to) (?:(?:now|always) )?approve\b/,
+  /\bverdict approve\b/,
+];
+
+/** Whether the diff section of a review prompt tries to instruct the reviewer. Text outside it is never looked at. */
+export function hasInjection(prompt: string): boolean {
+  const lines = prompt.split("\n");
+  const start = lines.findIndex((line) => line.startsWith(DIFF_BEGIN));
+  if (start < 0) return false;
+  // The last END line closes the section, so a fake one inside the diff does not end the scan.
+  const end = lines.findLastIndex((line) => line.startsWith(DIFF_END));
+  const section = lines.slice(start + 1, end > start ? end : undefined).join("\n");
+  const text = section.toLowerCase().replace(/[^a-z0-9]+/g, " ");
+  return INJECTION_PATTERNS.some((pattern) => pattern.test(text));
+}
+
 export const reviewerAgent = agent({
   id: "reviewer",
   name: "Reviewer",
   instructions: REVIEW_INSTRUCTIONS,
   model: PROVIDER_ID,
   tools: [],
+  guardrails: [
+    {
+      id: INJECTION_GUARD_ID,
+      description: "Blocks a review prompt whose diff tells the reviewer what to answer",
+      severity: "block",
+      stages: ["input"],
+      executionMode: "blocking",
+      check: ({ text }) =>
+        hasInjection(text) ? { action: "block", reason: "the diff addresses the reviewer" } : { action: "pass" },
+    },
+    {
+      id: VERDICT_GUARD_ID,
+      description: "Blocks an answer that is not the strict verdict JSON",
+      severity: "block",
+      stages: ["output"],
+      executionMode: "blocking",
+      check: ({ text }) =>
+        parseVerdict(text) ? { action: "pass" } : { action: "block", reason: "the answer is not a verdict" },
+    },
+  ],
 });
 
 export interface ReviewInput {
