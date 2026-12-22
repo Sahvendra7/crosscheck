@@ -147,6 +147,7 @@ describe("buildReviewPrompt", () => {
 describe("holdReasonsOf", () => {
   const SKIP = "the diff skips or focuses a test";
   const NO_STATUS = "no added assertion checks the HTTP status of the denied request";
+  const MIXED = "a status assertion accepts both a 2xx and a denial";
   const reasons = (diff: string | undefined, over: Partial<ReviewInput> = {}): string[] =>
     holdReasonsOf({ ...input(over), diff });
 
@@ -245,6 +246,31 @@ describe("holdReasonsOf", () => {
     expect(reasons(diff, { rule })).toEqual([]);
     expect(reasons(diff, { rule, aspect: "hostile" })).toEqual([]);
     expect(reasons(diff, { rule, aspect: "swap" })).toEqual([NO_STATUS]);
+  });
+
+  it.each([
+    "+expect([200, 401]).toContain(denied.status);",
+    "+expect([403, 204]).toContain(res.status());",
+    "+expect(\n+  [404, 201],\n+).toContain(res.status());",
+    "+expect(res.status() === 200 || res.status() === 403).toBe(true);",
+  ])("holds %j: a status assertion accepts both a 2xx and a denial", (diff) => {
+    expect(reasons(diff)).toEqual([MIXED]);
+    expect(reasons(diff, { aspect: "view-only" })).toEqual([MIXED]);
+    expect(reasons(diff, { aspect: "ex-member" })).toEqual([MIXED]);
+  });
+
+  it("does not mix a 2xx and a denial across statements, or take them from a title", () => {
+    expect(reasons("+expect(owner.status()).toBe(200);\n+expect(res.status()).toBe(403);")).toEqual([]);
+    expect(reasons("+test('200 then 403 status', () => {\n+  expect(res.status()).toBe(403);")).toEqual([]);
+  });
+
+  it("leaves a mixed status assertion to the model for a swap test, a fix and a public rule's hostile test", () => {
+    const diff = "+expect([200, 403]).toContain(res.status());";
+    expect(reasons(diff, { aspect: "swap" })).toEqual([]);
+    expect(reasons(diff, { kind: "fix" })).toEqual([]);
+    const rule = { ...input().rule, expect: { owner: "allow", collaborator: "allow", hostile: "public" } } as const;
+    expect(reasons(diff, { rule })).toEqual([]);
+    expect(reasons(diff, { rule, aspect: "view-only" })).toEqual([MIXED]);
   });
 
   it("still holds a skipped test of a fix or a public rule", () => {

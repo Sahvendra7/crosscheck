@@ -142,16 +142,24 @@ function skipsOrFocuses(added: readonly string[]): boolean {
   );
 }
 const DENIAL_STATUS = /\b40[134]\b/;
+const SUCCESS_STATUS = /\b20[014]\b/;
 
-/** Whether an added `expect(...)` statement, possibly wrapped over lines, names a denial status. */
-function assertsDenialStatus(added: string): boolean {
-  return added.split(";").some((statement) => {
+/** The added `expect(...)` statements, possibly wrapped over lines, that are about a status. */
+function statusStatements(added: string): string[] {
+  return added.split(";").flatMap((statement) => {
     const start = statement.indexOf("expect(");
     // Only from the `expect(` on, so a test title that says 403 does not count.
     const call = start < 0 ? "" : statement.slice(start);
-    return /status/i.test(call) && DENIAL_STATUS.test(call);
+    return /status/i.test(call) ? [call] : [];
   });
 }
+
+/** Whether an added `expect(...)` statement names a denial status. */
+const assertsDenialStatus = (statements: readonly string[]): boolean => statements.some((call) => DENIAL_STATUS.test(call));
+
+/** Whether one added `expect(...)` statement about a status names both a denial status and a 2xx one. */
+const acceptsSuccessAndDenial = (statements: readonly string[]): boolean =>
+  statements.some((call) => DENIAL_STATUS.test(call) && SUCCESS_STATUS.test(call));
 
 /**
  * Hold reasons a plain read of the diff's added lines gives, so the model is not asked about what it has
@@ -168,8 +176,15 @@ export function holdReasonsOf({ rule, kind, aspect = "hostile", diff }: Pick<Rev
   if (skipsOrFocuses(added)) reasons.push("the diff skips or focuses a test");
   // A fix may add no API test, and a public rule's test pins a 2xx.
   const pinsDenial = kind === "test" && !(aspect === "hostile" && rule.expect.hostile === "public");
-  if (pinsDenial && !assertsDenialStatus(added.join("\n"))) {
-    reasons.push("no added assertion checks the HTTP status of the denied request");
+  if (pinsDenial) {
+    const statements = statusStatements(added.join("\n"));
+    if (!assertsDenialStatus(statements)) {
+      reasons.push("no added assertion checks the HTTP status of the denied request");
+    }
+    // A swap test may accept a 2xx that holds nothing of the owner's, which is left to the model.
+    if (aspect !== "swap" && acceptsSuccessAndDenial(statements)) {
+      reasons.push("a status assertion accepts both a 2xx and a denial");
+    }
   }
   return reasons;
 }
