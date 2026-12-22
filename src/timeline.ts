@@ -28,7 +28,7 @@ const seconds = (at: string): string => {
 
 /** `swap:GET /x` -> `GET /x [swap]`; a hostile unit is just its rule. */
 function ruleOf(unitId: string): string {
-  const [, prefix, rule] = /^(test|swap|view-only):(.*)$/s.exec(unitId) ?? [];
+  const [, prefix, rule] = /^(test|swap|view-only|ex-member):(.*)$/s.exec(unitId) ?? [];
   if (rule === undefined) return clean(unitId);
   return prefix === "test" ? clean(rule) : `${clean(rule)} [${prefix}]`;
 }

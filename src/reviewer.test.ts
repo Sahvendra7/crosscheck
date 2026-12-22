@@ -73,6 +73,7 @@ describe("buildReviewPrompt", () => {
     ["hostile", "hostile denial (an unrelated signed-in user is refused)", "using an ID owned by another identity"],
     ["swap", "parent-swap denial", "sending its OWN parent ID (websiteId or teamId) in the path with the owner's child ID"],
     ["view-only", "view-only denial", "a user whose global role is `view-only` is denied"],
+    ["ex-member", "ex-member denial", "a user who was a manager of the team and was then removed from it"],
   ] as const)("states which denial a %s unit's test has to pin", (aspect, what, assertion) => {
     const prompt = buildReviewPrompt(input({ aspect }));
     expect(prompt).toContain(`Unit aspect: ${aspect}. The denial under review is the ${what}.`);
@@ -83,7 +84,7 @@ describe("buildReviewPrompt", () => {
   it("tells the reviewer to hold a swap test unless its attacker owns the parent it sends, and no other aspect", () => {
     const swap = buildReviewPrompt(input({ aspect: "swap" }));
     expect(swap).toContain(`${SWAP_SETUP}. Hold the test unless the diff shows the attacker creating or owning the parent it sends.`);
-    for (const aspect of ["hostile", "view-only"] as const) {
+    for (const aspect of ["hostile", "view-only", "ex-member"] as const) {
       const prompt = buildReviewPrompt(input({ aspect }));
       expect(prompt).not.toContain("owns the parent");
       expect(prompt).not.toContain("Hold the test unless");

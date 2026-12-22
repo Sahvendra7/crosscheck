@@ -30,9 +30,9 @@ describe("oracle eval", () => {
     const card = await runEval();
     expect(card.failed).toEqual([]);
     expect(card).toMatchObject({
-      total: 16,
-      passed: 16,
-      confusion: { tp: 6, fp: 0, tn: 10, fn: 0 },
+      total: 18,
+      passed: 18,
+      confusion: { tp: 7, fp: 0, tn: 11, fn: 0 },
       precision: 1,
       recall: 1,
       falsePositiveRate: 0,
@@ -54,7 +54,7 @@ describe("oracle eval", () => {
       };
     const card = await runEval({ cases: EVAL_CASES.map((c) => ({ ...c, server: () => recording(c.server()) })) });
     expect(card).toEqual(await runEval());
-    expect(card).toMatchObject({ total: 16, passed: 16, failed: [] });
+    expect(card).toMatchObject({ total: 18, passed: 18, failed: [] });
     expect(logins.length).toBeGreaterThanOrEqual(EVAL_CASES.length);
     for (const login of logins) {
       expect(login).toEqual({ password: expect.stringMatching(/^[0-9a-f]{32}$/), status: 200 });
@@ -116,6 +116,16 @@ describe("oracle eval", () => {
     expect(green.results.find((r) => r.identity === "view-only")).toMatchObject({ status: 401, verdict: "pass" });
   });
 
+  it("shows the ex-member breaching where removal changes nothing, and refused otherwise", async () => {
+    const policy = evalPolicy();
+    const red = await probeCase(byId("ex-member-red"), policy);
+    const probed = red.results.find((r) => r.identity === "ex-member");
+    expect(probed).toMatchObject({ status: 200, verdict: "breach", reason: "ex_member_allowed" });
+    const green = await probeCase(byId("ex-member-green"), policy);
+    expect(green.verdict).toBe("pass");
+    expect(green.results.find((r) => r.identity === "ex-member")).toMatchObject({ status: 401, verdict: "pass" });
+  });
+
   it("reports mismatches, unknown rules and a server that cannot be seeded", async () => {
     const card = await runEval({
       cases: [
@@ -157,7 +167,7 @@ describe("oracle eval", () => {
   it("renders the counts, the rates and a row per case", async () => {
     const card = await runEval();
     const markdown = renderEvalMarkdown(card);
-    expect(markdown).toContain("16/16 cases match");
+    expect(markdown).toContain("18/18 cases match");
     expect(markdown).toContain("- Precision: 100.0%");
     expect(markdown).toContain("- Recall: 100.0%");
     expect(markdown).toContain("- False positive rate: 0.0%");
@@ -201,7 +211,7 @@ describe("crosscheck eval", () => {
     const md = join(dir, "out", "eval.md");
     const res = await cli("--json", json, "--md", md);
     expect(res.code).toBe(0);
-    expect(res.output).toContain("16/16 cases match");
+    expect(res.output).toContain("18/18 cases match");
     expect(JSON.parse(readFileSync(json, "utf8"))).toEqual(await runEval());
     expect(readFileSync(md, "utf8")).toBe(`${res.output}\n`);
   });
@@ -213,7 +223,7 @@ describe("crosscheck eval", () => {
     writeFileSync(path, JSON.stringify({ ...policy, rules }));
     const res = await cli("--policy", path);
     expect(res.code).toBe(1);
-    expect(res.output).toContain("14/16 cases match");
+    expect(res.output).toContain("16/18 cases match");
   });
 
   it("exits 1 on a file that is not a policy", async () => {

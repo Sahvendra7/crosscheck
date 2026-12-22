@@ -309,7 +309,7 @@ export interface PatchUnit {
   id: string;
   kind?: "test" | "fix";
   summary?: string;
-  /** Set for a `swap` or `view-only` unit, which may find its test already there. */
+  /** Set for a `swap`, `view-only` or `ex-member` unit, which may find its test already there. */
   aspect?: Exclude<Aspect, "hostile">;
   /** The HTTP method of the unit's route: a test only covers the unit if it calls this one. */
   method?: string;
@@ -522,7 +522,7 @@ async function patchInWorktree(
 }
 
 /**
- * The existing test that lets a `swap` or `view-only` test unit add nothing: Tirion named it, the branch holds
+ * The existing test that lets a `swap`, `view-only` or `ex-member` test unit add nothing: Tirion named it, the branch holds
  * no commit of its own, the spec declares it, it calls the unit's HTTP method and it passes; a `swap` test also
  * needs the owner phrase in its title. Anything else is left to fail as usual.
  */

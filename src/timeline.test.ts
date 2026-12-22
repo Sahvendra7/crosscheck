@@ -30,6 +30,7 @@ describe("timelineLine", () => {
     const done: LedgerEvent = { type: "UNIT_DONE", at: AT, unitId: `swap:${RULE}`, detail: { merged: true, pr: 5 } };
     expect(lineOf(done)).toBe(`2026-12-20T17:02:11Z ${RULE} [swap] | done: merged PR #5`);
     expect(lineOf({ ...done, unitId: `view-only:${RULE}` })).toContain(`${RULE} [view-only] |`);
+    expect(lineOf({ ...done, unitId: `ex-member:${RULE}` })).toContain(`${RULE} [ex-member] |`);
   });
 
   // One entry per event type: the table in timeline.ts does not compile without them either.
