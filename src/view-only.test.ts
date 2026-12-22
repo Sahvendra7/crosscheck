@@ -8,7 +8,7 @@ import { runProbeCommand } from "./probe-cmd.js";
 import { probeRule, seedIdentities, type HttpClient, type HttpRequest, type ProbeContext } from "./prober.js";
 import { distinctBreaches } from "./report.js";
 import { buildPrompt, type ProbeEvidence } from "./run.js";
-import { writePolicy, type PolicyRule } from "./surveyor.js";
+import { SWAP_SETUP, writePolicy, type PolicyRule } from "./surveyor.js";
 import { createCrewProber } from "./wiring.js";
 
 /**
@@ -274,6 +274,21 @@ describe("aspect test prompts", () => {
     expect(buildPrompt(rule, "test", [], [], "swap")).toContain("sending its OWN parent ID");
     expect(buildPrompt(rule, "test", [], [], "view-only")).toContain("create that user itself");
     expect(buildPrompt(rule, "test", [], [], "view-only")).toContain("clean it up");
+  });
+
+  it("asks a swap test for an attacker that owns the parent it sends, and no other aspect", () => {
+    const swap = buildPrompt(rule, "test", [], [], "swap");
+    expect(swap).toContain(SWAP_SETUP);
+    expect(swap).toContain("creates an ordinary user");
+    expect(swap).toContain("first asserts that this attacker gets 2xx on its own parent");
+    expect(swap).toContain("An existing swap test counts only if its attacker owns the parent it sends");
+    expect(swap).toContain("leave that test exactly as it is, and add the right one next to it under a new title that says the attacker owns the parent");
+    expect(swap).not.toContain("remove that test");
+    for (const aspect of ["hostile", "view-only"] as const) {
+      const prompt = buildPrompt(rule, "test", [], [], aspect);
+      expect(prompt).not.toContain("owns the parent");
+      expect(prompt).not.toContain("ordinary user");
+    }
   });
 
   it("keeps the hostile prompt as it was, and a fix unit's task whatever the aspect", () => {

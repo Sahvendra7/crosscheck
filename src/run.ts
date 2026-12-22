@@ -174,6 +174,11 @@ function aspectTask(rule: PolicyRule, aspect: Exclude<Aspect, "hostile">): strin
   return [
     `Task: add a regression test that pins the ${what} of ${rule.id}.`,
     "First look for an existing test that already pins exactly this. If there is one, add nothing and say so.",
+    ...(aspect === "swap"
+      ? [
+          "An existing swap test counts only if its attacker owns the parent it sends. If an existing swap test for this operation uses an attacker without access to that parent, leave that test exactly as it is, and add the right one next to it under a new title that says the attacker owns the parent.",
+        ]
+      : []),
     "Name that test on a line of its own in your final answer, in the exact form `EXISTING_TEST: <spec file> :: <test title>` (the spec file's path from the repository root).",
     `Otherwise add ONE focused test to the spec file that matches the route's area (for example \`admin.spec.ts\` or \`teams.spec.ts\`), ${assertion}${setup}.`,
     `The route lives in ${rule.routeFile}. Edit files under \`tests/\` only.`,

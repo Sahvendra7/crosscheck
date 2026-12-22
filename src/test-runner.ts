@@ -94,7 +94,7 @@ function specTests(worktree: string, spec: string): SpecTest[] {
   const path = join(worktree, spec);
   if (!lstatSync(path, { throwIfNoEntry: false })?.isFile()) return [];
   // A commented-out test pins nothing; wrongly cutting a real one only makes the unit fail as before.
-  const code = readFileSync(path, "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+  const code = readFileSync(path, "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/^[ \t]*\/\/.*$/gm, "");
   const starts = [...code.matchAll(TEST_START)];
   return starts.flatMap((m, i) => {
     if (m[1] === "skip" || m[1] === "fixme") return [];

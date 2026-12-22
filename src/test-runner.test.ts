@@ -143,6 +143,10 @@ describe("declaresTest", () => {
         "test.only('it\\'s denied', async () => {});",
         'test.skip("skipped one", async () => {});',
         '// test("commented out", () => {})',
+        "",
+        "",
+        "",
+        '  \t// test("indented commented out", () => {})',
         'mytest("not ours", () => {});',
       ].join("\n"),
     );
@@ -157,6 +161,7 @@ describe("declaresTest", () => {
     [SPEC, "it's denied", true],
     [SPEC, "skipped one", false],
     [SPEC, "commented out", false],
+    [SPEC, "indented commented out", false],
     [SPEC, "not ours", false],
     [SPEC, "owner reads", false],
     ["tests/api/missing.spec.ts", "owner reads a website", false],

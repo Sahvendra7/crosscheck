@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { SonarReceipt } from "./gatekeeper.js";
+import { SWAP_SETUP } from "./surveyor.js";
 import {
   DEFAULT_REVIEW_BASE_URL,
   DEFAULT_REVIEW_MODEL,
@@ -76,6 +77,17 @@ describe("buildReviewPrompt", () => {
     expect(prompt).toContain(`Unit aspect: ${aspect}. The denial under review is the ${what}.`);
     expect(prompt).toContain(assertion);
     expect(prompt).toContain("Do not hold it for not also pinning the denial of another aspect.");
+  });
+
+  it("tells the reviewer to hold a swap test unless its attacker owns the parent it sends, and no other aspect", () => {
+    const swap = buildReviewPrompt(input({ aspect: "swap" }));
+    expect(swap).toContain(`${SWAP_SETUP}. Hold the test unless the diff shows the attacker creating or owning the parent it sends.`);
+    for (const aspect of ["hostile", "view-only"] as const) {
+      const prompt = buildReviewPrompt(input({ aspect }));
+      expect(prompt).not.toContain("owns the parent");
+      expect(prompt).not.toContain("Hold the test unless");
+    }
+    expect(buildReviewPrompt(input())).not.toContain("owns the parent");
   });
 
   it("puts the target's test users and roles in the prompt, and tells the reviewer to check who is refused", () => {
