@@ -108,9 +108,12 @@ export function declaresTest(worktree: string, { spec, title }: ExistingTest): b
   return specTests(worktree, spec).some((t) => t.title === title);
 }
 
-/** How a spec calls one HTTP method, as in `viewer.post(`. */
+/** How a spec calls one HTTP method, as in `viewer.post(`; the target's test client also spells DELETE `.del(`. */
 const METHOD_CALLS = new Map(
-  ["get", "post", "put", "patch", "delete"].map((m) => [m.toUpperCase(), new RegExp(`[\\w$)\\]]\\s*\\.${m}\\s*\\(`)]),
+  ["get", "post", "put", "patch", "delete|del"].map((m) => [
+    m.split("|")[0]!.toUpperCase(),
+    new RegExp(`[\\w$)\\]]\\s*\\.(?:${m})\\s*\\(`),
+  ]),
 );
 
 /** Whether the named test's own source calls the HTTP method (any case) the way these specs do. */
