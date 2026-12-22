@@ -441,6 +441,11 @@ describe("Playwright test runner", () => {
       expect(await patchWith(named, "swap", undefined, "POST")).toEqual({ kind: "covered", spec: SPEC, title: TITLE });
     });
 
+    it.each(["del", "delete"])("finishes a DELETE unit as covered when the named test calls .%s(", async (call) => {
+      await declare(`test("${TITLE}", async () => {\n  const res = await viewer.${call}("/api/websites/1");\n});\n`);
+      expect(await patchWith(named, "swap", undefined, "DELETE")).toEqual({ kind: "covered", spec: SPEC, title: TITLE });
+    });
+
     it("fails as before when the named test calls another method", async () => {
       expect(reasonOf(await patchWith(named, "swap", undefined, "POST"))).toBe("no_test_added");
       expect(calls.filter((c) => !c.onBase)).toHaveLength(0);
