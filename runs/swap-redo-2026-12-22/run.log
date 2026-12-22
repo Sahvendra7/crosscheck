@@ -1,0 +1,57 @@
+2026-12-22T08:58:47Z launcher: GEMINI_API_KEY loaded
+2026-12-22T08:58:47Z launcher: GEMINI_API_KEY_2 loaded
+2026-12-22T08:58:47Z launcher: GEMINI_API_KEY_3 loaded
+2026-12-22T08:58:48Z launcher: starting crew (stopAt 2026-12-22T12:00:00Z, tiers google:gemini-3.5-flash,google-2:gemini-3.5-flash,google-3:gemini-3.5-flash-lite,claude_code:claude-sonnet-5-5)
+2026-12-22T08:58:50Z | run run-2026-12-22T08:58:50.101Z started (live)
+2026-12-22T08:58:50Z DELETE /api/websites/{websiteId}/annotations/{annotationId} [swap] | started, attempt 1
+2026-12-22T08:58:50Z DELETE /api/websites/{websiteId}/annotations/{annotationId} [swap] | surveyor -> prober: queued test unit for DELETE /api/websites/{websiteId}/annotations/{annotationId}
+2026-12-22T08:58:51Z DELETE /api/websites/{websiteId}/annotations/{annotationId} | probe hostile: HTTP 401, pass
+2026-12-22T08:58:51Z DELETE /api/websites/{websiteId}/annotations/{annotationId} | probe hostile-swap: HTTP 404, pass
+2026-12-22T08:58:51Z DELETE /api/websites/{websiteId}/annotations/{annotationId} | probe collaborator: HTTP 200, pass
+2026-12-22T08:58:51Z DELETE /api/websites/{websiteId}/annotations/{annotationId} | probe owner: HTTP 200, pass
+2026-12-22T08:58:51Z DELETE /api/websites/{websiteId}/annotations/{annotationId} [swap] | prober -> patcher: probe before: pass
+2026-12-22T08:58:51Z DELETE /api/websites/{websiteId}/annotations/{annotationId} [swap] | recalled 3 lesson(s), 1 from failures
+2026-12-22T08:58:53Z DELETE /api/websites/{websiteId}/annotations/{annotationId} [swap] | Tirion session on google (gemini-3.5-flash)
+2026-12-22T08:58:57Z DELETE /api/websites/{websiteId}/annotations/{annotationId} [swap] | provider fallback google -> google-2: exit 1: rate or usage limit: provider request failed: Google rejected request (RESOURCE_EXHAUSTED): You exceeded your current quota, please check your plan and…
+2026-12-22T08:58:57Z DELETE /api/websites/{websiteId}/annotations/{annotationId} [swap] | Tirion session on google-2 (gemini-3.5-flash)
+2026-12-22T08:59:06Z DELETE /api/websites/{websiteId}/annotations/{annotationId} [swap] | provider fallback google-2 -> google-3: exit 1: rate or usage limit: provider request failed: Google rejected request (RESOURCE_EXHAUSTED): You exceeded your current quota, please check your plan and…
+2026-12-22T08:59:06Z DELETE /api/websites/{websiteId}/annotations/{annotationId} [swap] | Tirion session on google-3 (gemini-3.5-flash-lite)
+2026-12-22T09:00:03Z DELETE /api/websites/{websiteId}/annotations/{annotationId} [swap] | provider fallback google-3 -> claude_code: exit 1: rate or usage limit: provider request failed: Google rejected request (RESOURCE_EXHAUSTED): You exceeded your current quota, please check your plan and…
+2026-12-22T09:00:03Z DELETE /api/websites/{websiteId}/annotations/{annotationId} [swap] | Tirion session on claude_code (claude-sonnet-5-5)
+2026-12-22T09:00:55Z DELETE /api/websites/{websiteId}/annotations/{annotationId} [swap] | test run pass, 1 new test(s)
+2026-12-22T09:00:55Z DELETE /api/websites/{websiteId}/annotations/{annotationId} [swap] | patcher -> integrator: test committed at 7ea0fa53
+2026-12-22T09:01:02Z DELETE /api/websites/{websiteId}/annotations/{annotationId} [swap] | opened PR #210 at 7ea0fa53
+2026-12-22T09:01:02Z DELETE /api/websites/{websiteId}/annotations/{annotationId} [swap] | integrator -> gatekeeper: PR #210 opened at 7ea0fa53
+2026-12-22T09:05:57Z DELETE /api/websites/{websiteId}/annotations/{annotationId} [swap] | gate OK on 7ea0fa53 (PR #210)
+2026-12-22T09:05:57Z DELETE /api/websites/{websiteId}/annotations/{annotationId} [swap] | gatekeeper -> reviewer: gate OK on 7ea0fa53, PR #210
+2026-12-22T09:06:05Z DELETE /api/websites/{websiteId}/annotations/{annotationId} [swap] | review approve on 7ea0fa53 (PR #210): The test correctly creates an attacker user with its own parent website, verifies it has access to it, and attempts a parent swap attack on DELETE /api/website…
+2026-12-22T09:06:05Z DELETE /api/websites/{websiteId}/annotations/{annotationId} [swap] | reviewer -> integrator: review approve on 7ea0fa53, PR #210
+2026-12-22T09:06:05Z DELETE /api/websites/{websiteId}/annotations/{annotationId} [swap] | certificate ok (PR #210)
+2026-12-22T09:06:11Z DELETE /api/websites/{websiteId}/annotations/{annotationId} [swap] | merged PR #210 as f8d3277e
+2026-12-22T09:06:11Z DELETE /api/websites/{websiteId}/annotations/{annotationId} [swap] | done: merged PR #210
+2026-12-22T09:06:11Z DELETE /api/websites/{websiteId}/annotations/{annotationId} [swap] | lesson: swap:DELETE /api/websites/{websiteId}/annotations/{annotationId} (test) merged: unlike the failed test:GET /api/websites/{websiteId}/goals/{goalId}/stats it ch…
+2026-12-22T09:06:11Z POST /api/websites/{websiteId}/goals/{goalId} [swap] | started, attempt 1
+2026-12-22T09:06:11Z POST /api/websites/{websiteId}/goals/{goalId} [swap] | surveyor -> prober: queued test unit for POST /api/websites/{websiteId}/goals/{goalId}
+2026-12-22T09:06:12Z POST /api/websites/{websiteId}/goals/{goalId} | probe hostile: HTTP 401, pass
+2026-12-22T09:06:12Z POST /api/websites/{websiteId}/goals/{goalId} | probe hostile-swap: HTTP 404, pass
+2026-12-22T09:06:12Z POST /api/websites/{websiteId}/goals/{goalId} | probe collaborator: HTTP 200, pass
+2026-12-22T09:06:12Z POST /api/websites/{websiteId}/goals/{goalId} | probe owner: HTTP 200, pass
+2026-12-22T09:06:12Z POST /api/websites/{websiteId}/goals/{goalId} [swap] | prober -> patcher: probe before: pass
+2026-12-22T09:06:12Z POST /api/websites/{websiteId}/goals/{goalId} [swap] | recalled 3 lesson(s), 1 from failures
+2026-12-22T09:06:14Z POST /api/websites/{websiteId}/goals/{goalId} [swap] | Tirion session on claude_code (claude-sonnet-5-5)
+2026-12-22T09:07:40Z POST /api/websites/{websiteId}/goals/{goalId} [swap] | test run pass, 1 new test(s)
+2026-12-22T09:07:40Z POST /api/websites/{websiteId}/goals/{goalId} [swap] | patcher -> integrator: test committed at 007bbb94
+2026-12-22T09:07:47Z POST /api/websites/{websiteId}/goals/{goalId} [swap] | opened PR #211 at 007bbb94
+2026-12-22T09:07:47Z POST /api/websites/{websiteId}/goals/{goalId} [swap] | integrator -> gatekeeper: PR #211 opened at 007bbb94
+2026-12-22T09:11:54Z POST /api/websites/{websiteId}/goals/{goalId} [swap] | gate OK on 007bbb94 (PR #211)
+2026-12-22T09:11:54Z POST /api/websites/{websiteId}/goals/{goalId} [swap] | gatekeeper -> reviewer: gate OK on 007bbb94, PR #211
+2026-12-22T09:11:58Z POST /api/websites/{websiteId}/goals/{goalId} [swap] | review approve on 007bbb94 (PR #211): The test correctly creates an independent user who owns their own parent website, asserts success on their own resource, and then attempts a parent swap attack…
+2026-12-22T09:11:58Z POST /api/websites/{websiteId}/goals/{goalId} [swap] | reviewer -> integrator: review approve on 007bbb94, PR #211
+2026-12-22T09:11:59Z POST /api/websites/{websiteId}/goals/{goalId} [swap] | certificate ok (PR #211)
+2026-12-22T09:12:06Z POST /api/websites/{websiteId}/goals/{goalId} [swap] | merged PR #211 as 60e8f7c4
+2026-12-22T09:12:06Z POST /api/websites/{websiteId}/goals/{goalId} [swap] | done: merged PR #211
+2026-12-22T09:12:06Z POST /api/websites/{websiteId}/goals/{goalId} [swap] | lesson: swap:POST /api/websites/{websiteId}/goals/{goalId} (test) merged: unlike the failed swap:POST /api/websites/{websiteId}/goals/{goalId} it used expect, test; ne…
+2026-12-22T09:12:06Z | run finished: queue_empty
+2026-12-22T09:12:06Z run run-2026-12-22T08:58:50.101Z finished: queue_empty {"processed":2,"done":2,"failed":0,"held":0,"merged":2,"recovered":0}
+2026-12-22T09:12:06Z launcher: crew exited 0
+2026-12-22T09:12:06Z launcher: done

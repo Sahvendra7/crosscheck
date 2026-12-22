@@ -1,0 +1,143 @@
+2026-12-21T23:21:52Z launcher: GEMINI_API_KEY loaded
+2026-12-21T23:21:52Z launcher: GEMINI_API_KEY_2 loaded
+2026-12-21T23:21:52Z launcher: GEMINI_API_KEY_3 loaded
+2026-12-21T23:21:52Z launcher: starting crew (stopAt 2026-12-22T00:11:51Z, tiers google:gemini-3.5-flash,google-2:gemini-3.5-flash,google-3:gemini-3.5-flash-lite,claude_code:claude-sonnet-5-5)
+2026-12-21T23:21:53Z 2026-12-21T23:21:53Z | run run-2026-12-21T23:21:53.815Z started (live)
+2026-12-21T23:21:53Z 2026-12-21T23:21:53Z DELETE /api/teams/{teamId}/users/{userId} [swap] | started, attempt 1
+2026-12-21T23:21:53Z 2026-12-21T23:21:53Z DELETE /api/teams/{teamId}/users/{userId} [swap] | surveyor -> prober: queued test unit for DELETE /api/teams/{teamId}/users/{userId}
+2026-12-21T23:21:55Z 2026-12-21T23:21:55Z DELETE /api/teams/{teamId}/users/{userId} | probe hostile: HTTP 401, pass
+2026-12-21T23:21:55Z 2026-12-21T23:21:55Z DELETE /api/teams/{teamId}/users/{userId} | probe hostile-swap: HTTP 400, pass (scoped_rejected)
+2026-12-21T23:21:55Z 2026-12-21T23:21:55Z DELETE /api/teams/{teamId}/users/{userId} | probe view-only: HTTP 401, pass
+2026-12-21T23:21:55Z 2026-12-21T23:21:55Z DELETE /api/teams/{teamId}/users/{userId} | probe owner: HTTP 200, pass
+2026-12-21T23:21:55Z 2026-12-21T23:21:55Z DELETE /api/teams/{teamId}/users/{userId} [swap] | prober -> patcher: probe before: pass
+2026-12-21T23:21:55Z 2026-12-21T23:21:55Z DELETE /api/teams/{teamId}/users/{userId} [swap] | recalled 3 lesson(s), 0 from failures
+2026-12-21T23:21:56Z 2026-12-21T23:21:56Z DELETE /api/teams/{teamId}/users/{userId} [swap] | Tirion session on google (gemini-3.5-flash)
+2026-12-21T23:25:35Z 2026-12-21T23:25:35Z DELETE /api/teams/{teamId}/users/{userId} [swap] | provider fallback google -> google-2: exit 1: rate or usage limit: provider request failed: Google rejected request (RESOURCE_EXHAUSTED): You exceeded your current quota, please check your plan and…
+2026-12-21T23:25:35Z 2026-12-21T23:25:35Z DELETE /api/teams/{teamId}/users/{userId} [swap] | Tirion session on google-2 (gemini-3.5-flash)
+2026-12-21T23:27:07Z still waiting: swap:DELETE /api/teams/{teamId}/users/{userId} at patcher, 5m
+2026-12-21T23:32:08Z still waiting: swap:DELETE /api/teams/{teamId}/users/{userId} at patcher, 10m
+2026-12-21T23:34:34Z 2026-12-21T23:34:34Z DELETE /api/teams/{teamId}/users/{userId} [swap] | provider fallback google-2 -> google-3: exit 1: rate or usage limit: provider request failed: Google rejected request (RESOURCE_EXHAUSTED): You exceeded your current quota, please check your plan and…
+2026-12-21T23:34:34Z 2026-12-21T23:34:34Z DELETE /api/teams/{teamId}/users/{userId} [swap] | Tirion session on google-3 (gemini-3.5-flash-lite)
+2026-12-21T23:35:00Z 2026-12-21T23:35:00Z DELETE /api/teams/{teamId}/users/{userId} [swap] | test run fail, 1 new test(s), failed: tests/api/teams.spec.ts › DELETE /api/teams/{teamId}/users/{userId} prevents parent-swap denial
+2026-12-21T23:35:01Z 2026-12-21T23:35:01Z DELETE /api/teams/{teamId}/users/{userId} [swap] | escalated to Claude from google-3: generated_test_failed: tests/api/teams.spec.ts › DELETE /api/teams/{teamId}/users/{userId} prevents parent-swap denial
+2026-12-21T23:35:01Z 2026-12-21T23:35:01Z DELETE /api/teams/{teamId}/users/{userId} [swap] | Tirion session on claude_code (claude-sonnet-5-5)
+2026-12-21T23:35:59Z 2026-12-21T23:35:59Z DELETE /api/teams/{teamId}/users/{userId} [swap] | test run pass, 1 new test(s)
+2026-12-21T23:35:59Z 2026-12-21T23:35:59Z DELETE /api/teams/{teamId}/users/{userId} [swap] | patcher -> integrator: test committed at c71cda7f
+2026-12-21T23:36:06Z 2026-12-21T23:36:06Z DELETE /api/teams/{teamId}/users/{userId} [swap] | opened PR #141 at c71cda7f
+2026-12-21T23:36:06Z 2026-12-21T23:36:06Z DELETE /api/teams/{teamId}/users/{userId} [swap] | integrator -> gatekeeper: PR #141 opened at c71cda7f
+2026-12-21T23:41:08Z still waiting: swap:DELETE /api/teams/{teamId}/users/{userId} at gatekeeper, 5m
+2026-12-21T23:41:48Z 2026-12-21T23:41:48Z DELETE /api/teams/{teamId}/users/{userId} [swap] | gate OK on c71cda7f (PR #141)
+2026-12-21T23:41:48Z 2026-12-21T23:41:48Z DELETE /api/teams/{teamId}/users/{userId} [swap] | gatekeeper -> reviewer: gate OK on c71cda7f, PR #141
+2026-12-21T23:41:50Z 2026-12-21T23:41:50Z DELETE /api/teams/{teamId}/users/{userId} [swap] | review approve on c71cda7f (PR #141): The test correctly asserts the parent-swap denial for DELETE /api/teams/{teamId}/users/{userId} using the hostile identity (viewer) with its own teamId and the…
+2026-12-21T23:41:50Z 2026-12-21T23:41:50Z DELETE /api/teams/{teamId}/users/{userId} [swap] | reviewer -> integrator: review approve on c71cda7f, PR #141
+2026-12-21T23:41:50Z 2026-12-21T23:41:50Z DELETE /api/teams/{teamId}/users/{userId} [swap] | certificate ok (PR #141)
+2026-12-21T23:41:56Z 2026-12-21T23:41:56Z DELETE /api/teams/{teamId}/users/{userId} [swap] | merged PR #141 as cb6c92b1
+2026-12-21T23:41:56Z 2026-12-21T23:41:56Z DELETE /api/teams/{teamId}/users/{userId} [swap] | done: merged PR #141
+2026-12-21T23:41:56Z 2026-12-21T23:41:56Z DELETE /api/teams/{teamId}/users/{userId} [swap] | lesson: swap:DELETE /api/teams/{teamId}/users/{userId} (test) merged: new test in tests/api/teams.spec.ts using expect, test from ./fixtures.
+2026-12-21T23:41:56Z Cannot complete: lease lease-296e206b-90e4-4774-a06d-0e3b82f5e14a expired at 1797895343830 (now 1797896516776); the expiry sweep owns the requeue.
+2026-12-21T23:41:56Z launcher: crew exited 1
+2026-12-21T23:41:56Z ~/Desktop/Night Shift/crosscheck/.crosscheck/trial-2026-12-22/launch.sh:18: condition expected: >
+2026-12-21T23:42:56Z launcher: starting crew (stopAt 2026-12-22T00:11:51Z, tiers google:gemini-3.5-flash,google-2:gemini-3.5-flash,google-3:gemini-3.5-flash-lite,claude_code:claude-sonnet-5-5)
+2026-12-21T23:42:58Z 2026-12-21T23:42:58Z | run run-2026-12-21T23:42:58.785Z started (live)
+2026-12-21T23:42:58Z 2026-12-21T23:42:58Z GET /api/teams/{teamId}/users/{userId} [swap] | started, attempt 1
+2026-12-21T23:42:58Z 2026-12-21T23:42:58Z GET /api/teams/{teamId}/users/{userId} [swap] | surveyor -> prober: queued test unit for GET /api/teams/{teamId}/users/{userId}
+2026-12-21T23:42:59Z 2026-12-21T23:42:59Z GET /api/teams/{teamId}/users/{userId} | probe hostile: HTTP 401, pass
+2026-12-21T23:42:59Z 2026-12-21T23:42:59Z GET /api/teams/{teamId}/users/{userId} | probe hostile-swap: HTTP 200, pass (scoped_empty)
+2026-12-21T23:42:59Z 2026-12-21T23:42:59Z GET /api/teams/{teamId}/users/{userId} | probe collaborator: HTTP 401, pass
+2026-12-21T23:42:59Z 2026-12-21T23:42:59Z GET /api/teams/{teamId}/users/{userId} | probe owner: HTTP 200, pass
+2026-12-21T23:42:59Z 2026-12-21T23:42:59Z GET /api/teams/{teamId}/users/{userId} [swap] | prober -> patcher: probe before: pass
+2026-12-21T23:42:59Z 2026-12-21T23:42:59Z GET /api/teams/{teamId}/users/{userId} [swap] | recalled 3 lesson(s), 0 from failures
+2026-12-21T23:43:01Z 2026-12-21T23:43:01Z GET /api/teams/{teamId}/users/{userId} [swap] | Tirion session on google-3 (gemini-3.5-flash-lite)
+2026-12-21T23:48:13Z still waiting: swap:GET /api/teams/{teamId}/users/{userId} at patcher, 5m
+2026-12-21T23:53:13Z still waiting: swap:GET /api/teams/{teamId}/users/{userId} at patcher, 10m
+2026-12-21T23:56:26Z 2026-12-21T23:56:26Z GET /api/teams/{teamId}/users/{userId} [swap] | failed: exit 1: tirion: session sess_98cbb92c2b3a6d74 | stderr: early because the model did not produce a usable result after retrying. Completion recovery stopped: th…
+2026-12-21T23:56:26Z 2026-12-21T23:56:26Z GET /api/teams/{teamId}/users/{userId} [swap] | patcher -> integrator: unit failed: exit 1: tirion: session sess_98cbb92c2b3a6d74 | stderr: early because the model did not produce a usable re
+2026-12-21T23:56:26Z 2026-12-21T23:56:26Z GET /api/teams/{teamId}/users/{userId} [swap] | lesson: swap:GET /api/teams/{teamId}/users/{userId} (test) failed: exit 1: tirion: session sess_98cbb92c2b3a6d74 | stderr: early because the model did not produce a us…
+2026-12-21T23:56:26Z Cannot fail: lease lease-2d6d4251-5738-4dd2-bad4-9945de4100ad expired at 1797896608821 (now 1797897386567); the expiry sweep owns the requeue.
+2026-12-21T23:56:26Z launcher: crew exited 1
+2026-12-21T23:56:26Z ~/Desktop/Night Shift/crosscheck/.crosscheck/trial-2026-12-22/launch.sh:18: condition expected: >
+2026-12-21T23:57:26Z launcher: starting crew (stopAt 2026-12-22T00:11:51Z, tiers google:gemini-3.5-flash,google-2:gemini-3.5-flash,google-3:gemini-3.5-flash-lite,claude_code:claude-sonnet-5-5)
+2026-12-21T23:57:28Z 2026-12-21T23:57:28Z | run run-2026-12-21T23:57:28.466Z started (live)
+2026-12-21T23:57:28Z 2026-12-21T23:57:28Z POST /api/teams/{teamId}/users/{userId} [swap] | started, attempt 1
+2026-12-21T23:57:28Z 2026-12-21T23:57:28Z POST /api/teams/{teamId}/users/{userId} [swap] | surveyor -> prober: queued test unit for POST /api/teams/{teamId}/users/{userId}
+2026-12-21T23:57:29Z 2026-12-21T23:57:29Z POST /api/teams/{teamId}/users/{userId} | probe hostile: HTTP 401, pass
+2026-12-21T23:57:29Z 2026-12-21T23:57:29Z POST /api/teams/{teamId}/users/{userId} | probe hostile-swap: HTTP 400, pass (scoped_rejected)
+2026-12-21T23:57:29Z 2026-12-21T23:57:29Z POST /api/teams/{teamId}/users/{userId} | probe view-only: HTTP 401, pass
+2026-12-21T23:57:29Z 2026-12-21T23:57:29Z POST /api/teams/{teamId}/users/{userId} | probe collaborator: HTTP 401, pass
+2026-12-21T23:57:29Z 2026-12-21T23:57:29Z POST /api/teams/{teamId}/users/{userId} | probe owner: HTTP 200, pass
+2026-12-21T23:57:29Z 2026-12-21T23:57:29Z POST /api/teams/{teamId}/users/{userId} [swap] | prober -> patcher: probe before: pass
+2026-12-21T23:57:29Z 2026-12-21T23:57:29Z POST /api/teams/{teamId}/users/{userId} [swap] | recalled 3 lesson(s), 1 from failures
+2026-12-21T23:57:30Z 2026-12-21T23:57:30Z POST /api/teams/{teamId}/users/{userId} [swap] | Tirion session on google-3 (gemini-3.5-flash-lite)
+2026-12-21T23:59:23Z 2026-12-21T23:59:23Z POST /api/teams/{teamId}/users/{userId} [swap] | provider fallback google-3 -> claude_code: exit 1: rate or usage limit: tirion: session sess_4eae506bc9d67f5a
+2026-12-21T23:59:23Z 2026-12-21T23:59:23Z POST /api/teams/{teamId}/users/{userId} [swap] | Tirion session on claude_code (claude-sonnet-5-5)
+2026-12-21T23:59:40Z 2026-12-21T23:59:40Z POST /api/teams/{teamId}/users/{userId} [swap] | failed: untrusted_node_modules
+2026-12-21T23:59:40Z 2026-12-21T23:59:40Z POST /api/teams/{teamId}/users/{userId} [swap] | patcher -> integrator: unit failed: untrusted_node_modules
+2026-12-21T23:59:41Z 2026-12-21T23:59:41Z POST /api/teams/{teamId}/users/{userId} [swap] | lesson: swap:POST /api/teams/{teamId}/users/{userId} (test) failed: untrusted_node_modules.
+2026-12-21T23:59:41Z Cannot fail: lease lease-0e689fbf-6260-4f87-897e-899561687c5d expired at 1797897478502 (now 1797897581080); the expiry sweep owns the requeue.
+2026-12-21T23:59:41Z launcher: crew exited 1
+2026-12-21T23:59:41Z ~/Desktop/Night Shift/crosscheck/.crosscheck/trial-2026-12-22/launch.sh:18: condition expected: >
+2026-12-22T00:00:41Z launcher: starting crew (stopAt 2026-12-22T00:11:51Z, tiers google:gemini-3.5-flash,google-2:gemini-3.5-flash,google-3:gemini-3.5-flash-lite,claude_code:claude-sonnet-5-5)
+2026-12-22T00:00:42Z 2026-12-22T00:00:42Z | run run-2026-12-22T00:00:42.879Z started (live)
+2026-12-22T00:00:42Z 2026-12-22T00:00:42Z DELETE /api/websites/{websiteId}/annotations/{annotationId} [swap] | started, attempt 1
+2026-12-22T00:00:42Z 2026-12-22T00:00:42Z DELETE /api/websites/{websiteId}/annotations/{annotationId} [swap] | surveyor -> prober: queued test unit for DELETE /api/websites/{websiteId}/annotations/{annotationId}
+2026-12-22T00:00:43Z 2026-12-22T00:00:43Z DELETE /api/websites/{websiteId}/annotations/{annotationId} | probe hostile: HTTP 401, pass
+2026-12-22T00:00:43Z 2026-12-22T00:00:43Z DELETE /api/websites/{websiteId}/annotations/{annotationId} | probe hostile-swap: HTTP 404, pass
+2026-12-22T00:00:43Z 2026-12-22T00:00:43Z DELETE /api/websites/{websiteId}/annotations/{annotationId} | probe view-only: HTTP 401, pass
+2026-12-22T00:00:43Z 2026-12-22T00:00:43Z DELETE /api/websites/{websiteId}/annotations/{annotationId} | probe collaborator: HTTP 200, pass
+2026-12-22T00:00:43Z 2026-12-22T00:00:43Z DELETE /api/websites/{websiteId}/annotations/{annotationId} | probe owner: HTTP 200, pass
+2026-12-22T00:00:43Z 2026-12-22T00:00:43Z DELETE /api/websites/{websiteId}/annotations/{annotationId} [swap] | prober -> patcher: probe before: pass
+2026-12-22T00:00:43Z 2026-12-22T00:00:43Z DELETE /api/websites/{websiteId}/annotations/{annotationId} [swap] | recalled 3 lesson(s), 1 from failures
+2026-12-22T00:00:45Z 2026-12-22T00:00:45Z DELETE /api/websites/{websiteId}/annotations/{annotationId} [swap] | Tirion session on claude_code (claude-sonnet-5-5)
+2026-12-22T00:01:19Z 2026-12-22T00:01:19Z DELETE /api/websites/{websiteId}/annotations/{annotationId} [swap] | test run fail, 1 new test(s), failed: tests/api/annotations.spec.ts › Annotations › DELETE /api/websites/{websiteId}/annotations/{annotationId} denies a hostile user swapping in their own websiteId…
+2026-12-22T00:01:19Z 2026-12-22T00:01:19Z DELETE /api/websites/{websiteId}/annotations/{annotationId} [swap] | failed: generated_test_failed: tests/api/annotations.spec.ts › Annotations › DELETE /api/websites/{websiteId}/annotations/{annotationId} denies a hostile user swapping…
+2026-12-22T00:01:20Z 2026-12-22T00:01:20Z DELETE /api/websites/{websiteId}/annotations/{annotationId} [swap] | patcher -> integrator: unit failed: generated_test_failed: tests/api/annotations.spec.ts › Annotations › DELETE /api/websites/{websiteId}/annot
+2026-12-22T00:01:20Z 2026-12-22T00:01:20Z DELETE /api/websites/{websiteId}/annotations/{annotationId} [swap] | lesson: swap:DELETE /api/websites/{websiteId}/annotations/{annotationId} (test) failed TEST_RUN: generated_test_failed: tests/api/annotations.spec.ts › Annotations › D…
+2026-12-22T00:01:20Z Cannot fail: lease lease-09dbd183-b8f4-4fba-8c7c-74c3241223de expired at 1797897672915 (now 1797897680249); the expiry sweep owns the requeue.
+2026-12-22T00:01:20Z launcher: crew exited 1
+2026-12-22T00:01:20Z ~/Desktop/Night Shift/crosscheck/.crosscheck/trial-2026-12-22/launch.sh:18: condition expected: >
+2026-12-22T00:02:20Z launcher: starting crew (stopAt 2026-12-22T00:11:51Z, tiers google:gemini-3.5-flash,google-2:gemini-3.5-flash,google-3:gemini-3.5-flash-lite,claude_code:claude-sonnet-5-5)
+2026-12-22T00:02:22Z 2026-12-22T00:02:22Z | run run-2026-12-22T00:02:22.150Z started (live)
+2026-12-22T00:02:22Z 2026-12-22T00:02:22Z GET /api/websites/{websiteId}/annotations/{annotationId} [swap] | started, attempt 1
+2026-12-22T00:02:22Z 2026-12-22T00:02:22Z GET /api/websites/{websiteId}/annotations/{annotationId} [swap] | surveyor -> prober: queued test unit for GET /api/websites/{websiteId}/annotations/{annotationId}
+2026-12-22T00:02:23Z 2026-12-22T00:02:23Z GET /api/websites/{websiteId}/annotations/{annotationId} | probe hostile: HTTP 401, pass
+2026-12-22T00:02:23Z 2026-12-22T00:02:23Z GET /api/websites/{websiteId}/annotations/{annotationId} | probe hostile-swap: HTTP 404, pass
+2026-12-22T00:02:23Z 2026-12-22T00:02:23Z GET /api/websites/{websiteId}/annotations/{annotationId} | probe collaborator: HTTP 200, pass
+2026-12-22T00:02:23Z 2026-12-22T00:02:23Z GET /api/websites/{websiteId}/annotations/{annotationId} | probe owner: HTTP 200, pass
+2026-12-22T00:02:23Z 2026-12-22T00:02:23Z GET /api/websites/{websiteId}/annotations/{annotationId} [swap] | prober -> patcher: probe before: pass
+2026-12-22T00:02:23Z 2026-12-22T00:02:23Z GET /api/websites/{websiteId}/annotations/{annotationId} [swap] | recalled 3 lesson(s), 1 from failures
+2026-12-22T00:02:24Z 2026-12-22T00:02:24Z GET /api/websites/{websiteId}/annotations/{annotationId} [swap] | Tirion session on claude_code (claude-sonnet-5-5)
+2026-12-22T00:03:13Z 2026-12-22T00:03:13Z GET /api/websites/{websiteId}/annotations/{annotationId} [swap] | test run pass, 1 new test(s)
+2026-12-22T00:03:13Z 2026-12-22T00:03:13Z GET /api/websites/{websiteId}/annotations/{annotationId} [swap] | patcher -> integrator: test committed at 99fc3371
+2026-12-22T00:03:22Z 2026-12-22T00:03:22Z GET /api/websites/{websiteId}/annotations/{annotationId} [swap] | opened PR #142 at 99fc3371
+2026-12-22T00:03:22Z 2026-12-22T00:03:22Z GET /api/websites/{websiteId}/annotations/{annotationId} [swap] | integrator -> gatekeeper: PR #142 opened at 99fc3371
+2026-12-22T00:08:36Z still waiting: swap:GET /api/websites/{websiteId}/annotations/{annotationId} at gatekeeper, 5m
+2026-12-22T00:08:40Z 2026-12-22T00:08:40Z GET /api/websites/{websiteId}/annotations/{annotationId} [swap] | gate OK on 99fc3371 (PR #142)
+2026-12-22T00:08:40Z 2026-12-22T00:08:40Z GET /api/websites/{websiteId}/annotations/{annotationId} [swap] | gatekeeper -> reviewer: gate OK on 99fc3371, PR #142
+2026-12-22T00:08:45Z 2026-12-22T00:08:45Z GET /api/websites/{websiteId}/annotations/{annotationId} [swap] | review approve on 99fc3371 (PR #142): The new test correctly asserts the parent-swap denial for the hostile user using viewer, checks status codes 401/404, ensures the owner's object is unchanged, …
+2026-12-22T00:08:45Z 2026-12-22T00:08:45Z GET /api/websites/{websiteId}/annotations/{annotationId} [swap] | reviewer -> integrator: review approve on 99fc3371, PR #142
+2026-12-22T00:08:46Z 2026-12-22T00:08:46Z GET /api/websites/{websiteId}/annotations/{annotationId} [swap] | certificate ok (PR #142)
+2026-12-22T00:08:51Z 2026-12-22T00:08:51Z GET /api/websites/{websiteId}/annotations/{annotationId} [swap] | merged PR #142 as 5889b942
+2026-12-22T00:08:51Z 2026-12-22T00:08:51Z GET /api/websites/{websiteId}/annotations/{annotationId} [swap] | done: merged PR #142
+2026-12-22T00:08:51Z 2026-12-22T00:08:51Z GET /api/websites/{websiteId}/annotations/{annotationId} [swap] | lesson: swap:GET /api/websites/{websiteId}/annotations/{annotationId} (test) merged: unlike the failed swap:DELETE /api/websites/{websiteId}/annotations/{annotationId}…
+2026-12-22T00:08:51Z Cannot complete: lease lease-99660a90-8fc7-4607-8c00-761635e59aa5 expired at 1797897772183 (now 1797898131560); the expiry sweep owns the requeue.
+2026-12-22T00:08:51Z launcher: crew exited 1
+2026-12-22T00:08:51Z ~/Desktop/Night Shift/crosscheck/.crosscheck/trial-2026-12-22/launch.sh:18: condition expected: >
+2026-12-22T00:09:51Z launcher: starting crew (stopAt 2026-12-22T00:11:51Z, tiers google:gemini-3.5-flash,google-2:gemini-3.5-flash,google-3:gemini-3.5-flash-lite,claude_code:claude-sonnet-5-5)
+2026-12-22T00:09:53Z 2026-12-22T00:09:53Z | run run-2026-12-22T00:09:53.349Z started (live)
+2026-12-22T00:09:53Z 2026-12-22T00:09:53Z POST /api/websites/{websiteId}/annotations/{annotationId} [swap] | started, attempt 1
+2026-12-22T00:09:53Z 2026-12-22T00:09:53Z POST /api/websites/{websiteId}/annotations/{annotationId} [swap] | surveyor -> prober: queued test unit for POST /api/websites/{websiteId}/annotations/{annotationId}
+2026-12-22T00:09:54Z 2026-12-22T00:09:54Z POST /api/websites/{websiteId}/annotations/{annotationId} | probe hostile: HTTP 401, pass
+2026-12-22T00:09:54Z 2026-12-22T00:09:54Z POST /api/websites/{websiteId}/annotations/{annotationId} | probe hostile-swap: HTTP 404, pass
+2026-12-22T00:09:54Z 2026-12-22T00:09:54Z POST /api/websites/{websiteId}/annotations/{annotationId} | probe view-only: HTTP 401, pass
+2026-12-22T00:09:54Z 2026-12-22T00:09:54Z POST /api/websites/{websiteId}/annotations/{annotationId} | probe collaborator: HTTP 200, pass
+2026-12-22T00:09:54Z 2026-12-22T00:09:54Z POST /api/websites/{websiteId}/annotations/{annotationId} | probe owner: HTTP 200, pass
+2026-12-22T00:09:54Z 2026-12-22T00:09:54Z POST /api/websites/{websiteId}/annotations/{annotationId} [swap] | prober -> patcher: probe before: pass
+2026-12-22T00:09:54Z 2026-12-22T00:09:54Z POST /api/websites/{websiteId}/annotations/{annotationId} [swap] | recalled 3 lesson(s), 1 from failures
+2026-12-22T00:09:56Z 2026-12-22T00:09:56Z POST /api/websites/{websiteId}/annotations/{annotationId} [swap] | Tirion session on claude_code (claude-sonnet-5-5)
+2026-12-22T00:10:17Z 2026-12-22T00:10:17Z POST /api/websites/{websiteId}/annotations/{annotationId} [swap] | failed: no_test_added
+2026-12-22T00:10:17Z 2026-12-22T00:10:17Z POST /api/websites/{websiteId}/annotations/{annotationId} [swap] | patcher -> integrator: unit failed: no_test_added
+2026-12-22T00:10:17Z 2026-12-22T00:10:17Z POST /api/websites/{websiteId}/annotations/{annotationId} [swap] | lesson: swap:POST /api/websites/{websiteId}/annotations/{annotationId} (test) failed TEST_RUN: no_test_added.
+2026-12-22T00:10:17Z 2026-12-22T00:10:17Z | run finished: max_units
+2026-12-22T00:10:17Z run run-2026-12-22T00:09:53.349Z finished: max_units {"processed":2,"done":0,"failed":1,"held":0,"merged":0,"recovered":1}
+2026-12-22T00:10:17Z launcher: crew exited 0
+2026-12-22T00:10:17Z launcher: done

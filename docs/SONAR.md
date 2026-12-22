@@ -2,7 +2,7 @@
 
 Live projects: [`Sahvendra7_crosscheck`](https://sonarcloud.io/summary/overall?id=Sahvendra7_crosscheck) (this repo) and [`Sahvendra7_umami`](https://sonarcloud.io/summary/overall?id=Sahvendra7_umami) (the fork every crew PR is gated on). Both use SonarQube Cloud's default quality gate, unmodified.
 
-Everything below comes from the SonarQube Cloud API (`api/issues/search?resolved=true`, `api/project_analyses/search`), read on 2026-12-21, and from this repo's git history and `runs/build-sessions/`.
+Everything below comes from the SonarQube Cloud API (`api/issues/search?resolved=true`, `api/project_analyses/search`), read on 2026-12-21 and 2026-12-22, and from this repo's git history and `runs/build-sessions/`.
 
 ## Issues Sonar found in CrossCheck's own code, and what closed them
 
@@ -15,6 +15,7 @@ Everything below comes from the SonarQube Cloud API (`api/issues/search?resolved
 | `typescript:S2871` sort without compare | Bug | `src/test-runner.ts` | 12-19 11:52 | 12-19 12:09 | `0f759ca`, session 21 |
 | `typescript:S2068` hard-coded password | Vulnerability | `src/eval.ts` | 12-20 11:55 | 12-20 13:50 | `d9a6c92`, session 39 (no suppression, no renaming) |
 | 9 code smells (6× `S8786`, 2× `S7773`, 1× `S7737`) | Code smell | several | 12-19 / 12-20 | 12-21 | `015aba7`, session 41 |
+| `typescript:S8786` super-linear regex | Code smell | `src/test-runner.ts` | 12-21 23:20 | 12-22 (PR #6) | `0a1497a`, session 52 |
 | `typescript:S4036` PATH variable | Vulnerability | `src/ladder.ts` | 12-19 03:34 | marked **Won't fix** | reviewed: Tirion needs `PATH`; every token is stripped from the child env (`src/child-env.ts`) |
 
 Two more issues show as closed but were **not** fixed in code. They came from the first analyses, which scanned the whole repo; once analysis was scoped to `src/` (`sonar-project.properties`), they dropped out:

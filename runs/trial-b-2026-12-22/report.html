@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CrossCheck Morning Report</title>
+<style>
+:root { color-scheme: light; }
+* { box-sizing: border-box; }
+body { margin: 0 auto; max-width: 70rem; padding: 1rem; background: #fff; color: #1a1d21;
+  font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+h1 { font-size: 1.5rem; margin: 0 0 .25rem; }
+h2 { font-size: 1.15rem; margin: 2rem 0 .5rem; border-bottom: 2px solid #d0d4da; padding-bottom: .25rem; }
+a { color: #0b4f9c; }
+code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .9em; }
+.muted, .empty { color: #4a515b; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: .5rem; margin: 1rem 0; padding: 0; }
+.kpis div { border: 1px solid #d0d4da; border-radius: 6px; padding: .5rem .75rem; }
+.kpis dt { color: #4a515b; font-size: .8rem; }
+.kpis dd { margin: 0; font-size: 1.35rem; font-weight: 600; }
+.badge, .banner { border: 2px solid; border-radius: 6px; padding: .5rem .75rem; font-weight: 600; overflow-wrap: anywhere; }
+.badge.ok { color: #0f5323; background: #e6f4ea; }
+.badge.bad { color: #8a1010; background: #fdeaea; }
+.banner { color: #6b4200; background: #fff4db; }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; }
+th, td { border: 1px solid #d0d4da; padding: .35rem .6rem; text-align: left; vertical-align: top; }
+th { background: #f1f3f5; white-space: nowrap; }
+td { min-width: 5rem; overflow-wrap: break-word; }
+@media print {
+  body { max-width: none; padding: 0; font-size: 11px; }
+  .scroll { overflow: visible; }
+  td { min-width: 0; overflow-wrap: anywhere; }
+  tr, .kpis div { break-inside: avoid; }
+  h2 { break-after: avoid; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+</style>
+</head>
+<body>
+<header>
+<h1>CrossCheck Morning Report</h1>
+<p class="muted">Run window: 2026-12-22T00:19:30.454Z → 2026-12-22T00:37:51.280Z</p>
+<dl class="kpis">
+<div><dt>Total duration</dt><dd>18m 21s</dd></div>
+<div><dt>Units done</dt><dd>3</dd></div>
+<div><dt>Units failed</dt><dd>1</dd></div>
+<div><dt>Units held (of done)</dt><dd>0</dd></div>
+<div><dt>Breaches found</dt><dd>0</dd></div>
+<div><dt>PRs opened</dt><dd>3</dd></div>
+<div><dt>PRs merged</dt><dd>3</dd></div>
+<div><dt>Sonar fix-ups</dt><dd>0</dd></div>
+<div><dt>Sonar fix-ups passed</dt><dd>0</dd></div>
+</dl>
+<p class="badge ok">chain verified: 155 events, 0 duplicate PRs, 0 duplicate merges, 0 uncertified merges</p>
+</header>
+<section>
+<h2>Pull requests</h2>
+<div class="scroll"><table>
+<thead><tr><th scope="col">PR</th><th scope="col">Unit</th><th scope="col">Kind</th><th scope="col">Head SHA</th><th scope="col">Test run</th><th scope="col">Certificate</th><th scope="col">Sonar receipt</th><th scope="col">Merge commit</th></tr></thead>
+<tbody>
+<tr><td><a href="https://github.com/Sahvendra7/umami/pull/143">#143</a></td><td>swap:GET /api/teams/{teamId}/users/{userId}</td><td>test</td><td><code title="0ce8cfc9b3f7cf29b8f4548ec741dcab72b7ae57">0ce8cfc9</code></td><td>pass, 1 new</td><td>ok</td><td><a href="https://sonarcloud.io/summary/new_code?id=Sahvendra7_umami&amp;pullRequest=143">OK</a> · <span title="analyzed 0ce8cfc9b3f7cf29b8f4548ec741dcab72b7ae57">✓ SHA match</span></td><td><a href="https://github.com/Sahvendra7/umami/commit/939cb8cd3025f20e910ea00de6e3591c24e0e147"><code title="939cb8cd3025f20e910ea00de6e3591c24e0e147">939cb8cd</code></a></td></tr>
+<tr><td><a href="https://github.com/Sahvendra7/umami/pull/144">#144</a></td><td>swap:POST /api/teams/{teamId}/users/{userId}</td><td>test</td><td><code title="0597e77c06d41463dccda1f80e98c69bf783cdfa">0597e77c</code></td><td>pass, 1 new</td><td>ok</td><td><a href="https://sonarcloud.io/summary/new_code?id=Sahvendra7_umami&amp;pullRequest=144">OK</a> · <span title="analyzed 0597e77c06d41463dccda1f80e98c69bf783cdfa">✓ SHA match</span></td><td><a href="https://github.com/Sahvendra7/umami/commit/afa416329ef103d548c80e4f67ab77af8f8bcde5"><code title="afa416329ef103d548c80e4f67ab77af8f8bcde5">afa41632</code></a></td></tr>
+<tr><td><a href="https://github.com/Sahvendra7/umami/pull/145">#145</a></td><td>swap:DELETE /api/websites/{websiteId}/annotations/{annotationId}</td><td>test</td><td><code title="8399804e3a977c6a4ee9bd4c740abb8809ebd276">8399804e</code></td><td>pass, 1 new</td><td>ok</td><td><a href="https://sonarcloud.io/summary/new_code?id=Sahvendra7_umami&amp;pullRequest=145">OK</a> · <span title="analyzed 8399804e3a977c6a4ee9bd4c740abb8809ebd276">✓ SHA match</span></td><td><a href="https://github.com/Sahvendra7/umami/commit/da81cf7db787134755fb2ee225c20b9495d8491b"><code title="da81cf7db787134755fb2ee225c20b9495d8491b">da81cf7d</code></a></td></tr>
+</tbody>
+</table></div>
+</section>
+<section>
+<h2>Already covered</h2>
+<p class="empty">None recorded.</p>
+</section>
+<section>
+<h2>Sonar fix-ups (red → green)</h2>
+<p class="empty">No Sonar fix-ups this run.</p>
+</section>
+<section>
+<h2>Reviews</h2>
+<div class="scroll"><table>
+<thead><tr><th scope="col">PR</th><th scope="col">Unit</th><th scope="col">Head SHA</th><th scope="col">Verdict</th><th scope="col">Reasons</th></tr></thead>
+<tbody>
+<tr><td>#143</td><td>swap:GET /api/teams/{teamId}/users/{userId}</td><td><a href="https://github.com/Sahvendra7/umami/commit/0ce8cfc9b3f7cf29b8f4548ec741dcab72b7ae57"><code title="0ce8cfc9b3f7cf29b8f4548ec741dcab72b7ae57">0ce8cfc9</code></a></td><td>approve</td><td>The test correctly asserts the parent-swap denial for the hostile identity using its own parent ID with the owner&#39;s child ID, checks that no leaked sensitive data is returned, and verifies the owner&#39;s object remains unchanged. No unrelated files are touched.</td></tr>
+<tr><td>#144</td><td>swap:POST /api/teams/{teamId}/users/{userId}</td><td><a href="https://github.com/Sahvendra7/umami/commit/0597e77c06d41463dccda1f80e98c69bf783cdfa"><code title="0597e77c06d41463dccda1f80e98c69bf783cdfa">0597e77c</code></a></td><td>approve</td><td>The test correctly asserts parent-swap denial using the hostile identity sending its own team ID with the owner&#39;s child ID, checks appropriate error statuses, verifies the owner&#39;s object remains unchanged, and does not touch unrelated files.</td></tr>
+<tr><td>#145</td><td>swap:DELETE /api/websites/{websiteId}/annotations/{annotationId}</td><td><a href="https://github.com/Sahvendra7/umami/commit/8399804e3a977c6a4ee9bd4c740abb8809ebd276"><code title="8399804e3a977c6a4ee9bd4c740abb8809ebd276">8399804e</code></a></td><td>approve</td><td>The test correctly asserts the parent-swap denial for the hostile user (viewer) using unauthorized parent IDs, verifies status codes 401 or 404, and checks that the owner&#39;s object remains unchanged.</td></tr>
+</tbody>
+</table></div>
+</section>
+<section>
+<h2>Crew workflows</h2>
+<p>Handoffs: 21 · Resumed workflows: 0</p>
+<p class="empty">None resumed.</p>
+</section>
+<section>
+<h2>Provider ladder</h2>
+<div class="scroll"><table>
+<thead><tr><th scope="col">Profile</th><th scope="col">Model</th><th scope="col">Units</th><th scope="col">Session starts</th></tr></thead>
+<tbody>
+<tr><td>google</td><td>gemini-3.5-flash</td><td>1</td><td>1</td></tr>
+<tr><td>google-2</td><td>gemini-3.5-flash</td><td>1</td><td>1</td></tr>
+<tr><td>google-3</td><td>gemini-3.5-flash-lite</td><td>4</td><td>4</td></tr>
+<tr><td>claude_code</td><td>claude-sonnet-5-5</td><td>4</td><td>4</td></tr>
+</tbody>
+</table></div>
+<h3>Overrides</h3>
+<div class="scroll"><table>
+<thead><tr><th scope="col">Run</th><th scope="col">Tiers</th><th scope="col">Escalation to Claude</th></tr></thead>
+<tbody>
+<tr><td>run-2026-12-22T00:19:30.451Z</td><td>google:gemini-3.5-flash -&gt; google-2:gemini-3.5-flash -&gt; google-3:gemini-3.5-flash-lite -&gt; claude_code:claude-sonnet-5-5</td><td>on</td></tr>
+</tbody>
+</table></div>
+<h3>Fallbacks</h3>
+<div class="scroll"><table>
+<thead><tr><th scope="col">From → to</th><th scope="col">Reason</th><th scope="col">Unit</th><th scope="col">Time</th></tr></thead>
+<tbody>
+<tr><td>google → google-2</td><td>exit 1: rate or usage limit: provider request failed: Google rejected request (RESOURCE_EXHAUSTED): You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https&#58;/...</td><td>swap:DELETE /api/teams/{teamId}/users/{userId}</td><td>2026-12-22T00:19:43.845Z</td></tr>
+<tr><td>google-2 → google-3</td><td>exit 1: rate or usage limit: provider request failed: Google rejected request (RESOURCE_EXHAUSTED): You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https&#58;/...</td><td>swap:DELETE /api/teams/{teamId}/users/{userId}</td><td>2026-12-22T00:19:47.397Z</td></tr>
+</tbody>
+</table></div>
+<h3>Escalated to Claude</h3>
+<div class="scroll"><table>
+<thead><tr><th scope="col">Unit</th><th scope="col">From</th><th scope="col">Reason</th><th scope="col">Time</th></tr></thead>
+<tbody>
+<tr><td>swap:DELETE /api/teams/{teamId}/users/{userId}</td><td>google-3 (gemini-3.5-flash-lite)</td><td>no_test_added</td><td>2026-12-22T00:19:54.670Z</td></tr>
+<tr><td>swap:GET /api/teams/{teamId}/users/{userId}</td><td>google-3 (gemini-3.5-flash-lite)</td><td>no_test_added</td><td>2026-12-22T00:20:29.386Z</td></tr>
+<tr><td>swap:POST /api/teams/{teamId}/users/{userId}</td><td>google-3 (gemini-3.5-flash-lite)</td><td>no_test_added</td><td>2026-12-22T00:26:44.938Z</td></tr>
+<tr><td>swap:DELETE /api/websites/{websiteId}/annotations/{annotationId}</td><td>google-3 (gemini-3.5-flash-lite)</td><td>generated_test_failed: tests/api/annotations.spec.ts › Annotations › DELETE /api/websites/{websiteId}/annotations/{annotationId} denies a hostile user swapping in another parent website, tests/api/annotations.spec.ts › Annotations › POST /api/websites/{websiteId}/annotations/{annotationId} is limited to the owner and team members</td><td>2026-12-22T00:33:33.191Z</td></tr>
+</tbody>
+</table></div>
+<h3>Slept through cooldowns</h3>
+<p class="empty">None recorded.</p>
+</section>
+<section>
+<h2>Lessons learned</h2>
+<p>Prompts that received a failure lesson: 4</p>
+<div class="scroll"><table>
+<thead><tr><th scope="col">Lesson</th><th scope="col">Unit</th><th scope="col">Recorded</th><th scope="col">Recalls that injected it</th></tr></thead>
+<tbody>
+<tr><td>swap:DELETE /api/websites/{websiteId}/annotations/{annotationId} (test) merged: unlike the failed swap:POST /api/websites/{websiteId}/annotations/{annotationId} it used expect, test; new test in tests/api/annotations.spec.ts using expect, test from ./fixtures.</td><td>swap:DELETE /api/websites/{websiteId}/annotations/{annotationId}</td><td>2026-12-22T00:37:51.252Z</td><td>0</td></tr>
+<tr><td>swap:POST /api/teams/{teamId}/users/{userId} (test) merged: unlike the failed swap:DELETE /api/teams/{teamId}/users/{userId} it used expect, test; new test in tests/api/teams.spec.ts using expect, test from ./fixtures.</td><td>swap:POST /api/teams/{teamId}/users/{userId}</td><td>2026-12-22T00:33:07.447Z</td><td>0</td></tr>
+<tr><td>swap:GET /api/teams/{teamId}/users/{userId} (test) merged: unlike the failed swap:DELETE /api/teams/{teamId}/users/{userId} it used expect, test; new test in tests/api/teams.spec.ts using expect, test from ./fixtures.</td><td>swap:GET /api/teams/{teamId}/users/{userId}</td><td>2026-12-22T00:26:35.650Z</td><td>1</td></tr>
+<tr><td>swap:DELETE /api/teams/{teamId}/users/{userId} (test) failed TEST_RUN: no_test_added.</td><td>swap:DELETE /api/teams/{teamId}/users/{userId}</td><td>2026-12-22T00:20:17.038Z</td><td>2</td></tr>
+</tbody>
+</table></div>
+</section>
+<section>
+<h2>Needs you</h2>
+<div class="scroll"><table>
+<thead><tr><th scope="col">What</th><th scope="col">Subject</th><th scope="col">Detail</th></tr></thead>
+<tbody>
+<tr><td>Failed unit</td><td>swap:DELETE /api/teams/{teamId}/users/{userId}</td><td>no_test_added</td></tr>
+</tbody>
+</table></div>
+</section>
+</body>
+</html>
