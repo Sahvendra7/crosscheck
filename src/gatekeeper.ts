@@ -61,6 +61,8 @@ export interface SonarReceipt {
   status: GateStatus;
   conditions: SonarCondition[];
   issues?: SonarIssue[];
+  /** Sonar's measures for the PR; only on OK, and only when they were read in time. */
+  measures?: Record<string, string>;
   at: string;
 }
 
@@ -148,6 +150,58 @@ export async function fetchSonarPrIssues(sonar: SonarClient, projectKey: string,
   return [issues, hotspots].flatMap((r) => (r.status === "fulfilled" ? r.value : []));
 }
 
+const MEASURE_METRICS = [
+  "new_coverage",
+  "new_security_rating",
+  "new_reliability_rating",
+  "new_maintainability_rating",
+  "new_security_hotspots",
+];
+
+/** A PR's new-code measures, by metric key. A metric Sonar did not report (a PR with only tests has no coverage) is left out. */
+export async function fetchSonarPrMeasures(
+  sonar: SonarClient,
+  projectKey: string,
+  pr: number,
+): Promise<Record<string, string>> {
+  const body = await sonar(
+    `/api/measures/component?component=${encodeURIComponent(projectKey)}&pullRequest=${encodeURIComponent(String(pr))}&metricKeys=${MEASURE_METRICS.join(",")}`,
+  );
+  const measures: Record<string, string> = {};
+  for (const rec of recordsOf(asRecord(body)?.["component"], "measures")) {
+    const metric = str(rec["metric"]);
+    if (metric === undefined || !MEASURE_METRICS.includes(metric)) continue;
+    const periods = Array.isArray(rec["periods"]) ? rec["periods"][0] : undefined;
+    const value = str(asRecord(periods)?.["value"]) ?? str(asRecord(rec["period"])?.["value"]) ?? str(rec["value"]);
+    if (value !== undefined) measures[metric] = value;
+  }
+  return measures;
+}
+
+const MEASURES_TIMEOUT_MS = 10_000;
+
+/** Telemetry must not hold a merge: undefined when the fetch failed, took over 10 s in total, or found nothing. */
+async function boundedMeasures(
+  sonar: SonarClient,
+  projectKey: string,
+  pr: number,
+): Promise<Record<string, string> | undefined> {
+  let timer: NodeJS.Timeout | undefined;
+  try {
+    const timeout = new Promise<undefined>((resolve) => {
+      // The global timer, so fake timers cover it; it must not keep the process alive.
+      timer = setTimeout(resolve, MEASURES_TIMEOUT_MS) as unknown as NodeJS.Timeout;
+      timer.unref?.();
+    });
+    const found = await Promise.race([fetchSonarPrMeasures(sonar, projectKey, pr), timeout]);
+    return found && Object.keys(found).length > 0 ? found : undefined;
+  } catch {
+    return undefined;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** @deprecated Use `fetchSonarPrIssues`. */
 export const fetchNewIssues = fetchSonarPrIssues;
 
@@ -225,6 +279,10 @@ export async function waitForGate(opts: WaitForGateOptions): Promise<SonarReceip
               // Issues are a convenience for feedback; the verdict stands without them.
             }
           }
+          if (status === "OK") {
+            const measures = await boundedMeasures(sonar, projectKey, pr);
+            if (measures) receipt.measures = measures;
+          }
           ledger.append({
             type: "GATE_VERDICT",
             at: receipt.at,
@@ -232,6 +290,7 @@ export async function waitForGate(opts: WaitForGateOptions): Promise<SonarReceip
             headSha,
             analyzedSha: analyzed,
             status,
+            ...(receipt.measures ? { measures: receipt.measures } : {}),
           });
           return receipt;
         }

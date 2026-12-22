@@ -11,7 +11,7 @@ import {
 } from "./integrator.js";
 import { createJournal, terminalOf, type UnitEnd } from "./journal.js";
 import type { Ladder, Tier } from "./ladder.js";
-import type { Ledger } from "./ledger.js";
+import { spendOf, type Ledger } from "./ledger.js";
 import type { Lessons } from "./lessons.js";
 import type { PatchOutcome, PatchUnit, SeededCommit } from "./patcher.js";
 import { isAlwaysDenied, type ProbeIdentity, type ProbeVerdict, type RuleOutcome, type RuleVerdict } from "./prober.js";
@@ -545,7 +545,16 @@ export async function runCrew(opts: RunCrewOptions): Promise<CrewResult> {
     if (pruned.length > 0) ledger.append({ type: "WORKTREES_PRUNED", at: iso(), removed: pruned });
     await releaseLeases();
     const reason = await leaseUnits();
-    ledger.append({ type: "RUN_FINISHED", at: iso(), runId, reason, counts: { ...counts } });
+    // The whole ledger, so a resumed run counts the sessions before the crash.
+    const sessions = ledger.list({ type: "SPEND_RECORDED" });
+    ledger.append({
+      type: "RUN_FINISHED",
+      at: iso(),
+      runId,
+      reason,
+      counts: { ...counts },
+      ...(sessions.length > 0 ? { spend: spendOf(sessions) } : {}),
+    });
     return { runId, reason, counts };
   } finally {
     workflows.close();

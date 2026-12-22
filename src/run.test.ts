@@ -217,6 +217,37 @@ describe("runCrew", () => {
     rmSync(dir, { recursive: true, force: true });
   });
 
+  describe("spend", () => {
+    const usage = { inputTokens: 10, outputTokens: 2, totalTokens: 12, usd: 0.5 };
+    const session = (unitId: string): LedgerEvent => ({
+      type: "SPEND_RECORDED",
+      at: new Date(clock).toISOString(),
+      unitId,
+      profile: "p",
+      model: "unlisted",
+      usage,
+    });
+
+    it("puts the whole ledger's spend on RUN_FINISHED, sessions before a crash included", async () => {
+      seed([RULE_A]);
+      ledger.append(session("before-the-crash"));
+      const reporting: CrewPatcher = {
+        async patch(input) {
+          ledger.append(session(input.unit.id));
+          return patcher.patch(input);
+        },
+      };
+      await runCrew(options({ patcher: reporting }));
+      expect(events("RUN_FINISHED")[0]).toMatchObject({ spend: { inputTokens: 20, outputTokens: 4, totalTokens: 24, usd: 1 } });
+    });
+
+    it("leaves spend out when no session reported usage", async () => {
+      seed([RULE_A]);
+      await runCrew(options());
+      expect(events("RUN_FINISHED")[0]).not.toHaveProperty("spend");
+    });
+  });
+
   it("runs every unit through probe, patch, PR, gate and merge", async () => {
     seed([RULE_A, RULE_B]);
     const res = await runCrew(options());

@@ -92,6 +92,19 @@ describe("verifyRun", () => {
     expect(verifyRun(db)).toMatchObject({ ok: true, unreviewedMerges: [] });
   });
 
+  it("ignores spend and measures, and verifies a ledger without them alike", () => {
+    const spend: LedgerEvent = {
+      type: "SPEND_RECORDED", at: AT, unitId: "u1", profile: "p", model: "m",
+      usage: { inputTokens: 1, outputTokens: 2, totalTokens: 3, usd: 0.1 },
+    };
+    const measured: LedgerEvent = { ...gate(5, "a"), measures: { new_security_rating: "1.0" } } as LedgerEvent;
+    const finished: LedgerEvent = {
+      type: "RUN_FINISHED", at: AT, runId: "r", spend: { inputTokens: 1, outputTokens: 2, totalTokens: 3, usd: 0.1 },
+    };
+    seed([spend, measured, cert(5, "a"), merged, finished]);
+    expect(verifyRun(db)).toMatchObject({ ok: true, uncertifiedMerges: [] });
+  });
+
   it("accepts an empty ledger", () => {
     expect(verifyRun(db)).toEqual({
       ok: true,

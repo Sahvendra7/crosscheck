@@ -1,9 +1,20 @@
 import { createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
+import { accrueSpend, ZERO_SPEND, type OmegaSpend } from "@future-agi/omega-core";
 import { compareCodePoints } from "./compare.js";
 import type { SonarIssue } from "./gatekeeper.js";
 import type { DifferentialAuthCertificate } from "./integrator.js";
 import type { Lesson } from "./lessons.js";
+
+/** What one Tirion session used, from its result file's `usage.turn`; cached tokens are part of the input. */
+export interface SessionUsage {
+  inputTokens: number;
+  outputTokens: number;
+  totalTokens: number;
+  cachedInputTokens?: number;
+  /** Tirion's own estimate. */
+  usd?: number;
+}
 
 export type LedgerEvent =
   | {
@@ -58,6 +69,8 @@ export type LedgerEvent =
     }
   /** One Tirion start on a ladder tier; the report counts units and sessions per profile and model. */
   | { type: "PROVIDER_SESSION"; at: string; unitId: string; profile: string; model: string; sessionId: string }
+  /** What a Tirion session used, recorded for every spawn whose result file reported it, failed or not. */
+  | { type: "SPEND_RECORDED"; at: string; unitId: string; profile: string; model: string; usage: SessionUsage }
   /** A test unit failed its test run on a cheaper tier and is retried once on Claude. */
   | { type: "ESCALATED_TO_CLAUDE"; at: string; unitId: string; fromProfile: string; fromModel: string; reason: string }
   /** The run waited for a tier's cooldown to end instead of stopping. */
@@ -100,6 +113,8 @@ export type LedgerEvent =
       headSha: string;
       analyzedSha: string;
       status: string;
+      /** Sonar's measures for the PR, when the gate passed and they were read in time; absent in old events. */
+      measures?: Record<string, string>;
     }
   | {
       /** The proof the integrator decided on, recorded whether it merged or refused. */
@@ -147,6 +162,8 @@ export type LedgerEvent =
       reason?: string;
       counts?: Record<string, number>;
       summary?: Record<string, unknown>;
+      /** Tirion's use over the whole ledger; absent in old events and when no session reported any. */
+      spend?: OmegaSpend;
     };
 
 export interface LedgerEntry {
@@ -173,6 +190,30 @@ export interface Ledger {
   list(filter?: { type?: string }): LedgerEntry[];
   verifyChain(): ChainVerification;
   close(): void;
+}
+
+/**
+ * Every recorded session folded into one spend. The dollars are Tirion's own estimate when the session has
+ * one, else what accrueSpend prices (0 for a model it does not list). Reasoning tokens are already in the
+ * output count, so none are passed.
+ */
+export function spendOf(entries: readonly LedgerEntry[]): OmegaSpend {
+  let spent = ZERO_SPEND;
+  for (const { event } of entries) {
+    if (event.type !== "SPEND_RECORDED") continue;
+    const { usage, model } = event;
+    const accrued = accrueSpend(
+      spent,
+      {
+        inputTokens: usage.inputTokens,
+        outputTokens: usage.outputTokens,
+        ...(usage.cachedInputTokens === undefined ? {} : { cacheReadInputTokens: usage.cachedInputTokens }),
+      },
+      model,
+    );
+    spent = usage.usd === undefined ? accrued : { ...accrued, usd: spent.usd + usage.usd };
+  }
+  return spent;
 }
 
 export const GENESIS_HASH = "genesis";

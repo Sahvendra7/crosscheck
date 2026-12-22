@@ -2,7 +2,7 @@ import { spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { aliasKeyName, buildSandboxEnv } from "./child-env.js";
-import type { Ledger } from "./ledger.js";
+import type { Ledger, SessionUsage } from "./ledger.js";
 import type { State } from "./state.js";
 import { safeUnitId } from "./unit-id.js";
 
@@ -52,7 +52,34 @@ export interface TirionResultFile {
   exit_classification?: string;
   error?: string;
   final_text?: string;
+  /** Unknown JSON: read it with `usageOf`. */
+  usage?: unknown;
   [key: string]: unknown;
+}
+
+const count = (v: unknown): number | undefined => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : undefined);
+
+/**
+ * What the session just run used, from `usage.turn`; `usage.session` adds up resumed sessions, so it is not
+ * read. Any field may be null or missing: only finite numbers >= 0 count.
+ */
+export function usageOf(result: TirionResultFile | undefined): SessionUsage | undefined {
+  const usage = result?.usage;
+  const turn: unknown = usage !== null && typeof usage === "object" ? (usage as Record<string, unknown>)["turn"] : undefined;
+  if (turn === null || typeof turn !== "object") return undefined;
+  const fields = turn as Record<string, unknown>;
+  const input = count(fields["input_tokens"]);
+  const output = count(fields["output_tokens"]);
+  if (input === undefined && output === undefined) return undefined;
+  const cached = count(fields["cached_input_tokens"]);
+  const micros = count(fields["estimated_usd_micros"]);
+  return {
+    inputTokens: input ?? 0,
+    outputTokens: output ?? 0,
+    totalTokens: (input ?? 0) + (output ?? 0),
+    ...(cached === undefined ? {} : { cachedInputTokens: cached }),
+    ...(micros === undefined ? {} : { usd: micros / 1e6 }),
+  };
 }
 
 export type ExitClassification =
@@ -387,6 +414,23 @@ export function createLadder(options: LadderOptions): Ladder {
         const spawned = await spawnTirion(args, env);
         const file = spawned.resultFile || resultFile;
         const result = readResult(file);
+        // Telemetry only: a failed session was paid for too, and nothing here may fail the unit.
+        // shortcut: a session killed before it writes leaves the previous result file of the same unit and profile, which is then counted again; delete the file before each spawn if that matters.
+        try {
+          const usage = usageOf(result);
+          if (usage) {
+            ledger.append({
+              type: "SPEND_RECORDED",
+              at: iso(now()),
+              unitId: task.unitId,
+              profile: tier.profile,
+              model: tier.model,
+              usage,
+            });
+          }
+        } catch {
+          // Spend is not worth a unit.
+        }
         const verdict = classifyTirionExit(spawned.code, result, spawned.stderr);
 
         if (verdict.kind === "ok") {

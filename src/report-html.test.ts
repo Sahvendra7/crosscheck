@@ -88,6 +88,19 @@ describe("renderHtmlReport", () => {
     expect(kpi(html, "PRs merged")).toBe("1");
   });
 
+  it("renders a ledger with spend and measures like the fixture", () => {
+    const html = seed([
+      ...fixture.slice(0, 12),
+      { type: "SPEND_RECORDED", at: at(2), unitId: "u1", profile: "claude_code", model: "m-1", usage: { inputTokens: 1, outputTokens: 2, totalTokens: 3, usd: 0.1 } },
+      { ...(fixture[12] as LedgerEvent), measures: { new_coverage: "90.0" } } as LedgerEvent,
+      ...fixture.slice(13, -1),
+      { type: "RUN_FINISHED", at: at(65), runId: "r1", reason: "queue_empty", spend: { inputTokens: 1, outputTokens: 2, totalTokens: 3, usd: 0.1 } },
+    ]);
+    expect(html).toContain(`Run window: ${at(0)} → ${at(65)}</p>`);
+    expect(kpi(html, "PRs merged")).toBe("1");
+    expect(kpi(html, "Units done")).toBe("2");
+  });
+
   it("shows the reviews, the handoffs and the resumed workflows", () => {
     const html = seed([
       {

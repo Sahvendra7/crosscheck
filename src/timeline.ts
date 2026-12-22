@@ -71,6 +71,10 @@ const FACTS: { [T in LedgerEvent["type"]]: (event: Of<T>) => string | undefined 
   UNIT_FAILED: (e) => `failed: ${clean(e.reason)}`,
   PROBE_RESULT: probeFact,
   PROVIDER_SESSION: (e) => `Tirion session on ${clean(e.profile)} (${clean(e.model)})`,
+  SPEND_RECORDED: ({ usage, profile, model }) =>
+    `Tirion used ${usage.inputTokens} in / ${usage.outputTokens} out tokens on ${clean(profile)} (${clean(model)})${
+      usage.usd === undefined ? "" : `, about $${usage.usd.toFixed(2)}`
+    }`,
   PROVIDER_FALLBACK: (e) => `provider fallback ${clean(e.from)} -> ${clean(e.to ?? "none")}: ${clean(e.reason)}`,
   ESCALATED_TO_CLAUDE: (e) => `escalated to Claude from ${clean(e.fromProfile)}: ${clean(e.reason)}`,
   ESCALATED_PROVIDER_EXHAUSTED: () => "all providers are exhausted",

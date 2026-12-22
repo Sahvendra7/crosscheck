@@ -22,6 +22,14 @@ export function stubSha(text: string): string {
   return createHash("sha256").update(text).digest("hex").slice(0, 40);
 }
 
+/** The fixed `usage.turn` of a stub session, so the offline drill records spend. */
+const STUB_USAGE_TURN = {
+  input_tokens: 1200,
+  output_tokens: 300,
+  cached_input_tokens: 800,
+  estimated_usd_micros: 4500,
+};
+
 /** Writes a fake Tirion result file after a short delay and exits 0. */
 export function createStubSpawn(delayMs = 200, sleep: (ms: number) => Promise<void> = (ms) => delay(ms)): SpawnTirion {
   return async (args) => {
@@ -30,7 +38,7 @@ export function createStubSpawn(delayMs = 200, sleep: (ms: number) => Promise<vo
     await sleep(delayMs);
     if (resultFile !== "") {
       mkdirSync(dirname(resultFile), { recursive: true });
-      writeFileSync(resultFile, `${JSON.stringify({ exit_classification: "ok", stub: true })}\n`);
+      writeFileSync(resultFile, `${JSON.stringify({ exit_classification: "ok", stub: true, usage: { turn: STUB_USAGE_TURN } })}\n`);
     }
     return { code: 0, stderr: "", resultFile };
   };
@@ -121,8 +129,9 @@ export function createStubGate(ledger: Ledger, now: () => Date = () => new Date(
   return {
     async wait({ pr, headSha }) {
       const at = now().toISOString();
-      ledger.append({ type: "GATE_VERDICT", at, pr, headSha, analyzedSha: headSha, status: "OK" });
-      const receipt: SonarReceipt = { pr, headSha, analyzedSha: headSha, status: "OK", conditions: [], at };
+      const measures = { new_coverage: "100.0", new_security_rating: "1.0" };
+      ledger.append({ type: "GATE_VERDICT", at, pr, headSha, analyzedSha: headSha, status: "OK", measures });
+      const receipt: SonarReceipt = { pr, headSha, analyzedSha: headSha, status: "OK", conditions: [], at, measures };
       return receipt;
     },
   };

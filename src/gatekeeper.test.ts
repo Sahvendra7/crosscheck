@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   createSonarClient,
   fetchSonarPrIssues,
+  fetchSonarPrMeasures,
   waitForGate,
   type SonarClient,
 } from "./gatekeeper.js";
@@ -270,6 +271,105 @@ describe("gatekeeper", () => {
     expect(await fetchSonarPrIssues(bothEndpoints(["/api/hotspots"]), KEY, 7)).toEqual([ISSUE]);
     expect(await fetchSonarPrIssues(bothEndpoints(["/api/issues"]), KEY, 7)).toEqual([HOTSPOT]);
     await expect(fetchSonarPrIssues(bothEndpoints(["/api/"]), KEY, 7)).rejects.toThrow("issues down");
+  });
+
+  describe("measures", () => {
+    const MEASURES_PATH = "/api/measures/component";
+    const measuresBody = {
+      component: {
+        key: KEY,
+        measures: [
+          { metric: "new_security_hotspots", periods: [{ index: 1, value: "0", bestValue: true }] },
+          { metric: "new_security_rating", periods: [{ index: 1, value: "1.0", bestValue: true }] },
+        ],
+        pullRequest: "7",
+      },
+    };
+    /** A Sonar whose gate is `status` on NEW; `measures` answers the measures path. */
+    const gateSonar = (status: string, measures: () => Promise<unknown>, paths: string[] = []): SonarClient => async (path) => {
+      paths.push(path);
+      if (path.startsWith("/api/project_pull_requests/list")) return listBody(NEW);
+      if (path.startsWith("/api/qualitygates/project_status")) return { projectStatus: { status, conditions: [] } };
+      if (path.startsWith(MEASURES_PATH)) return measures();
+      return {};
+    };
+    const wait = (sonar: SonarClient) => {
+      const clock = fakeClock();
+      return waitForGate({ sonar, projectKey: KEY, pr: 7, headSha: NEW, now: clock.now, sleep: clock.sleep, ledger });
+    };
+    const verdicts = () => ledger.list({ type: "GATE_VERDICT" }).map((e) => e.event);
+
+    it("attaches the measures to the receipt and the verdict of an OK gate", async () => {
+      const paths: string[] = [];
+      const receipt = await wait(gateSonar("OK", async () => measuresBody, paths));
+      const expected = { new_security_hotspots: "0", new_security_rating: "1.0" };
+      expect(receipt).toMatchObject({ status: "OK", measures: expected });
+      expect(verdicts()).toEqual([expect.objectContaining({ status: "OK", analyzedSha: NEW, measures: expected })]);
+      expect(paths).toContain(
+        `${MEASURES_PATH}?component=${KEY}&pullRequest=7&metricKeys=new_coverage,new_security_rating,new_reliability_rating,new_maintainability_rating,new_security_hotspots`,
+      );
+    });
+
+    it("reads period, plain value and skips unrequested or valueless metrics", async () => {
+      const sonar: SonarClient = async () => ({
+        component: {
+          measures: [
+            { metric: "new_coverage", period: { value: "88.5" } },
+            { metric: "new_reliability_rating", value: "2.0" },
+            { metric: "new_maintainability_rating", periods: [] },
+            { metric: "ncloc", value: "100" },
+            { metric: "new_security_rating", periods: [{ value: 1 }] },
+          ],
+        },
+      });
+      expect(await fetchSonarPrMeasures(sonar, KEY, 7)).toEqual({ new_coverage: "88.5", new_reliability_rating: "2.0" });
+      expect(await fetchSonarPrMeasures(async () => "nope", KEY, 7)).toEqual({});
+    });
+
+    it("leaves the field out when the measures are empty", async () => {
+      const receipt = await wait(gateSonar("OK", async () => ({ component: { measures: [] } })));
+      expect(receipt.status).toBe("OK");
+      expect(receipt).not.toHaveProperty("measures");
+      expect(verdicts()[0]).not.toHaveProperty("measures");
+    });
+
+    it("still returns an OK receipt and one OK verdict when the request fails with HTTP 500", async () => {
+      const client = createSonarClient("https://sonar.test", async (url) =>
+        String(url).includes(MEASURES_PATH)
+          ? new Response("boom", { status: 500 })
+          : Response.json(String(url).includes("project_pull_requests") ? listBody(NEW) : { projectStatus: { status: "OK" } }),
+      );
+      const receipt = await wait(client);
+      expect(receipt.status).toBe("OK");
+      expect(receipt).not.toHaveProperty("measures");
+      expect(verdicts()).toEqual([expect.objectContaining({ status: "OK" })]);
+      expect(verdicts()[0]).not.toHaveProperty("measures");
+    });
+
+    it("gives up after 10 seconds on a request that never answers", async () => {
+      vi.useFakeTimers();
+      try {
+        const pending = wait(gateSonar("OK", () => new Promise(() => {})));
+        await vi.advanceTimersByTimeAsync(9_999);
+        expect(verdicts()).toEqual([]);
+        await vi.advanceTimersByTimeAsync(1);
+        const receipt = await pending;
+        expect(receipt.status).toBe("OK");
+        expect(receipt).not.toHaveProperty("measures");
+        expect(verdicts()).toEqual([expect.objectContaining({ status: "OK" })]);
+        expect(vi.getTimerCount()).toBe(0);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("asks for no measures on an ERROR gate", async () => {
+      const paths: string[] = [];
+      const receipt = await wait(gateSonar("ERROR", async () => measuresBody, paths));
+      expect(receipt.status).toBe("ERROR");
+      expect(paths.some((p) => p.startsWith(MEASURES_PATH))).toBe(false);
+      expect(receipt).not.toHaveProperty("measures");
+    });
   });
 
   describe("createSonarClient", () => {

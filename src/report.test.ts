@@ -23,6 +23,29 @@ describe("renderMorningReport", () => {
     ledger.close();
   }
 
+  it("renders a ledger with spend and measures, and one without, alike", () => {
+    const base: LedgerEvent[] = [
+      { type: "RUN_STARTED", at: at(0), runId: "r1" },
+      { type: "PROVIDER_SESSION", at: at(1), unitId: "test:GET /a", profile: "p", model: "m", sessionId: "s" },
+      { type: "GATE_VERDICT", at: at(2), pr: 3, headSha: "abc123", analyzedSha: "abc123", status: "OK" },
+      { type: "RUN_FINISHED", at: at(3), runId: "r1", reason: "queue_empty" },
+    ];
+    seed(base);
+    const plain = renderMorningReport(db);
+    rmSync(db);
+    seed([
+      base[0] as LedgerEvent,
+      base[1] as LedgerEvent,
+      { type: "SPEND_RECORDED", at: at(1), unitId: "test:GET /a", profile: "p", model: "m", usage: { inputTokens: 1, outputTokens: 2, totalTokens: 3 } },
+      { ...(base[2] as LedgerEvent), measures: { new_coverage: "90.0" } } as LedgerEvent,
+      { ...(base[3] as LedgerEvent), spend: { inputTokens: 1, outputTokens: 2, totalTokens: 3, usd: 0 } } as LedgerEvent,
+    ]);
+    const md = renderMorningReport(db);
+    expect(md).toContain("hash chain intact");
+    expect(md).toContain("queue_empty");
+    expect(plain).toContain("hash chain intact");
+  });
+
   it("says so when nothing has run", () => {
     const md = renderMorningReport(db);
     expect(md).toContain("# CrossCheck Morning Report");
