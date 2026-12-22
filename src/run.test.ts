@@ -25,7 +25,7 @@ import { renderMorningReport } from "./report.js";
 import { renderHtmlReport } from "./report-html.js";
 import { openState } from "./state.js";
 import { bundledTarget } from "./target.js";
-import { openUnitQueue, queueUnits, writePolicy, type Policy, type PolicyRule } from "./surveyor.js";
+import { openUnitQueue, queueUnits, UNIT_LEASE_MS, writePolicy, type Policy, type PolicyRule } from "./surveyor.js";
 import { createCrewIntegrator } from "./wiring.js";
 import { verifyRun } from "./verify.js";
 
@@ -437,6 +437,65 @@ describe("runCrew", () => {
     expect(third.reason).toBe("queue_empty");
     expect(queue.list({ state: "done" })).toHaveLength(2);
     expect(verifyRun(db).ok).toBe(true);
+  });
+
+  describe("a live unit outlasts Omega's default 30 s lease", () => {
+    const LIVE_MS = 45 * 60_000;
+
+    /** The unit takes 45 minutes of the fake clock before it answers. */
+    const takingLong = (answer: (id: string) => PatchOutcome): ((id: string) => PatchOutcome) => {
+      return (id) => {
+        clock += LIVE_MS;
+        return answer(id);
+      };
+    };
+
+    it("ends a unit done when 45 minutes pass during it", async () => {
+      seed([RULE_A]);
+      patchScript = takingLong(patchScript);
+      const res = await runCrew(options());
+      expect(res.counts).toMatchObject({ processed: 1, done: 1, failed: 0, merged: 1 });
+      expect(queue.list({ state: "done" })).toHaveLength(1);
+      expect(verifyRun(db).ok).toBe(true);
+    });
+
+    it("ends a unit failed when 45 minutes pass during it", async () => {
+      seed([RULE_A]);
+      patchScript = takingLong(() => ({ kind: "failed", reason: "worktree_failed: boom" }));
+      const res = await runCrew(options());
+      expect(res.counts).toMatchObject({ processed: 1, done: 0, failed: 1 });
+      expect(queue.list({ state: "failed" })).toHaveLength(1);
+    });
+
+    it("defers a unit that pauses after 45 minutes and finishes it when it is resumed", async () => {
+      seed([RULE_A]);
+      let resumeAt = 0;
+      patchScript = takingLong(() => {
+        resumeAt = clock + 60_000;
+        return { kind: "paused", resumeAt };
+      });
+      const first = await runCrew(options());
+      expect(first.reason).toBe("providers_cooling_down");
+      expect(queue.list({ state: "queued" }).map((i) => i.notBefore)).toEqual([resumeAt]);
+
+      clock = resumeAt + 1;
+      patchScript = takingLong((id) => ({ kind: "ok", branch: `crosscheck/${id}`, headSha: "h", committed: true, testRun: TEST_RUN }));
+      const second = await runCrew(options());
+      expect(second.reason).toBe("queue_empty");
+      expect(second.counts).toMatchObject({ done: 1, failed: 0 });
+      expect(queue.list({ state: "done" })).toHaveLength(1);
+    });
+
+    it("still recovers a killed run's lease at once, without moving any other queue time", async () => {
+      seed([RULE_A]);
+      const killed = queue.lease("killed-run", { now: clock });
+      expect(killed?.item.leaseExpiresAt).toBe(clock + UNIT_LEASE_MS);
+      const res = await runCrew(options());
+      expect(res.counts).toMatchObject({ recovered: 1, done: 1, failed: 0 });
+      const [done] = queue.list({ state: "done" });
+      expect(done).toMatchObject({ attempts: 1 });
+      expect(done?.notBefore).toBeUndefined();
+    });
   });
 
   describe("sleeping through cooldowns", () => {
@@ -1009,10 +1068,10 @@ describe("runCrew", () => {
       const leased = queue.lease("w", { now: clock, idempotencyKey: "test:doomed" });
       expect(leased).toBeDefined();
       // A second crash on the same unit exhausts its single retry.
-      queue.expireLeases({ now: clock + 10 * 60_000 });
-      const again = queue.lease("w", { now: clock + 10 * 60_000, idempotencyKey: "test:doomed" });
+      queue.expireLeases({ now: clock + UNIT_LEASE_MS + 1 });
+      const again = queue.lease("w", { now: clock + UNIT_LEASE_MS + 1, idempotencyKey: "test:doomed" });
       expect(again).toBeDefined();
-      const res = await runCrew(options({ now: () => clock + 20 * 60_000 }));
+      const res = await runCrew(options({ now: () => clock + UNIT_LEASE_MS + 2 }));
       expect(res.counts["recovered"]).toBe(1);
       expect(events("UNIT_FAILED")[0]).toMatchObject({ unitId: "test:doomed" });
       expect((events("UNIT_FAILED")[0] as { reason: string }).reason).toMatch(/^retries_exhausted/);
@@ -1134,9 +1193,9 @@ describe("runCrew", () => {
       );
       seed([RULE_A]);
       queue.lease("w", { now: clock, idempotencyKey: "test:doomed" });
-      queue.expireLeases({ now: clock + 10 * 60_000 });
-      queue.lease("w", { now: clock + 10 * 60_000, idempotencyKey: "test:doomed" });
-      await runCrew(options({ now: () => clock + 20 * 60_000, lessons: memory() }));
+      queue.expireLeases({ now: clock + UNIT_LEASE_MS + 1 });
+      queue.lease("w", { now: clock + UNIT_LEASE_MS + 1, idempotencyKey: "test:doomed" });
+      await runCrew(options({ now: () => clock + UNIT_LEASE_MS + 2, lessons: memory() }));
       expect(lessonsOf()[0]).toMatchObject({ unitId: "test:doomed", outcome: "failed" });
     });
 

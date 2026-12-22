@@ -54,27 +54,69 @@ export function isSpecFile(path: string): boolean {
   return path.startsWith("tests/api/") && path.endsWith(".spec.ts");
 }
 
-const EXISTING_TEST = /^EXISTING_TEST: (\S+) :: (\S.*)$/gm;
+/**
+ * One answer line, with the markdown Tirion may put around it: a list dash, star or quote mark, then bold or
+ * backticks around the line, the path or the title. Every part is bounded or runs one way, so it stays linear.
+ */
+const EXISTING_TEST =
+  /^(?:[-+>*] +|>)*([*`]{0,3})EXISTING_TEST:[*`]{0,3} +[*`]?([^\s`*]+)[*`]? +:: +([*`]{0,3})(\S.*)$/gm;
 
-/** The one `EXISTING_TEST: <spec file> :: <test title>` line of an answer; none or several name nothing. */
-export function parseExistingTest(text: string): ExistingTest | undefined {
-  const found = [...text.matchAll(EXISTING_TEST)];
-  const [, spec, title] = found.length === 1 ? (found[0] as RegExpExecArray) : [];
-  return spec && title ? { spec, title: title.trimEnd() } : undefined;
+/** The title without the closing markers that match the ones opened before it. */
+function unwrapTitle(text: string, opened: number): string {
+  let end = text.trimEnd().length;
+  for (let left = opened; left > 0 && /[*`]/.test(text.charAt(end - 1)); left--) end--;
+  return text.slice(0, end);
 }
 
-/** `test("…")` and `test.only("…")`; a skipped or fixme test pins nothing. */
-const TEST_DECLARATION = /(?<![\w.$])test(?:\.only)?\s*\(\s*(["'`])((?:\\.|(?!\1)[^\\])*)\1/g;
+/** The one `EXISTING_TEST: <spec file> :: <test title>` line of an answer; none or two different ones name nothing. */
+export function parseExistingTest(text: string): ExistingTest | undefined {
+  const named = new Map<string, ExistingTest>();
+  for (const [, lead = "", spec = "", titleLead = "", rest = ""] of text.matchAll(EXISTING_TEST)) {
+    const title = unwrapTitle(rest, lead.length + titleLead.length);
+    if (spec && title) named.set(`${spec}\n${title}`, { spec, title });
+  }
+  const [only] = named.size === 1 ? named.values() : [];
+  return only;
+}
+
+/** Where a test starts, as `test("…")`, `test.only("…")`, `test.skip("…")` or `test.fixme("…")`. */
+const TEST_START = /(?<![\w.$])test(?:\.(only|skip|fixme))?\s*\(\s*(["'`])((?:\\.|(?!\2)[^\\])*)\2/g;
+
+interface SpecTest {
+  title: string;
+  /** From the test's declaration up to the next one in the file. */
+  source: string;
+}
+
+/** The tests a spec file in the worktree declares; a skipped or fixme test pins nothing, but still ends the one before. */
+function specTests(worktree: string, spec: string): SpecTest[] {
+  if (!isSpecFile(spec) || spec.split("/").includes("..")) return [];
+  const path = join(worktree, spec);
+  if (!lstatSync(path, { throwIfNoEntry: false })?.isFile()) return [];
+  // A commented-out test pins nothing; wrongly cutting a real one only makes the unit fail as before.
+  const code = readFileSync(path, "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+  const starts = [...code.matchAll(TEST_START)];
+  return starts.flatMap((m, i) => {
+    if (m[1] === "skip" || m[1] === "fixme") return [];
+    const end = starts[i + 1]?.index ?? code.length;
+    return [{ title: (m[3] as string).replace(/\\(.)/g, "$1"), source: code.slice(m.index, end) }];
+  });
+}
 
 /** Whether the spec file exists in the worktree and declares a test of exactly this title. */
 export function declaresTest(worktree: string, { spec, title }: ExistingTest): boolean {
-  if (!isSpecFile(spec) || spec.split("/").includes("..")) return false;
-  const path = join(worktree, spec);
-  if (!lstatSync(path, { throwIfNoEntry: false })?.isFile()) return false;
-  // A commented-out test pins nothing; wrongly cutting a real one only makes the unit fail as before.
-  const code = readFileSync(path, "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
-  const declared = code.matchAll(TEST_DECLARATION);
-  return [...declared].some((m) => (m[2] as string).replace(/\\(.)/g, "$1") === title);
+  return specTests(worktree, spec).some((t) => t.title === title);
+}
+
+/** How a spec calls one HTTP method, as in `viewer.post(`. */
+const METHOD_CALLS = new Map(
+  ["get", "post", "put", "patch", "delete"].map((m) => [m.toUpperCase(), new RegExp(`[\\w$)\\]]\\s*\\.${m}\\s*\\(`)]),
+);
+
+/** Whether the named test's own source calls the HTTP method (any case) the way these specs do. */
+export function callsMethod(worktree: string, { spec, title }: ExistingTest, method: string | undefined): boolean {
+  const call = METHOD_CALLS.get((method ?? "").toUpperCase());
+  return call !== undefined && specTests(worktree, spec).some((t) => t.title === title && call.test(t.source));
 }
 
 interface JsonTest {

@@ -91,9 +91,37 @@ describe("parseExistingTest", () => {
     });
   });
 
+  const NAMED = { spec: "tests/api/a.spec.ts", title: "GET /api/x denies viewer" };
+
+  it.each([
+    ["backticks around the line", "`EXISTING_TEST: tests/api/a.spec.ts :: GET /api/x denies viewer`"],
+    ["backticks around the path", "EXISTING_TEST: `tests/api/a.spec.ts` :: GET /api/x denies viewer"],
+    ["backticks around the title", "EXISTING_TEST: tests/api/a.spec.ts :: `GET /api/x denies viewer`"],
+    ["backticks around both", "EXISTING_TEST: `tests/api/a.spec.ts` :: `GET /api/x denies viewer`"],
+    ["bold", "**EXISTING_TEST: tests/api/a.spec.ts :: GET /api/x denies viewer**"],
+    ["bold label", "**EXISTING_TEST:** tests/api/a.spec.ts :: GET /api/x denies viewer"],
+    ["a list dash", "- EXISTING_TEST: tests/api/a.spec.ts :: GET /api/x denies viewer"],
+    ["a list star", "* `EXISTING_TEST: tests/api/a.spec.ts :: GET /api/x denies viewer`"],
+    ["a quote mark", "> EXISTING_TEST: tests/api/a.spec.ts :: GET /api/x denies viewer"],
+    ["a quoted list dash", "> - **EXISTING_TEST: tests/api/a.spec.ts :: GET /api/x denies viewer**"],
+  ])("reads the line with %s", (_what, line) => {
+    expect(parseExistingTest(`Found it.\n${line}\nNothing else.`)).toEqual(NAMED);
+  });
+
+  it("counts the same line twice, however it is written, as one answer", () => {
+    const text = "EXISTING_TEST: tests/api/a.spec.ts :: t\n- `EXISTING_TEST: tests/api/a.spec.ts :: t`";
+    expect(parseExistingTest(text)).toEqual({ spec: "tests/api/a.spec.ts", title: "t" });
+  });
+
+  it("keeps a backtick that belongs to the title", () => {
+    expect(parseExistingTest("EXISTING_TEST: tests/api/a.spec.ts :: denies `viewer`")?.title).toBe("denies `viewer`");
+  });
+
   it.each([
     "",
     "no line here",
+    "`EXISTING_TEST: tests/api/a.spec.ts :: a`\n`EXISTING_TEST: tests/api/b.spec.ts :: b`",
+    "`EXISTING_TEST: tests/api/a.spec.ts :: a`\n`EXISTING_TEST: tests/api/a.spec.ts :: b`",
     "  EXISTING_TEST: tests/api/a.spec.ts :: t",
     "see EXISTING_TEST: tests/api/a.spec.ts :: t",
     "EXISTING_TEST: tests/api/a.spec.ts ::",
@@ -351,7 +379,12 @@ describe("Playwright test runner", () => {
     const TITLE = "owner reads a website";
     const named = `All done.\nEXISTING_TEST: ${SPEC} :: ${TITLE}\n`;
 
-    const patchWith = (finalText: string, aspect?: "swap" | "hostile", edit?: (cwd: string) => void): Promise<PatchOutcome> => {
+    const patchWith = (
+      finalText: string,
+      aspect?: "swap" | "hostile",
+      edit?: (cwd: string) => void,
+      method = "GET",
+    ): Promise<PatchOutcome> => {
       const ladder: Ladder = {
         run: async (task) => {
           edit?.(task.cwd);
@@ -361,7 +394,7 @@ describe("Playwright test runner", () => {
         available: async () => false,
       };
       return runPatchUnit({
-        unit: { id: "u1", kind: "test", ...(aspect && aspect !== "hostile" ? { aspect } : {}) },
+        unit: { id: "u1", kind: "test", method, ...(aspect && aspect !== "hostile" ? { aspect } : {}) },
         repoDir: repo,
         ladder,
         exec,
@@ -372,9 +405,13 @@ describe("Playwright test runner", () => {
       });
     };
 
+    const declare = async (source: string): Promise<void> => {
+      writeFileSync(join(repo, SPEC), source);
+      await git(repo, "commit", "-q", "-am", "declare the tests");
+    };
+
     beforeEach(async () => {
-      writeFileSync(join(repo, SPEC), `test("${TITLE}", async () => {});\n`);
-      await git(repo, "commit", "-q", "-am", "declare the test");
+      await declare(`test("${TITLE}", async () => {\n  await viewer.get("/api/websites/1");\n});\n`);
     });
 
     it("finishes a swap unit as covered when the spec declares the test and it passes", async () => {
@@ -397,6 +434,29 @@ describe("Playwright test runner", () => {
     ] as const)("fails as before when Tirion %s", async (_what, text, aspect) => {
       expect(reasonOf(await patchWith(text, aspect))).toBe("no_test_added");
       expect(calls.filter((c) => !c.onBase)).toHaveLength(0);
+    });
+
+    it("finishes a unit as covered when the named test calls the unit's method", async () => {
+      await declare(`test("${TITLE}", async () => {\n  const res = await viewer.post("/api/websites", { data: {} });\n});\n`);
+      expect(await patchWith(named, "swap", undefined, "POST")).toEqual({ kind: "covered", spec: SPEC, title: TITLE });
+    });
+
+    it("fails as before when the named test calls another method", async () => {
+      expect(reasonOf(await patchWith(named, "swap", undefined, "POST"))).toBe("no_test_added");
+      expect(calls.filter((c) => !c.onBase)).toHaveLength(0);
+    });
+
+    it("fails as before when the method only appears in the next test", async () => {
+      await declare(
+        `test("${TITLE}", async () => {\n  await viewer.get("/api/websites/1");\n});\n` +
+          'test("another", async () => {\n  await viewer.post("/api/websites");\n});\n',
+      );
+      expect(reasonOf(await patchWith(named, "swap", undefined, "POST"))).toBe("no_test_added");
+      expect(calls.filter((c) => !c.onBase)).toHaveLength(0);
+    });
+
+    it("fails as before when the unit has no known method", async () => {
+      expect(reasonOf(await patchWith(named, "swap", undefined, "TRACE"))).toBe("no_test_added");
     });
 
     it("does not count an existing test when Tirion also changed files", async () => {

@@ -426,10 +426,14 @@ export function fixGroupFor(rule: Pick<PolicyRule, "resource">): string {
   return `src/permissions/${rule.resource}.ts`;
 }
 
+/** One worker settles a unit with the current time, and a live unit runs for hours: a lease must outlast any run. */
+export const UNIT_LEASE_MS = 24 * 60 * 60 * 1000;
+
 /** Open Omega's durable SQLite-backed work queue at `databasePath`. */
 export function openUnitQueue(databasePath: string, now?: () => number): WorkQueue {
   return createWorkQueue({
     eventStore: createWorkQueueSqliteEventStore({ databasePath }),
+    leaseVisibilityMs: UNIT_LEASE_MS,
     ...(now ? { now } : {}),
   });
 }
