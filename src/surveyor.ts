@@ -54,6 +54,11 @@ export interface PolicyRule {
    * always deny. Set only when the survey asks for it (`--view-only`).
    */
   viewOnly?: true;
+  /**
+   * Also probed as `ex-member`: a former team manager, removed from the team after logging in. The
+   * expectation is always deny. Set only when the survey asks for it (`--ex-member`).
+   */
+  exMember?: true;
 }
 
 /** A reviewed correction to one rule's expectations, as in `policy-overrides.json`. */
@@ -264,6 +269,8 @@ function applyOverrides(rules: PolicyRule[], overrides: readonly PolicyOverride[
 export interface PolicyOptions {
   /** Mark the rules to probe as `view-only`; off by default, so the policy bytes stay as registered. */
   viewOnly?: boolean;
+  /** Mark the rules to probe as `ex-member`; off by default for the same reason. */
+  exMember?: boolean;
 }
 
 /** A write a team role could grant, which the GLOBAL `view-only` role does not declare. */
@@ -275,12 +282,19 @@ function deniesViewOnly(rule: PolicyRule, roleTable: RoleTable): boolean {
   return roleTable["view-only"] !== undefined && !roleHas(roleTable, "view-only", `${kind}:${rule.action}`);
 }
 
+/** Access a team role grants, reads and writes alike, which leaving the team must take away. */
+function losesTeamAccess(rule: PolicyRule): boolean {
+  if (rule.class !== "owner" || rule.expect.hostile !== "deny" || isEscalated(rule)) return false;
+  return rule.expect.collaborator === "allow" || (rule.resource === "team" && rule.expect.collaborator !== "n/a");
+}
+
 /** The extra probes a rule gets. Only a rule that denies the hostile gets the swap probe. */
-function markProbes(rule: PolicyRule, roleTable: RoleTable, viewOnly: boolean): PolicyRule {
+function markProbes(rule: PolicyRule, roleTable: RoleTable, { viewOnly, exMember }: PolicyOptions): PolicyRule {
   return {
     ...rule,
     ...(rule.expect.hostile === "deny" && isSwapProbeable(rule.path) ? { swap: true as const } : {}),
     ...(viewOnly && deniesViewOnly(rule, roleTable) ? { viewOnly: true as const } : {}),
+    ...(exMember && losesTeamAccess(rule) ? { exMember: true as const } : {}),
   };
 }
 
@@ -289,7 +303,7 @@ export function buildPolicy(
   roleTable: RoleTable,
   generatedFrom?: { spec: string; roles: string },
   overrides: readonly PolicyOverride[] = [],
-  { viewOnly = false }: PolicyOptions = {},
+  options: PolicyOptions = {},
 ): Policy {
   const rules: PolicyRule[] = ops.map((op) => {
     const base = {
@@ -359,7 +373,7 @@ export function buildPolicy(
     };
   });
   // Decided after the overrides, which change what a rule expects.
-  const marked = applyOverrides(rules, overrides).map((rule) => markProbes(rule, roleTable, viewOnly));
+  const marked = applyOverrides(rules, overrides).map((rule) => markProbes(rule, roleTable, options));
   return {
     version: 1,
     generatedFrom: generatedFrom ?? { spec: "", roles: sha256(canonicalJson(roleTable)) },
@@ -438,14 +452,18 @@ export function openUnitQueue(databasePath: string, now?: () => number): WorkQue
   });
 }
 
-/** What one unit's regression test pins: the hostile denial, the parent swap or the view-only denial. */
-export const ASPECTS = ["hostile", "swap", "view-only"] as const;
+/** What one unit's regression test pins: the hostile denial, the parent swap, the view-only or the ex-member denial. */
+export const ASPECTS = ["hostile", "swap", "view-only", "ex-member"] as const;
 
 export type Aspect = (typeof ASPECTS)[number];
 
 /** How a `swap` test gets its attacker: one that owns the parent it sends, or the route refuses at the parent check. */
 export const SWAP_SETUP =
   "The attacker must really own the parent it sends. The test creates an ordinary user (role `user`, not a view-only one), logs it in, lets it create its own parent (websiteId or teamId), first asserts that this attacker gets 2xx on its own parent, then sends that parent with the owner's child ID, and cleans up. A refusal because the attacker has no access to the parent pins nothing";
+
+/** How an `ex-member` test gets its user: one that really was a member, so the denial can only come from the removal. */
+export const EX_MEMBER_SETUP =
+  "The test creates an ordinary user (role `user`), adds it to a team as `team-manager`, logs it in, FIRST asserts a 2xx with that login on the team object while it is still a member (for a DELETE or another destructive call, do that positive check with a read of the same object, or on a second throwaway object), THEN removes it from the team, asserts the same login is now denied with the status this target uses and that the object is unchanged after a write, and cleans up. A denial without the earlier 2xx pins nothing";
 
 /** What a unit's test has to pin. The patch prompt and the Reviewer's prompt share this wording. */
 export function denialOf(
@@ -469,6 +487,11 @@ export function denialOf(
       assertion: `asserting that a user whose global role is \`view-only\` is denied ${target} on a team object even with a manager role in that team, and that the object is unchanged`,
       setup:
         ". The test must create that user itself (add it to the team as `team-manager`, set its global role to `view-only`, then log in) and clean it up afterwards",
+    },
+    "ex-member": {
+      what: "ex-member denial",
+      assertion: `asserting that a user who was a manager of the team and was then removed from it, still holding the token they logged in with as a member, is denied ${target} on a team object, and that the object is unchanged after a write`,
+      setup: `. ${EX_MEMBER_SETUP}`,
     },
   };
   return pins[aspect];
@@ -500,6 +523,7 @@ const ASPECT_UNITS: Record<Aspect, { prefix: string; applies: (rule: PolicyRule)
   hostile: { prefix: "test", applies: () => true },
   swap: { prefix: "swap", applies: (rule) => rule.swap === true },
   "view-only": { prefix: "view-only", applies: (rule) => rule.viewOnly === true },
+  "ex-member": { prefix: "ex-member", applies: (rule) => rule.exMember === true },
 };
 
 interface Unit {

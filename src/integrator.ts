@@ -261,6 +261,7 @@ const CARD_ROWS: readonly { identity: ProbeEvidence["identity"]; label: string }
   { identity: "hostile", label: "Hostile" },
   { identity: "hostile-swap", label: "Hostile / Parent-Swap" },
   { identity: "view-only", label: "View-only / Team Manager" },
+  { identity: "ex-member", label: "Ex-member / Removed Manager" },
 ];
 
 /** Reasons that state what a read-back saw; `scoped_noop` means the victim's object did not change. */
@@ -280,9 +281,9 @@ const tableCell = (text: string): string => text.replace(/\\/g, "\\\\").replace(
 function requestScope(identity: ProbeEvidence["identity"], path: string): string {
   if (identity === "hostile-swap") return "attacker's parent + victim's child";
   if (identity === "hostile") return "victim's object";
-  // The collaborator and view-only manager only ever share the team's resources; the owner probes its own.
+  // The collaborator and the view-only and removed managers only ever share the team's resources; the owner probes its own.
   const website = path.includes("{websiteId}");
-  if (identity === "collaborator" || identity === "view-only") return website ? "team website" : "team object";
+  if (identity === "collaborator" || identity === "view-only" || identity === "ex-member") return website ? "team website" : "team object";
   if (website) return "own website";
   return path.includes("{teamId}") ? "own team" : "own object";
 }
@@ -291,12 +292,12 @@ function requestScope(identity: ProbeEvidence["identity"], path: string): string
 export function renderAttackReplayCard({ method, path, evidence, expect }: AttackReplayCardInput): string {
   const rows = CARD_ROWS.flatMap(({ identity, label }) => {
     const found = evidence.filter((e) => e.identity === identity);
-    // Only some rules probe the swap and view-only identities: without evidence they have no row.
+    // Only some rules probe the swap, view-only and ex-member identities: without evidence they have no row.
     if (found.length === 0) {
       return isAlwaysDenied(identity) ? [] : [[label, "—", "—", "not probed", "—"]];
     }
     return found.map((e) => {
-      // The policy has no `hostile-swap` or `view-only` entry: both must always be denied.
+      // The policy has no `hostile-swap`, `view-only` or `ex-member` entry: all must always be denied.
       const expected = isAlwaysDenied(identity) ? "deny" : (e.expect ?? expect?.[identity] ?? "—");
       const readBack = e.reason === undefined ? undefined : READ_BACK[e.reason];
       const observed = `HTTP ${e.status}${readBack ? `, ${readBack}` : ""}`;

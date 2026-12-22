@@ -347,9 +347,24 @@ describe("crosscheck survey --only", () => {
     expect(aspect.lines).toContain("units: 1 queued, 0 already queued, 13 escalated");
   });
 
+  it("marks exMember only for --ex-member or --aspect ex-member, and queues the aspect's units", async () => {
+    const sha = async (out: string, ...flags: string[]) => {
+      const res = await surveyWith(out, flags);
+      expect(res.code).toBe(0);
+      return { sha: res.lines.find((l) => l.startsWith("policy sha256: ")), lines: res.lines };
+    };
+    const plain = await sha("plain-ex");
+    const flagged = await sha("flag-ex", "--ex-member");
+    expect(flagged.sha).not.toBe(plain.sha);
+    const only = "ex-member:GET /api/websites/{websiteId}";
+    const aspect = await sha("aspect-ex", "--aspect", "ex-member", "--only", only);
+    expect(aspect.sha).toBe(flagged.sha);
+    expect(aspect.lines).toContain("units: 1 queued, 0 already queued, 13 escalated");
+  });
+
   it("refuses an unknown --aspect", async () => {
     const res = await surveyWith("bad", ["--aspect", "nope"]);
-    expect(res).toEqual({ code: 1, lines: ['--aspect must be one of hostile, swap, view-only, got "nope"'] });
+    expect(res).toEqual({ code: 1, lines: ['--aspect must be one of hostile, swap, view-only, ex-member, got "nope"'] });
   });
 
   it("fails on an id that matches no unit, and says nothing about skips without --only", async () => {

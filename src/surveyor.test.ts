@@ -19,6 +19,7 @@ import {
   surveyTarget,
   writePolicy,
   type OpenApiSpec,
+  type PolicyRule,
   type SurveyedOperation,
 } from "./surveyor.js";
 
@@ -444,6 +445,73 @@ describe("viewOnly marks", () => {
     expect(build({ "view-only": ["all"] })).toBeUndefined();
     // No such role in the target: nobody to probe as.
     expect(build({})).toBeUndefined();
+  });
+});
+
+describe("exMember marks", () => {
+  const marked = (rules: ReturnType<typeof surveyTarget>["rules"]) => rules.filter((r) => r.exMember).map((r) => r.id);
+  const survey = () => surveyFiles(SPEC, CONSTANTS, { exMember: true });
+
+  it("are off unless asked for", () => {
+    expect(marked(surveyFiles(SPEC, CONSTANTS).rules)).toEqual([]);
+    expect(marked(surveyFiles(SPEC, CONSTANTS, { viewOnly: true }).rules)).toEqual([]);
+  });
+
+  it("are the owner-class rules a team role grants, reads and writes, and change nothing else", () => {
+    const { rules } = survey();
+    for (const r of rules) {
+      const e = r.expect;
+      const teamRole = e.collaborator === "allow" || (r.resource === "team" && e.collaborator !== "n/a");
+      expect(r.exMember).toBe(r.class === "owner" && e.hostile === "deny" && teamRole ? true : undefined);
+    }
+    expect(marked(rules)).toEqual(
+      expect.arrayContaining([
+        "GET /api/websites/{websiteId}",
+        "DELETE /api/websites/{websiteId}",
+        "GET /api/teams/{teamId}",
+        "POST /api/teams/{teamId}",
+      ]),
+    );
+    expect(rules.every((r) => r.class === "owner" || r.exMember === undefined)).toBe(true);
+    expect(rules.map(({ exMember: _exMember, ...rest }) => rest)).toEqual(surveyFiles(SPEC, CONSTANTS).rules);
+  });
+
+  it("never marks an escalated or public rule, nor one the collaborator has no part in", () => {
+    const site = op({ method: "GET", action: "view" });
+    const build = (expect: PolicyRule["expect"]) =>
+      buildPolicy([site], {}, undefined, [{ ruleId: "GET /api/websites/{websiteId}", expect, reason: "r", evidence: "e" }], {
+        exMember: true,
+      }).rules[0]!.exMember;
+    expect(build({ owner: "allow", collaborator: "allow", hostile: "deny" })).toBe(true);
+    expect(build({ owner: "escalate", collaborator: "allow", hostile: "deny" })).toBeUndefined();
+    expect(build({ owner: "allow", collaborator: "allow", hostile: "allow" })).toBeUndefined();
+    const publicRule = buildPolicy([op({ public: true })], {}, undefined, [], { exMember: true }).rules[0]!;
+    expect(publicRule.exMember).toBeUndefined();
+    const team = op({ path: "/api/teams/{teamId}", resource: "team", method: "GET", action: "view" });
+    const teamBuild = (collaborator: "n/a" | "deny") =>
+      buildPolicy([team], {}, undefined, [{ ruleId: "GET /api/teams/{teamId}", expect: { collaborator }, reason: "r", evidence: "e" }], {
+        exMember: true,
+      }).rules[0]!.exMember;
+    expect(teamBuild("deny")).toBe(true);
+    expect(teamBuild("n/a")).toBeUndefined();
+  });
+
+  it("queues one ex-member unit per marked rule", () => {
+    const policy = surveyTarget(specText, constantsText, [], { exMember: true });
+    const queue = openUnitQueue(join(tmpdir(), `cc-ex-${process.pid}.db`));
+    const ledger = openLedger(":memory:");
+    try {
+      const counts = queueUnits({ policy, ledger, queue, aspects: ["ex-member"] });
+      expect(counts.queued).toBe(marked(policy.rules).length);
+      expect(ledger.list({ type: "UNIT_QUEUED" })[0]?.event).toMatchObject({
+        unitId: `ex-member:${marked(policy.rules)[0]}`,
+        detail: { aspect: "ex-member" },
+      });
+    } finally {
+      queue.close?.();
+      ledger.close();
+      rmSync(join(tmpdir(), `cc-ex-${process.pid}.db`), { force: true });
+    }
   });
 });
 

@@ -146,7 +146,7 @@ export function describeEvidence(rule: PolicyRule, evidence: readonly ProbeEvide
   if (evidence.length === 0) return "no per-identity statuses were recorded";
   return evidence
     .map(({ identity, expect, status, verdict, reason }) => {
-      // The policy has no `hostile-swap` or `view-only` entry: both must always be denied.
+      // The policy has no `hostile-swap`, `view-only` or `ex-member` entry: all must always be denied.
       const expected = isAlwaysDenied(identity) ? "deny" : (expect ?? rule.expect[identity]);
       const why = isAlwaysDenied(identity) && reason ? `: ${reason}` : "";
       return `${identity}: HTTP ${status} (expected ${expected}, ${verdict}${why})`;
@@ -169,7 +169,10 @@ const SWAP_HINT =
 const VIEW_ONLY_HINT =
   "`view-only` is a user with a manager role in the team whose GLOBAL role is `view-only`: neither a team role nor ownership may grant that user a write.";
 
-/** What a `swap` or `view-only` unit's one test has to pin, beyond the hostile denial. */
+const EX_MEMBER_HINT =
+  "`ex-member` is a user who was a manager of the team and was then removed from it, still holding the token it logged in with: the route must check the team membership afresh on every request, never a cached permission.";
+
+/** What a `swap`, `view-only` or `ex-member` unit's one test has to pin, beyond the hostile denial. */
 function aspectTask(rule: PolicyRule, aspect: Exclude<Aspect, "hostile">): string[] {
   const { what, assertion, setup } = denialOf(rule, aspect);
   return [
@@ -227,6 +230,7 @@ export function buildPrompt(
     `Before-probe evidence: ${describeEvidence(rule, evidence)}.`,
     ...(breached("hostile-swap") ? [SWAP_HINT] : []),
     ...(breached("view-only") ? [VIEW_ONLY_HINT] : []),
+    ...(breached("ex-member") ? [EX_MEMBER_HINT] : []),
     "",
     ...(lessons.length > 0 ? ["Lessons from earlier units:", ...lessons.map((l) => `- ${l}`), ""] : []),
     ...taskFor(rule, kind, aspect, facts.routeTestRule),

@@ -55,10 +55,12 @@ import {
 
 const USAGE = `crosscheck <command>
   survey --spec <openapi.json> --roles <constants.ts> --out <dir> [--db <file>] [--only <unitId>]...
-         [--view-only] [--aspect hostile|swap|view-only]...
+         [--view-only] [--ex-member] [--aspect hostile|swap|view-only|ex-member]...
          (--only queues just the named units, e.g. "test:GET /api/websites/{websiteId}")
          (--view-only also probes writes as a team manager whose global role is view-only)
-         (--aspect: one unit per rule and aspect, in the order given; default hostile; view-only implies --view-only)
+         (--ex-member also probes as a former team manager, removed from the team but still holding its token)
+         (--aspect: one unit per rule and aspect, in the order given; default hostile; view-only implies --view-only,
+          ex-member implies --ex-member)
   run    --db <file> --policy <file> --policy-sha <sha> [--stub-tirion] [--max-units N]
          [--stop-at <iso time>] [--repo <fork checkout>] [--lock <path>]... [--umami-url <url>] [--sonar-project <key>]
          [--spec <openapi.json>] (live probes build valid requests from the spec)
@@ -107,6 +109,7 @@ const OPTIONS = {
   only: { type: "string", multiple: true },
   aspect: { type: "string", multiple: true },
   "view-only": { type: "boolean" },
+  "ex-member": { type: "boolean" },
   limit: { type: "string" },
   "admin-user": { type: "string" },
   "umami-url": { type: "string" },
@@ -170,7 +173,8 @@ function survey(values: Values): number {
   const aspects = parseAspects(values);
   const viewOnly = values["view-only"] === true || aspects.includes("view-only");
   mkdirSync(out, { recursive: true });
-  const policy = surveyFiles(spec, roles, { viewOnly });
+  const exMember = values["ex-member"] === true || aspects.includes("ex-member");
+  const policy = surveyFiles(spec, roles, { viewOnly, exMember });
   const sha = writePolicy(policy, join(out, "policy.json"));
   const ledger = openLedger(db);
   const queue = openUnitQueue(db);
@@ -277,8 +281,8 @@ async function run(values: Values): Promise<number> {
         prober: createCrewProber({
           client,
           ledger,
-          seed: async ({ viewOnly }) => {
-            const seeded = await seedIdentities(client, { adminUser, adminPassword, viewOnly });
+          seed: async ({ viewOnly, exMember }) => {
+            const seeded = await seedIdentities(client, { adminUser, adminPassword, viewOnly, exMember });
             return spec ? seedChildren(client, seeded, spec, { overrides }) : seeded;
           },
           ...(spec ? { spec, overrides } : {}),

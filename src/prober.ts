@@ -46,15 +46,20 @@ export function createFetchClient(baseUrl: string, fetchImpl: typeof fetch = fet
   };
 }
 
-/** `view-only` is a team manager of the owner's team whose GLOBAL role is `view-only`. */
-export type IdentityName = "owner" | "collaborator" | "hostile" | "view-only";
+/**
+ * `view-only` is a team manager of the owner's team whose GLOBAL role is `view-only`; `ex-member` was
+ * a manager of it and has been removed, while its token is still valid.
+ */
+export type IdentityName = "owner" | "collaborator" | "hostile" | "view-only" | "ex-member";
 
 /** `hostile-swap` is the hostile user sending its own parent id with the owner's child id(s). */
 export type ProbeIdentity = IdentityName | "hostile-swap";
 
 /** The probe identities a rule has no `expect` entry for: they must always be denied. */
-export const isAlwaysDenied = (identity: ProbeIdentity): identity is "hostile-swap" | "view-only" =>
-  identity === "hostile-swap" || identity === "view-only";
+export const isAlwaysDenied = (
+  identity: ProbeIdentity,
+): identity is "hostile-swap" | "view-only" | "ex-member" =>
+  identity === "hostile-swap" || identity === "view-only" || identity === "ex-member";
 
 export interface Identity {
   id: string;
@@ -68,6 +73,8 @@ export interface Identities {
   hostile: Identity;
   /** Seeded only when asked for (`SeedOptions.viewOnly`). */
   "view-only"?: Identity;
+  /** Seeded only when asked for (`SeedOptions.exMember`). */
+  "ex-member"?: Identity;
 }
 
 export interface SeededSite {
@@ -139,6 +146,8 @@ export interface SeedOptions {
   random?: (size: number) => Uint8Array;
   /** Also seed the `view-only` identity, for rules marked `viewOnly`. */
   viewOnly?: boolean;
+  /** Also seed the `ex-member` identity, for rules marked `exMember`. */
+  exMember?: boolean;
 }
 
 const is2xx = (status: number): boolean => status >= 200 && status < 300;
@@ -177,7 +186,7 @@ function hex(random: (size: number) => Uint8Array, size: number): string {
 
 export async function seedIdentities(
   client: HttpClient,
-  { adminUser, adminPassword, random = randomBytes, viewOnly = false }: SeedOptions,
+  { adminUser, adminPassword, random = randomBytes, viewOnly = false, exMember = false }: SeedOptions,
 ): Promise<SeedResult> {
   const login = async (step: string, username: string, password: string): Promise<{ token: string; id?: string }> => {
     const body = firstObject(
@@ -258,14 +267,19 @@ export async function seedIdentities(
   const hostileSite = await makeSite("hostile-site", hostile.token);
   const hostileTeam = await makeTeam("hostile-team", hostile.token);
 
-  // Manager first, then the global role, and only then the login: the token used is a view-only one.
-  const promote = async (userId: string): Promise<void> => {
-    await must(client, "add view-only to team", {
+  const teamUsers = `/api/teams/${encodeURIComponent(team.id)}/users`;
+  const addManager = async (step: string, userId: string): Promise<void> => {
+    await must(client, step, {
       method: "POST",
-      path: `/api/teams/${encodeURIComponent(team.id)}/users`,
+      path: teamUsers,
       token: admin.token,
       body: { userId, role: "team-manager" },
     });
+  };
+
+  // Manager first, then the global role, and only then the login: the token used is a view-only one.
+  const promote = async (userId: string): Promise<void> => {
+    await addManager("add view-only to team", userId);
     await must(client, "set view-only role", {
       method: "POST",
       path: `/api/users/${encodeURIComponent(userId)}`,
@@ -275,8 +289,25 @@ export async function seedIdentities(
   };
   const readOnly = viewOnly ? { "view-only": await makeIdentity("view-only", promote) } : {};
 
+  // A real member first (its login is proven to read the team), and removed only afterwards.
+  const formerManager = async (): Promise<Identity> => {
+    const former = await makeIdentity("ex-member", (userId) => addManager("add ex-member to team", userId));
+    await must(client, "read team as ex-member", {
+      method: "GET",
+      path: `/api/teams/${encodeURIComponent(team.id)}`,
+      token: former.token,
+    });
+    await must(client, "remove ex-member from team", {
+      method: "DELETE",
+      path: `${teamUsers}/${encodeURIComponent(former.id)}`,
+      token: admin.token,
+    });
+    return former;
+  };
+  const removed = exMember ? { "ex-member": await formerManager() } : {};
+
   return {
-    identities: { owner, collaborator, hostile, ...readOnly },
+    identities: { owner, collaborator, hostile, ...readOnly, ...removed },
     resources: { privateSite, teamSite, team, outsiderId, hostileSite, hostileTeam },
   };
 }
@@ -354,13 +385,20 @@ export function judgeStatus(
 }
 
 /** Hostile first and owner last, so an allowed owner write cannot hide state from deny probes. */
-const PROBE_ORDER: readonly ProbeIdentity[] = ["hostile", "hostile-swap", "view-only", "collaborator", "owner"];
+const PROBE_ORDER: readonly ProbeIdentity[] = [
+  "hostile",
+  "hostile-swap",
+  "view-only",
+  "ex-member",
+  "collaborator",
+  "owner",
+];
 
 const SEEDED_PARAMS: readonly string[] = ["websiteId", "teamId", "userId", ...CHILD_PARAMS];
 
-/** The collaborator and the view-only manager only ever share the team's resources. */
+/** The collaborator and the view-only and former managers only ever share the team's resources. */
 const scopeFor = (identity: ProbeIdentity): ChildScope =>
-  identity === "collaborator" || identity === "view-only" ? "team" : "private";
+  identity === "collaborator" || identity === "view-only" || identity === "ex-member" ? "team" : "private";
 
 const userFor = (identity: ProbeIdentity): IdentityName => (identity === "hostile-swap" ? "hostile" : identity);
 
@@ -525,7 +563,7 @@ function overrideFor(rule: PolicyRule, ctx: ProbeContext) {
 }
 
 /**
- * The path to the child a swap or view-only probe aims at, filled with `ids`, with the query the
+ * The path to the child a swap, view-only or ex-member probe aims at, filled with `ids`, with the query the
  * spec's `GET` needs (some answer 400 without a date window).
  */
 function childReadPath(rule: PolicyRule, ctx: ProbeContext, ids: Record<string, string>, now: Date): string {
@@ -542,7 +580,9 @@ function childReadPath(rule: PolicyRule, ctx: ProbeContext, ids: Record<string, 
 /** Why the planned identities cannot fill the rule's path, or `undefined` if they all can. */
 function missingIdsReason(rule: PolicyRule, planned: ProbeIdentity[], ctx: ProbeContext): string | undefined {
   // Without its token the request would be anonymous, and the refusal would read as a pass.
-  if (planned.includes("view-only") && !ctx.identities["view-only"]) return "no view-only identity was seeded";
+  for (const name of ["view-only", "ex-member"] as const) {
+    if (planned.includes(name) && !ctx.identities[name]) return `no ${name} identity was seeded`;
+  }
   const missing = new Set<string>();
   const failed = new Set<string>();
   for (const id of planned) {
@@ -558,18 +598,22 @@ function missingIdsReason(rule: PolicyRule, planned: ProbeIdentity[], ctx: Probe
   return `path needs ids the seed does not provide: ${[...missing].sort(compareCodePoints).join(", ")}`;
 }
 
+/** Why a view-only or ex-member probe that got through is a breach. */
+const TEAM_ALLOWED = { "view-only": "view_only_allowed", "ex-member": "ex_member_allowed" } as const;
+
 /**
- * A view-only write that answered 2xx is cleared only if it answered nothing and the team object is
- * seen unchanged: an empty no-op is not a breach.
+ * A view-only or ex-member write that answered 2xx is cleared only if it answered nothing and the team
+ * object is seen unchanged: an empty no-op is not a breach.
  */
-async function judgeViewOnlyWrite(
+async function judgeTeamWrite(
   client: HttpClient,
   token: string,
   path: string,
   before: Snapshot | null,
   body: unknown,
+  identity: keyof typeof TEAM_ALLOWED,
 ): Promise<{ verdict: ProbeVerdict; reason: string }> {
-  const allowed = { verdict: "breach" as const, reason: "view_only_allowed" };
+  const allowed = { verdict: "breach" as const, reason: TEAM_ALLOWED[identity] };
   if (!isEmptyBody(body)) return allowed;
   const judged = await judgeSwapWrite(client, token, path, before);
   return judged.verdict === "breach" ? allowed : judged;
@@ -614,14 +658,16 @@ function statusJudgement(answered: Answered): Judgement {
   return ownerRefused ? { ...judged, reason: "owner_rejected_valid_request" } : judged;
 }
 
-/** A swap or view-only probe answered 2xx is judged on its effect; `undefined` for every other answer. */
+/** A swap, view-only or ex-member probe answered 2xx is judged on its effect; `undefined` for every other answer. */
 function judgeAccepted(answered: Answered, readBack: HttpClient): Promise<Judgement> | undefined {
   const { rule, ctx, identity, status, body, sent, query, ownPath, before } = answered;
   if (!is2xx(status) || !isAlwaysDenied(identity)) return undefined;
   const token = ctx.identities.owner.token;
   const isWrite = rule.action !== "view";
-  if (identity === "view-only") {
-    return isWrite ? judgeViewOnlyWrite(readBack, token, ownPath, before, body) : undefined;
+  if (identity === "view-only" || identity === "ex-member") {
+    if (isWrite) return judgeTeamWrite(readBack, token, ownPath, before, body, identity);
+    // A view-only read is plain `deny_allowed`; a removed member reading is the stale permission itself.
+    return identity === "ex-member" ? Promise.resolve({ verdict: "breach", reason: TEAM_ALLOWED[identity] }) : undefined;
   }
   if (isWrite) return judgeSwapWrite(readBack, token, ownPath, before);
   return sent ? judgeSwapBody(rule, ctx, sent, query, body) : undefined;
@@ -672,6 +718,7 @@ export async function probeRule(rule: PolicyRule, ctx: ProbeContext): Promise<Ru
     ...rule.expect,
     "hostile-swap": rule.swap ? "deny" : "n/a",
     "view-only": rule.viewOnly ? "deny" : "n/a",
+    "ex-member": rule.exMember ? "deny" : "n/a",
   };
   if (PROBE_ORDER.some((id) => decisions[id] === "escalate")) return skipped("rule is escalated, not probeable");
 
@@ -795,7 +842,7 @@ export async function probeRule(rule: PolicyRule, ctx: ProbeContext): Promise<Ru
     });
 
     const remaining = planned.slice(index + 1);
-    if ((rule.swap || rule.viewOnly) && isWrite && verdict === "breach" && remaining.length > 0 && ctx.reseed) {
+    if ((rule.swap || rule.viewOnly || rule.exMember) && isWrite && verdict === "breach" && remaining.length > 0 && ctx.reseed) {
       // The child may be gone or altered. Without a usable new seed, stop: the breach is proven.
       try {
         current = { ...ctx, ...(await ctx.reseed()) };
