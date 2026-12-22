@@ -1,6 +1,6 @@
 # CrossCheck — Judge & Sponsor Verification Guide (60-Second Audit)
 
-> **WeMakeDevs Night Shift 2026** | Repo: [`Sahvendra7/crosscheck`](https://github.com/Sahvendra7/crosscheck) | Target Fork: `Sahvendra7/umami` *(upstream `umami-software/umami` is never touched and is refused in code and `.tirion/hooks.json`)*
+> **WeMakeDevs Night Shift 2026** | [Live site](https://sahvendra7.github.io/crosscheck/) | [Every run](./docs/RUNS.md) | Repo: [`Sahvendra7/crosscheck`](https://github.com/Sahvendra7/crosscheck) | Target Fork: `Sahvendra7/umami` *(upstream `umami-software/umami` is never touched and is refused in code and `.tirion/hooks.json`)*
 
 **Sponsor Quick-Jump:**
 - **Sonar Judges (25 pts + Tie-Breaker):** Jump to [Criterion 1](#criterion-1-tirion--sonarqube-25-pts--sonar), [Merge Acceptance Contract](#2-fail-closed-merge-acceptance-contract-7-conditions), [`runs/sonar-red-to-green/`](./runs/sonar-red-to-green/), and [`runs/build-sessions/`](./runs/build-sessions/).
