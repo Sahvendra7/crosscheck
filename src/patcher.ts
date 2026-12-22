@@ -10,7 +10,7 @@ import type { Ladder, SpawnResult, SpawnTirion } from "./ladder.js";
 import type { Ledger } from "./ledger.js";
 import { helpersFromDiff, type PatchChanges } from "./lessons.js";
 import type { Aspect } from "./surveyor.js";
-import { declaresTest, isSpecFile, parseExistingTest, type ExistingTest, type TestRunner } from "./test-runner.js";
+import { callsMethod, declaresTest, isSpecFile, parseExistingTest, type ExistingTest, type TestRunner } from "./test-runner.js";
 import { safeUnitId } from "./unit-id.js";
 
 export interface ExecResult {
@@ -303,6 +303,8 @@ export interface PatchUnit {
   summary?: string;
   /** Set for a `swap` or `view-only` unit, which may find its test already there. */
   aspect?: Exclude<Aspect, "hostile">;
+  /** The HTTP method of the unit's route: a test only covers the unit if it calls this one. */
+  method?: string;
 }
 
 export interface RunPatchUnitOptions {
@@ -513,7 +515,8 @@ async function patchInWorktree(
 
 /**
  * The existing test that lets a `swap` or `view-only` test unit add nothing: Tirion named it, the branch holds
- * no commit of its own, the spec declares it and it passes. Anything else is left to fail as usual.
+ * no commit of its own, the spec declares it, it calls the unit's HTTP method and it passes. Anything else is left
+ * to fail as usual.
  */
 async function coveredBy(
   options: RunPatchUnitOptions,
@@ -523,7 +526,7 @@ async function coveredBy(
   const { unit, repoDir, exec, testRunner } = options;
   if (unit.kind === "fix" || !unit.aspect || !testRunner?.runExisting) return undefined;
   const named = parseExistingTest(finalText ?? "");
-  if (!named || !declaresTest(worktree, named)) return undefined;
+  if (!named || !declaresTest(worktree, named) || !callsMethod(worktree, named, unit.method)) return undefined;
   const range = `${options.baseRef ?? "master"}..HEAD`;
   const ahead = await exec("git", ["-C", worktree, "rev-list", "--count", range], { cwd: worktree });
   if (ahead.code !== 0 || ahead.stdout.trim() !== "0") return undefined;

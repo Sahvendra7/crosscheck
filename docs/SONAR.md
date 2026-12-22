@@ -32,6 +32,7 @@ Session 14 wrote its patch and then stopped at a permission prompt before runnin
 | `8975c82` (12-19 12:07) | new `S2871` bug in `src/test-runner.ts` | `0f759ca` (12-19 12:09) | session 21 |
 | `84a53d6` (12-20 13:46) | new `S2068` hard-coded password in `src/eval.ts` | `d9a6c92` (12-20 13:50) | session 39 |
 | `d42abf1` (12-21, PR #2) | new `S5850` bug in `src/target.ts` (ambiguous regex precedence) | `34ef241` | session 46, in 35 seconds, before the merge |
+| `a65fd30` (12-22, PR #3) | new `S5332` vulnerability in `src/reviewer.ts` (an `http://` address in the offline test stub) | `ee547d8` | session 48, before the merge |
 
 The gate itself was never changed or weakened.
 

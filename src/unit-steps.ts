@@ -195,7 +195,13 @@ async function firstPatch(ctx: UnitContext, kind: UnitKind): Promise<StepResult 
   const evidence = progress.evidence ?? progress.note ?? "";
   const { aspect } = ctx;
   const outcome = await ctx.patcher.patch({
-    unit: { id: unitId, kind, summary: `${kind} for ${rule.id}`, ...(aspect === "hostile" ? {} : { aspect }) },
+    unit: {
+      id: unitId,
+      kind,
+      summary: `${kind} for ${rule.id}`,
+      method: rule.method,
+      ...(aspect === "hostile" ? {} : { aspect }),
+    },
     rule,
     prompt: ctx.prompts.patch(rule, kind, evidence, lessons, aspect),
     ladder: ctx.ladder,
