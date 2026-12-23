@@ -69,9 +69,9 @@ const ROUTES: Readonly<Record<ToolNodeId, readonly (NodeId | "output")[]>> = {
   finish: ["output"],
 };
 
-type StepRunner = (id: ToolNodeId, input: Readonly<Record<string, unknown>>) => Promise<Record<string, string>>;
+export type StepRunner = (id: ToolNodeId, input: Readonly<Record<string, unknown>>) => Promise<Record<string, string>>;
 
-function buildWorkflow(run: StepRunner, unreachable: () => boolean) {
+export function buildWorkflow(run: StepRunner, unreachable: () => boolean) {
   const ids = Object.keys(ROUTES) as ToolNodeId[];
   const tools = ids.map((id) =>
     toolStep(
@@ -232,14 +232,14 @@ export interface UnitWorkflowOptions {
 export type UnitWorkflowResult = { paused: number } | { ended: UnitEnd };
 
 /** What the steps of one run left behind for the caller. */
-interface Trace {
+export interface Trace {
   started: boolean;
   paused?: number;
   crash?: { error: unknown };
   failed?: { node: string | undefined; error: string | undefined };
 }
 
-function stepRunner(opts: UnitWorkflowOptions, trace: Trace): StepRunner {
+export function stepRunner(opts: UnitWorkflowOptions, trace: Trace): StepRunner {
   const { ctx } = opts;
   const perform = async (id: ToolNodeId, input: Readonly<Record<string, unknown>>) => {
     opts.onStep?.(id, "start");

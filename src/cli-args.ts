@@ -1,3 +1,4 @@
+import { existsSync, statSync } from "node:fs";
 import { resolve, sep } from "node:path";
 
 const isInside = (target: string, root: string): boolean =>
@@ -15,6 +16,14 @@ export function safePath(input: string, base = process.cwd()): string {
   const extra = process.env["CROSSCHECK_ALLOWED_ROOT"];
   if (extra !== undefined && extra !== "" && isInside(target, resolve(extra))) return target;
   throw new Error(`path is outside the allowed roots (set CROSSCHECK_ALLOWED_ROOT to allow it): ${target}`);
+}
+
+/** The same file by inode, so a symlink or a differently cased name cannot make `--out` overwrite its input. */
+export function isSameFile(a: string, b: string): boolean {
+  if (a === b) return true;
+  if (!existsSync(a) || !existsSync(b)) return false;
+  const [sa, sb] = [statSync(a), statSync(b)];
+  return sa.ino === sb.ino && sa.dev === sb.dev;
 }
 
 export interface DrillArgsInput {
