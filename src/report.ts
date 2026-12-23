@@ -284,7 +284,7 @@ function ranSentence(starts: readonly Of<"RUN_STARTED">[], finishes: readonly Of
 }
 
 /** Pull requests nobody merged whose unit is not otherwise over: they wait for a person. */
-function openPullRequests(events: readonly LedgerEvent[], endings: ReadonlyMap<string, Ending>): Of<"PR_OPENED">[] {
+export function openPullRequests(events: readonly LedgerEvent[], endings: ReadonlyMap<string, Ending>): Of<"PR_OPENED">[] {
   const merged = new Set(events.flatMap((e) => (e.type === "MERGED" ? [e.pr] : [])));
   const latest = new Map<number, Of<"PR_OPENED">>();
   for (const e of events) if (e.type === "PR_OPENED") latest.set(e.number, e);
@@ -371,6 +371,47 @@ function wentWrongLines(endings: ReadonlyMap<string, Ending>, fallbacks: number,
     lines.push("- " + plural(unfinishedRuns, "run", "runs") + " started but never finished, so the crew probably crashed or was stopped.");
   }
   return lines;
+}
+
+export interface MorningFacts {
+  endings: Map<string, Ending>;
+  counts: Record<EndKind, number>;
+  breaches: string[];
+  /** What waits for a person, as markdown lines: the breaches, then the escalations and open pull requests. */
+  needs: string[];
+  /** The one-paragraph summary both reports open with. */
+  headline: string;
+  wentWrong: string[];
+  notChecked: string[];
+}
+
+/** What a person reads first, from the ledger alone; the markdown and the HTML report both say exactly this. */
+export function morningFacts(events: readonly LedgerEvent[]): MorningFacts {
+  const starts = events.filter((e): e is Of<"RUN_STARTED"> => e.type === "RUN_STARTED");
+  const finishes = events.filter((e): e is Of<"RUN_FINISHED"> => e.type === "RUN_FINISHED");
+  const fallbacks = events.filter((e) => e.type === "PROVIDER_FALLBACK").length;
+  const { units: stubUnits } = findStubs(events);
+  const seeded = seededUnits(events);
+  const tag = (unitId: string): string =>
+    `${stubUnits.has(unitId) ? " (stub)" : ""}${seeded.has(unitId) ? ` (${SEEDED_LABEL})` : ""}`;
+  const breaches = distinctBreaches(events, stubUnits);
+  const endings = unitEndings(events);
+  const counts = countEndings(endings);
+  const needs = [...breaches.map((b) => "**Breach found:** " + b), ...needsYouLines(events, endings, tag)];
+  const headline = [
+    countsSentence(counts, endings.size),
+    needs.length === 0 ? "Nothing needs you." : plural(needs.length, "item needs", "items need") + " you.",
+    ranSentence(starts, finishes),
+  ].join(" ");
+  return {
+    endings,
+    counts,
+    breaches,
+    needs,
+    headline,
+    wentWrong: wentWrongLines(endings, fallbacks, starts.length - finishes.length),
+    notChecked: notCheckedLines(endings),
+  };
 }
 
 /** Merged pull requests told apart by kind: the certificate says it, else the PR that was opened. */
@@ -498,18 +539,8 @@ export function renderMorningReport(dbPath: string): string {
       : `BROKEN at seq ${chain.brokenAt} (${chain.reason}) after ${chain.checked} valid events`;
 
     // What a person reads first: where the night ended, what waits for them, what failed, what was delivered.
-    const endings = unitEndings(events);
-    const needs = [
-      ...breaches.map((b) => "**Breach found:** " + b),
-      ...needsYouLines(events, endings, tag),
-    ];
-    const headline = [
-      countsSentence(countEndings(endings), endings.size),
-      needs.length === 0 ? "Nothing needs you." : plural(needs.length, "item needs", "items need") + " you.",
-      ranSentence(starts, finishes),
-    ].join(" ");
+    const { endings, needs, headline, wentWrong, notChecked } = morningFacts(events);
     const crew = collectCrew(events);
-    const wentWrong = wentWrongLines(endings, fallbacks.length, starts.length - finishes.length);
 
     const out: string[] = ["# CrossCheck Morning Report", ""];
     if (stubRuns.size > 0) {
@@ -525,7 +556,6 @@ export function renderMorningReport(dbPath: string): string {
     out.push(headline, "");
     section("Needs you", bullets(needs, "Nothing needs you."));
     section("What went wrong", wentWrong.length > 0 ? wentWrong : ["Nothing went wrong."]);
-    const notChecked = notCheckedLines(endings);
     if (notChecked.length > 0) section("Not checked", notChecked);
     section("What the crew delivered", deliveredLines(events, endings, crew));
     out.push("## Details", "");

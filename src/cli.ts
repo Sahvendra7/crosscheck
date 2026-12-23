@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 import { spawn, type ChildProcess } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { parseArgs } from "node:util";
 import { setTimeout as sleep } from "node:timers/promises";
-import { buildDrillArgs, safePath } from "./cli-args.js";
+import { buildDrillArgs, isSameFile, safePath } from "./cli-args.js";
 import { realDoctorFs, runDoctorCommand } from "./doctor.js";
 import { agentAtWork, checkResume, ledgerLength, snapshotKill } from "./drill.js";
 import { runEvalCommand } from "./eval.js";
@@ -23,6 +23,7 @@ import { renderMorningReport } from "./report.js";
 import { createReviewerFromEnv, createStubReviewer } from "./reviewer.js";
 import { runCrew } from "./run.js";
 import { loadOverrides, seedChildren } from "./seed-children.js";
+import { runSonarExport } from "./sonar-external.js";
 import { openState } from "./state.js";
 import {
   createStubGate,
@@ -44,6 +45,7 @@ import {
 import { bundledTarget, loadTarget, type Target } from "./target.js";
 import { createHeartbeat, createTimelinePrinter, renderTimeline, type Heartbeat } from "./timeline.js";
 import { verifyExport, verifyRun } from "./verify.js";
+import { runWorkflowEvalCommand } from "./workflow-eval.js";
 import {
   DEFAULT_REPO_DIR,
   createCrewGate,
@@ -82,10 +84,16 @@ const USAGE = `crosscheck <command>
   log    (--db <file> | --ledger <ledger.jsonl>) (exactly one; the run's timeline, then the entry count and head hash)
   export --db <file> --out <ledger.jsonl>
          (writes every ledger entry as one JSON line; refuses a broken chain; prints the entry count and head hash)
+  export-sonar-issues <ledger.db | ledger.jsonl | probe evidence.json> --out <file> [--spec <openapi.json>]
+         (the run's distinct access-control breaches as SonarQube Cloud Generic Issue Data, for sonar.externalIssuesReportPaths;
+          stub runs are left out; routes come from --spec, default the bundled fixtures/umami/openapi.json)
   report --db <file> [--html <file>] [--target <file>]
          (markdown to stdout; --html also writes a self-contained HTML report)
   eval   [--json <file>] [--md <file>] [--policy <file>]
          (offline oracle scorecard on the bundled fixtures: no network or credentials; exit 1 on any mismatch)
+  eval   --workflow [--json <file>] [--md <file>]
+         (offline eval of the unit workflow on adversarial PR diffs, with a model stand-in that approves everything;
+          exit 1 on any mismatch; cannot be combined with --policy)
 `;
 
 const OPTIONS = {
@@ -118,6 +126,7 @@ const OPTIONS = {
   json: { type: "string" },
   html: { type: "string" },
   md: { type: "string" },
+  workflow: { type: "boolean" },
 } as const;
 
 type Values = ReturnType<typeof parse>["values"];
@@ -352,6 +361,16 @@ async function run(values: Values): Promise<number> {
   }
 }
 
+/** Parsed apart from the other commands: it takes one positional argument. */
+function exportSonarIssues(argv: string[]): number {
+  const { values, positionals } = parseArgs({
+    args: argv,
+    options: { out: { type: "string" }, spec: { type: "string" } },
+    allowPositionals: true,
+  });
+  return runSonarExport({ paths: positionals, out: values.out, spec: values.spec, log: (text) => console.log(text) });
+}
+
 /** Parsed apart from the other commands: here `--json` is a switch, not a file. */
 function doctor(argv: string[]): Promise<number> {
   const { values } = parseArgs({
@@ -422,6 +441,14 @@ function evaluate(values: Values): Promise<number> {
   const policyPath = path("policy");
   const jsonPath = path("json");
   const mdPath = path("md");
+  if (values.workflow === true) {
+    if (policyPath !== undefined) throw new Error("--workflow cannot be combined with --policy");
+    return runWorkflowEvalCommand({
+      ...(jsonPath !== undefined ? { jsonPath } : {}),
+      ...(mdPath !== undefined ? { mdPath } : {}),
+      log: (text) => console.log(text),
+    });
+  }
   return runEvalCommand({
     ...(policyPath !== undefined ? { policyPath } : {}),
     ...(jsonPath !== undefined ? { jsonPath } : {}),
@@ -460,14 +487,6 @@ function verify(values: Values): number {
       : verifyExport(existingPath(need(values, "ledger"), "ledger file"));
   console.log(JSON.stringify(result, null, 2));
   return result.ok ? 0 : 1;
-}
-
-/** The same file by inode, so a symlink or a differently cased name cannot make `--out` overwrite the db. */
-function isSameFile(a: string, b: string): boolean {
-  if (a === b) return true;
-  if (!existsSync(a) || !existsSync(b)) return false;
-  const [sa, sb] = [statSync(a), statSync(b)];
-  return sa.ino === sb.ino && sa.dev === sb.dev;
 }
 
 function exportCommand(values: Values): number {
@@ -539,6 +558,7 @@ async function main(argv: string[]): Promise<number> {
     return command === undefined ? 1 : 0;
   }
   if (command === "doctor") return doctor(rest);
+  if (command === "export-sonar-issues") return exportSonarIssues(rest);
   const { values } = parse(rest);
   switch (command) {
     case "survey":

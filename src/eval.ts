@@ -488,16 +488,18 @@ export interface EvalCommandOptions {
   log: (text: string) => void;
 }
 
+/** Writes a report file, creating its parent folders. */
+export function writeReportFile(path: string, text: string): void {
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, text);
+}
+
 /** Prints the scorecard, writes the files asked for, and returns the exit code: 0 only if all match. */
 export async function runEvalCommand({ jsonPath, mdPath, log, ...opts }: EvalCommandOptions): Promise<number> {
   const card = await runEval(opts);
   const markdown = renderEvalMarkdown(card);
   log(markdown.trimEnd());
-  const write = (path: string, text: string): void => {
-    mkdirSync(dirname(path), { recursive: true });
-    writeFileSync(path, text);
-  };
-  if (jsonPath !== undefined) write(jsonPath, `${JSON.stringify(card, null, 2)}\n`);
-  if (mdPath !== undefined) write(mdPath, markdown);
+  if (jsonPath !== undefined) writeReportFile(jsonPath, `${JSON.stringify(card, null, 2)}\n`);
+  if (mdPath !== undefined) writeReportFile(mdPath, markdown);
   return card.failed.length === 0 ? 0 : 1;
 }
