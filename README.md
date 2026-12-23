@@ -10,11 +10,13 @@ Changing one ID in a web address should never open someone else's records. Most 
 
 | On a fork of Umami, a real analytics app | Result |
 |---|---|
-| Pull requests written by Tirion and merged | **189**, each after Sonar passed that exact commit |
-| Longest nights alone | **8 h 07 m** and **6 h 35 m**, no crash in either |
+| Pull requests written by Tirion and merged | **287**, each after Sonar passed that exact commit |
+| Latest night | **98 merged in 9 h 42 m**, 2 failed, 31 still queued at the stop time: [morning report](./runs/overnight-4-2026-12-22/morning-report.md) |
+| Longest nights alone | **9 h 42 m** and **8 h 07 m**, no crash in either |
 | Work repeated after a crash or restart | **0** duplicate pull requests or merges |
 | Real past Umami bug put back | **found**, then fixed by Tirion in 29 seconds |
 | New holes found in today's Umami | **0**: the gap was missing tests, not a live leak |
+| CrossCheck's own checks | **1,207** tests, **94.5%** Sonar coverage, **18/18** oracle evals, **7/7** workflow evals |
 | Our worst mistake | the crew merged **20 tests too weak to catch the bug**. We found it, fixed the cause and [published it](#what-broke--what-crosscheck-refused-to-touch) |
 
 ---
@@ -86,6 +88,8 @@ Each unit runs as its own Omega workflow (`src/unit-workflow.ts`), checkpointed 
 - Every handover is a `HANDOFF` event in the ledger. Code decides everything except the Reviewer's opinion, and **the Reviewer can only hold a PR**: it cannot merge, or overrule a red gate or a failed test.
 - After a crash the unit continues from its last finished step (`WORKFLOW_RESUMED` lists the steps it did not repeat). `verify` fails a run that merged without the Reviewer's approval of that exact commit.
 - Replayed on 20 weak tests we had merged and 105 sabotaged copies, the Reviewer now holds all of them and none of 48 others ([results and limits](./runs/benchmarks/2026-12-22-reviewer-replay/)).
+- The Reviewer agent has two Omega `GuardrailCheck`s: one stops a diff that tries to give it instructions, one rejects a malformed answer. Sonar's security, reliability, maintainability and hotspot ratings are recorded in the ledger with every verdict. Both were live in Shift 4.
+- `crosscheck eval --workflow` runs that same workflow through Omega's `WorkflowEvalRunner` against planted bad diffs ([result](./runs/workflow-eval.json)).
 - The workflow and the Reviewer were added on 2026-12-21/22. Runs published before that used the same gates and ledger, without them.
 
 ### Unplug Any Sponsor (Nothing Is Bolted On)
@@ -119,7 +123,7 @@ Umami `f8b51b1d8` and `cd130e47c` fixed users downgraded to `view-only` who coul
 
 ### A third question: does leaving the team end the access?
 
-The newest identity, `ex-member`, is a team manager who logs in and is then removed. Their login still works, so only a fresh membership check stops them. Today's Umami refused them on all **116** routes we could probe. The crew can now write tests that pin this.
+The newest identity, `ex-member`, is a team manager who logs in and is then removed. Their login still works, so only a fresh membership check stops them. Today's Umami refused them on all **116** routes we could probe. In Shift 4 the crew merged 98 tests that pin this.
 
 ---
 
@@ -131,8 +135,9 @@ The newest identity, `ex-member`, is a team manager who logs in and is then remo
 | [Shift 2](./runs/overnight-2-2026-12-20/), 20 Dec | 8 h 07 m | 68 | 6 jobs failed before a pull request; 1 conflicted, later redone |
 | [Shift 3](./runs/overnight-3-2026-12-22/), 22 Dec | 5 h 13 m | 39 | First night with a checkpointed Omega workflow per job and the Reviewer; 18 of its tests were too weak |
 | [Reruns](./runs/swap-rerun-2026-12-22/), 22 Dec | 2 h 38 m | 27 | Corrected tests merged next to the weak ones |
+| [Shift 4](./runs/overnight-4-2026-12-22/), 22–23 Dec | 9 h 42 m | 98 | All tests for the `ex-member` identity. We stopped it once, 21 minutes in, to change the model order; 2 jobs failed and 31 were not started |
 
-Requeues, trials, the local-model run and the Sonar red-to-green proof make up the rest of the 189: [every run, with times and ledger checks](./docs/RUNS.md).
+Requeues, trials, the local-model run and the Sonar red-to-green proof make up the rest of the 287: [every run, with times and ledger checks](./docs/RUNS.md).
 
 ---
 
@@ -158,6 +163,9 @@ npm ci && npm run build && npm test && npm run typecheck
 
 # 1. Deterministic offline oracle evaluation suite (18/18, zero API keys)
 node dist/cli.js eval
+
+#    The Reviewer workflow against planted bad diffs, through Omega's WorkflowEvalRunner
+node dist/cli.js eval --workflow
 
 # 2. Offline pull-the-plug (SIGKILL) crash-resume drill (zero API keys)
 mkdir -p .crosscheck/judge-drill
@@ -190,6 +198,7 @@ node dist/cli.js verify --ledger runs/overnight-2-2026-12-20/ledger.jsonl
 | `runs/trial-c-2026-12-22/` | 74 | `5e24376c…e5795` |
 | `runs/swap-rerun-2026-12-22/` | 644 | `3094c5ee…e9ad1` |
 | `runs/swap-redo-2026-12-22/` | 52 | `49551c5c…7b6e6` |
+| `runs/overnight-4-2026-12-22/` (`run.jsonl`) | 2,370 | `717ea766…1cb28` |
 
 Any edited, reordered or removed event in the middle breaks the chain. Cutting events off the *end* does not, which is why the counts and head hashes are listed here. The ledgers are published exactly as exported; in the 2026-12-22 `run.log` files the home folder path is shortened to `~/`.
 
