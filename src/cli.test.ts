@@ -377,4 +377,59 @@ describe("crosscheck survey --only", () => {
     expect(all.lines).toContain("units: 134 queued, 0 already queued, 13 escalated");
     expect(all.lines.join("\n")).not.toContain("skipped");
   });
+
+  describe("eval --workflow", () => {
+    it("runs the workflow eval, writes --json and --md, and exits 0", async () => {
+      const json = join(dir, "out", "wf.json");
+      const md = join(dir, "out", "wf.md");
+      const res = await cli("eval", "--workflow", "--json", json, "--md", md);
+      expect(res.code).toBe(0);
+      expect(res.lines.join("\n")).toContain("7/7 cases as expected, 0 fail.");
+      expect(JSON.parse(readFileSync(json, "utf8"))).toMatchObject({ total: 7, failed: 0 });
+      expect(readFileSync(md, "utf8")).toContain("# CrossCheck unit workflow eval");
+    });
+
+    it("refuses --workflow with --policy", async () => {
+      const res = await cli("eval", "--workflow", "--policy", join(dir, "p.json"));
+      expect(res).toEqual({ code: 1, lines: ["--workflow cannot be combined with --policy"] });
+    });
+  });
+
+  describe("export-sonar-issues", () => {
+    const evidence = () => {
+      const path = join(dir, "probe.json");
+      const probe = {
+        rule: "GET /api/websites/{websiteId}/segments/{segmentId}",
+        identity: "hostile-swap",
+        status: 200,
+        verdict: "breach",
+        reason: "victim_data_returned",
+      };
+      writeFileSync(path, JSON.stringify({ total: 1, counts: {}, probes: [probe], unprobed: [] }));
+      return path;
+    };
+
+    it("writes the report for one positional path and prints the counts", async () => {
+      const out = join(dir, "sub", "sonar.json");
+      const res = await cli("export-sonar-issues", evidence(), "--out", out);
+      expect(res).toEqual({ code: 0, lines: [`wrote 1 issue(s) and 1 rule(s) to ${out}`] });
+      const report = JSON.parse(readFileSync(out, "utf8")) as { issues: { primaryLocation: { filePath: string } }[] };
+      expect(report.issues[0]?.primaryLocation.filePath).toBe(
+        "src/app/api/websites/[websiteId]/segments/[segmentId]/route.ts",
+      );
+    });
+
+    it("refuses a missing path, a missing --out and an --out that is the input", async () => {
+      const input = evidence();
+      expect(await cli("export-sonar-issues", "--out", join(dir, "o.json"))).toEqual({
+        code: 1,
+        lines: ["export-sonar-issues needs exactly one <path>"],
+      });
+      expect(await cli("export-sonar-issues", input)).toEqual({ code: 1, lines: ["missing --out"] });
+      expect(await cli("export-sonar-issues", input, "--out", input)).toEqual({
+        code: 1,
+        lines: ["--out must not be the input file"],
+      });
+    });
+  });
 });
