@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { LedgerEvent } from "./ledger.js";
-import { hourBuckets, renderHourChart } from "./report-chart.js";
+import { CHART_STYLE, hourBuckets, renderHourChart } from "./report-chart.js";
 
 /** A time in January 2026, UTC, as the ledger writes it. */
 const t = (day: number, hour: number, minute = 0): string => new Date(Date.UTC(2026, 0, day, hour, minute)).toISOString();
@@ -9,6 +9,7 @@ const merged = (at: string, n = 1): LedgerEvent => ({ type: "MERGED", at, unitId
 const failed = (at: string): LedgerEvent => ({ type: "UNIT_FAILED", at, unitId: "u9", reason: "r" });
 const fallback = (at: string): LedgerEvent => ({ type: "PROVIDER_FALLBACK", at, unitId: "u8", from: "a", to: "b", reason: "r" });
 const queued = (at: string): LedgerEvent => ({ type: "UNIT_QUEUED", at, unitId: "u7" });
+const started = (at: string): LedgerEvent => ({ type: "RUN_STARTED", at, runId: "r1" });
 
 describe("hourBuckets", () => {
   it("counts merges, failures and fallbacks per UTC hour and keeps a quiet hour in between", () => {
@@ -26,6 +27,28 @@ describe("hourBuckets", () => {
       [0, 0, 1],
     ]);
     expect(buckets?.items.map((b) => new Date(b.start).toISOString())).toEqual([t(1, 2), t(1, 3), t(1, 4)]);
+  });
+
+  it("starts at the first run start, not at the hours the jobs sat queued", () => {
+    const buckets = hourBuckets([queued(t(1, 0)), started(t(1, 3)), merged(t(1, 4, 5))]);
+    expect(buckets?.items.map((b) => new Date(b.start).toISOString())).toEqual([t(1, 3), t(1, 4)]);
+    expect(buckets?.items[1]?.merges).toBe(1);
+  });
+
+  it("starts earlier than the run start for a merge, failure or fallback recorded before it", () => {
+    const buckets = hourBuckets([queued(t(1, 0)), failed(t(1, 2)), started(t(1, 4)), merged(t(1, 4, 5))]);
+    expect(buckets?.items.map((b) => new Date(b.start).toISOString())).toEqual([t(1, 2), t(1, 3), t(1, 4)]);
+    expect(buckets?.items[0]?.failures).toBe(1);
+    const fallbackFirst = hourBuckets([fallback(t(1, 1)), started(t(1, 2))]);
+    expect(fallbackFirst?.items[0]?.fallbacks).toBe(1);
+  });
+
+  it("ignores a run start without a readable time and keeps the first event when there is no anchor", () => {
+    const unreadable = hourBuckets([queued(t(1, 0)), started("nope"), merged(t(1, 2))]);
+    expect(unreadable?.items[0]?.start).toBe(Date.UTC(2026, 0, 1, 2));
+    const none = hourBuckets([queued(t(1, 0)), queued(t(1, 2))]);
+    expect(none?.items).toHaveLength(3);
+    expect(none?.items[0]?.start).toBe(Date.UTC(2026, 0, 1, 0));
   });
 
   it("widens the bucket to whole hours when the run spans more than 48 hours", () => {
@@ -86,6 +109,15 @@ describe("renderHourChart", () => {
     const failuresBottom = Number(failures?.[2]) + Number(failures?.[3]);
     expect(mergesTop - failuresBottom).toBeGreaterThanOrEqual(2);
     expect(html).not.toMatch(/<text[^>]*fill="#(2a78d6|d03b3b|eda100)"/);
+  });
+
+  it("lets the SVG grow with its box up to 1.7 times its natural width and never below it", () => {
+    const html = renderHourChart(events);
+    const [, width] = /<svg viewBox="0 0 (\d+) \d+" width="(\d+)"/.exec(html)?.slice(1) ?? [];
+    expect(Number(width)).toBeGreaterThan(0);
+    expect(html).toContain(`style="min-width:${width}px;max-width:${Number((Number(width) * 1.7).toFixed(2))}px"`);
+    expect(CHART_STYLE).toContain(".chart svg { display: block; width: 100%; height: auto; }");
+    expect(CHART_STYLE.split("@media print")[1]).toContain(".chart svg { min-width: 0 !important; max-width: 100% !important; }");
   });
 
   it("has a legend with swatches and words and a table of the same numbers", () => {

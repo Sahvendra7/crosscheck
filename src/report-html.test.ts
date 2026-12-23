@@ -570,6 +570,15 @@ describe("renderHtmlReport", () => {
     });
   });
 
+  it("wraps list items, paragraphs and code anywhere outside tables so the page never scrolls sideways", () => {
+    const html = seed(fixture);
+    expect(html).toContain("li, p, code { overflow-wrap: anywhere; }");
+    expect(html).toContain("td code, th code { overflow-wrap: inherit; }");
+    expect(html).toContain(".scroll { overflow-x: auto; }");
+    expect(html).toContain("font-size: clamp(1.5rem, 3.4vw, 2.1rem)");
+    expect(html).toContain("repeat(5, 1fr)");
+  });
+
   describe("the hour chart in the page", () => {
     it("draws the fixture's hours and the same numbers as a table", () => {
       const html = sectionOf(seed(fixture), "Hour by hour");

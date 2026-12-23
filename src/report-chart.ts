@@ -36,6 +36,8 @@ const SLOT = 28;
 const BAR = 24;
 const GAP = 2;
 const MIN_WIDTH = 240;
+/** How far past its natural width the SVG may grow with its box. */
+const MAX_GROWTH = 1.7;
 
 export interface Bucket {
   /** Start of the bucket, in ms since the epoch, on a UTC hour. */
@@ -57,7 +59,7 @@ const SWATCH_CSS = SERIES.map((s) => `.swatch.${s.key} { background: ${s.color};
 
 /** The CSS that colours the legend swatches and keeps the chart together when printed. */
 export const CHART_STYLE = `
-.chart svg { display: block; }
+.chart svg { display: block; width: 100%; height: auto; }
 .legend { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; list-style: none; margin: .5rem 0; padding: 0; }
 .legend li { display: flex; align-items: center; gap: .4rem; }
 .swatch { display: inline-block; width: .9rem; height: .9rem; border-radius: 2px; }
@@ -66,7 +68,7 @@ details { margin: .75rem 0; }
 summary { cursor: pointer; font-weight: 600; }
 @media print {
   .chart { overflow: visible; break-inside: avoid; }
-  .chart svg { max-width: 100%; height: auto; }
+  .chart svg { min-width: 0 !important; max-width: 100% !important; }
 }`;
 
 function hourOf(at: string): number | undefined {
@@ -77,29 +79,37 @@ function hourOf(at: string): number | undefined {
 interface Stamped {
   hour: number;
   series: SeriesKey | undefined;
+  started: boolean;
 }
 
 function stampedEvents(events: readonly LedgerEvent[]): Stamped[] {
   return events.flatMap((e) => {
     const hour = hourOf(e.at);
-    return hour === undefined ? [] : [{ hour, series: SERIES_OF.get(e.type) }];
+    return hour === undefined ? [] : [{ hour, series: SERIES_OF.get(e.type), started: e.type === "RUN_STARTED" }];
   });
+}
+
+/** The earliest hour of a run start or a counted event; of any event when there is neither. */
+function firstHour(stamped: Stamped[]): number {
+  const anchors = stamped.filter((s) => s.started || s.series !== undefined);
+  return (anchors.length > 0 ? anchors : stamped).reduce((min, s) => Math.min(min, s.hour), Infinity);
 }
 
 function emptyBucket(hour: number): Bucket {
   return { start: hour * HOUR_MS, merges: 0, failures: 0, fallbacks: 0 };
 }
 
-/** One bucket per hour from the first to the last event with a readable time; none when no event has one. */
+/**
+ * One bucket per hour from the start of the run to the last event with a readable time; none when no event has one.
+ * The start is the earlier of the first RUN_STARTED and the first merge, failure or fallback, so the hours the jobs
+ * sat queued are left out; with neither it is the first event with a readable time.
+ */
 export function hourBuckets(events: readonly LedgerEvent[]): Buckets | undefined {
   const stamped = stampedEvents(events);
   if (stamped.length === 0) return undefined;
-  let first = stamped[0]?.hour ?? 0;
+  const first = firstHour(stamped);
   let last = first;
-  for (const { hour } of stamped) {
-    first = Math.min(first, hour);
-    last = Math.max(last, hour);
-  }
+  for (const { hour } of stamped) last = Math.max(last, hour);
   const span = last - first + 1;
   const hours = Math.max(1, Math.ceil(span / MAX_BARS));
   const items = Array.from({ length: Math.ceil(span / hours) }, (_, i) => emptyBucket(first + i * hours));
@@ -219,7 +229,8 @@ function svgOf(b: Buckets): string {
   };
   const body = [...gridLines(ticks, g), ...axisLines(g), ...barParts(b.items, g)];
   const label = describe(b);
-  return `<svg viewBox="0 0 ${g.width} ${g.height}" width="${g.width}" height="${g.height}" role="img" aria-label="${label}">\n${body.join("\n")}\n</svg>`;
+  const style = `min-width:${g.width}px;max-width:${round(g.width * MAX_GROWTH)}px`;
+  return `<svg viewBox="0 0 ${g.width} ${g.height}" width="${g.width}" height="${g.height}" style="${style}" role="img" aria-label="${label}">\n${body.join("\n")}\n</svg>`;
 }
 
 function legend(): string {
