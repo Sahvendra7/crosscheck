@@ -2,7 +2,7 @@
   "ok": true,
   "chain": {
     "ok": true,
-    "checked": 4352
+    "checked": 6722
   },
   "duplicatePrs": [],
   "duplicateMerges": [],
@@ -117,12 +117,22 @@
       "prompts": 2,
       "fallbacks": 3,
       "escalations": 0
+    },
+    {
+      "id": "overnight-4-2026-12-22",
+      "label": "Shift #4",
+      "events": 2370,
+      "merged": 98,
+      "lessons": 100,
+      "prompts": 100,
+      "fallbacks": 3,
+      "escalations": 0
     }
   ],
-  "prsMerged": 189,
+  "prsMerged": 287,
   "prsHeldOpen": 0,
-  "fallbacks": 66,
+  "fallbacks": 69,
   "escalationsToClaude": 19,
-  "omegaLessons": 223,
-  "omegaPromptsInjected": 230
+  "omegaLessons": 323,
+  "omegaPromptsInjected": 330
 }
