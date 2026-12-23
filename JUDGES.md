@@ -4,7 +4,7 @@
 
 **Sponsor Quick-Jump:**
 - **Sonar Judges (25 pts + Tie-Breaker):** Jump to [Criterion 1](#criterion-1-tirion--sonarqube-25-pts--sonar), [Merge Acceptance Contract](#2-fail-closed-merge-acceptance-contract-7-conditions), [`runs/sonar-red-to-green/`](./runs/sonar-red-to-green/), and [`runs/build-sessions/`](./runs/build-sessions/).
-- **Future AGI Judges (25 pts + Tie-Breaker):** Jump to [Criterion 2](#criterion-2-omega-25-pts--future-agi), the [60-Second `SIGKILL` Drill](#a-automated-pull-the-plug-sigkill-crash-resume-drill), and [Unplug Any Sponsor](#3-unplug-any-sponsor-proof-why-none-are-bolted-on).
+- **Future AGI Judges (25 pts + Tie-Breaker):** Jump to [Criterion 2](#criterion-2-omega-25-pts--future-agi), the [60-Second `SIGKILL` Drill](#b-automated-pull-the-plug-sigkill-crash-resume-drill), and [Unplug Any Sponsor](#3-unplug-any-sponsor-proof-why-none-are-bolted-on).
 - **WeMakeDevs Judges (20 pts Real-Team + Best Morning Report):** Jump to [Criterion 4](#criterion-4-would-a-real-team-leave-this-running-20-pts--wemakedevs), [`runs/benchmarks/2026-12-19-a6c909f3/`](./runs/benchmarks/2026-12-19-a6c909f3/), [`docs/EVALS.md`](./docs/EVALS.md), and the latest [morning report](./runs/overnight-4-2026-12-22/morning-report.md) ([HTML](./runs/overnight-4-2026-12-22/morning-report.html)).
 
 CrossCheck is an autonomous overnight **cross-tenant authorization (BOLA/IDOR) verification and regression-test crew**. Across Night Shift 2026 submissions, it targets OWASP API1 / cross-user object authorization — closing a measured **65 / 147 (44%)** hostile-denial test gap on a real production analytics codebase (Umami) across **287 verified merged PRs** (`#6`–`#309`, **0 open PRs**, **0 held**, **0 uncertified merges**).
@@ -57,7 +57,7 @@ To read that night as a plain timeline, one line per event with its own UTC time
 ```bash
 node dist/cli.js log --ledger runs/overnight-2-2026-12-20/ledger.jsonl
 ```
-Head hashes for all thirteen ledgers are in the [README](./README.md#verify-the-real-overnight-runs-from-the-raw-ledgers).
+Head hashes for all thirteen ledgers are in [docs/VERIFY.md](./docs/VERIFY.md#all-thirteen-ledgers).
 
 ---
 
