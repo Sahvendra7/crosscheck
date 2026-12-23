@@ -6,7 +6,7 @@ Change one ID in a web address and you should be refused. When you are not, that
 
 CrossCheck is an overnight crew for that gap. It attacks a local copy of your app as five kinds of user. **Tirion** writes the missing test, **SonarQube Cloud** must pass that exact commit, and **Omega** carries the work through crashes.
 
-[Live site](https://sahvendra7.github.io/crosscheck/) · [Judges: start here](./JUDGES.md) · [Last night's report](./runs/overnight-4-2026-12-22/morning-report.md) · [Our worst night](#our-worst-night) · [Limits](#limits)
+[Watch the demo (3 min)](https://youtu.be/283t5LoB-L0) · [Live site](https://sahvendra7.github.io/crosscheck/) · [Judges: start here](./JUDGES.md) · [Last night's report](./runs/overnight-4-2026-12-22/morning-report.md) · [Our worst night](#our-worst-night) · [Limits](#limits)
 
 [![Quality Gate Status](https://sonarcloud.io/api/project_badges/measure?project=Sahvendra7_crosscheck&metric=alert_status)](https://sonarcloud.io/summary/overall?id=Sahvendra7_crosscheck) [![Coverage](https://sonarcloud.io/api/project_badges/measure?project=Sahvendra7_crosscheck&metric=coverage)](https://sonarcloud.io/summary/overall?id=Sahvendra7_crosscheck)
 
