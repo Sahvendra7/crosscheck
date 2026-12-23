@@ -2,7 +2,7 @@
 
 The short version is in the [README](../README.md#the-nights). All times are UTC.
 
-Across three unattended shifts (**6h 35m**, **8h 07m** and **5h 13m**), shorter requeue, trial and redo runs, a `$0` local Ollama ablation, and a live Sonar RED → Tirion fix-up → GREEN proof, CrossCheck merged **189 verified PRs** (`#6`–`#211` on `Sahvendra7/umami`, plus plumbing PRs `#3`–`#5`) with **0 open PRs**, **0 held**, **0 `crosscheck/*` branches**, **0 uncertified merges**, **0 duplicate PRs**, and **0 duplicate merges**:
+Across four unattended shifts (**6h 35m**, **8h 07m**, **5h 13m** and **9h 42m**), shorter requeue, trial and redo runs, a `$0` local Ollama ablation, and a live Sonar RED → Tirion fix-up → GREEN proof, CrossCheck merged **287 verified PRs** (`#6`–`#309` on `Sahvendra7/umami`, plus plumbing PRs `#3`–`#5`) with **0 open PRs**, **0 held**, **0 `crosscheck/*` branches**, **0 uncertified merges**, **0 duplicate PRs**, and **0 duplicate merges**:
 
 | Run / Proof Bundle | Window & Scope | Result & Ledger Verification |
 |---|---|---|
@@ -18,11 +18,12 @@ Across three unattended shifts (**6h 35m**, **8h 07m** and **5h 13m**), shorter 
 | **Trials A and B** ([`runs/trial-2026-12-22/`](../runs/trial-2026-12-22/), [`runs/trial-b-2026-12-22/`](../runs/trial-b-2026-12-22/)) | `2026-12-21T23:21:53Z` → `2026-12-22T00:10:17Z`, then `2026-12-22T00:19:30Z` → `2026-12-22T00:37:51Z` · first live runs of the per-unit Omega workflow and the Reviewer | Trial A **crashed and restarted 5 times** on one queue-lease bug, yet merged 2 PRs with no duplicates; after the fix, Trial B ran without a crash and merged 3. 5 units failed before a PR; `verify` `ok: true` (**173** + **155 events**) |
 | **Shift #3** ([`runs/overnight-3-2026-12-22/`](../runs/overnight-3-2026-12-22/)) | `2026-12-22T00:38:30Z` → `2026-12-22T05:51:05Z` (**5h 13m**, `queue_empty`, `exit 0`, 0 crashes) · 63 parent-swap and view-only units | **39 merged (`#146`–`#184`), each approved by the Reviewer**, 7 already covered, 10 skipped by design, 7 failed before a PR (3× `untrusted_node_modules`, 3× no usable model result, 1× no test added); 14 fallbacks; `verify` `ok: true` (**1,144 events**). **Its 18 parent-swap tests turned out to be weak**: see [What Broke](../README.md#what-broke--what-crosscheck-refused-to-touch) |
 | **Parent-swap rerun** ([`trial-c`](../runs/trial-c-2026-12-22/), [`swap-rerun`](../runs/swap-rerun-2026-12-22/), [`swap-redo`](../runs/swap-redo-2026-12-22/)) | `2026-12-22T06:01:05Z` → `2026-12-22T06:19:23Z`, `2026-12-22T06:19:29Z` → `2026-12-22T08:57:37Z` (**2h 38m**, `queue_empty`), `2026-12-22T08:58:50Z` → `2026-12-22T09:12:06Z` · after fixing the weak tests' cause | **27 corrected tests merged (`#185`–`#211`)**, 0 crashes; `verify` `ok: true` (**74** + **644** + **52 events**) |
+| **Shift #4** ([`runs/overnight-4-2026-12-22/`](../runs/overnight-4-2026-12-22/)) | `2026-12-22T19:43:26Z` → `2026-12-23T05:25:29Z` (**9h 42m**, `stop_at`, `exit 0`, 0 crashes) · 131 `ex-member` units queued. First started at `19:22:27Z` and stopped by us before any merge, to put Claude first and Copilot second | **98 merged (`#212`–`#309`), each approved by the Reviewer**, 2 failed before a PR (1× no usable model result, 1× generated test failed), 31 not started; 3 fallbacks, all before the restart; 1 unit recovered across it; `verify` `ok: true` (**2,370 events**). Tirion estimates its own spend at **$14.62** for 18.5M tokens; Reviewer calls are not in that |
 
 **Combined Verified Totals (every run above):**
-- **189 verified merged PRs** (`#6`–`#211`), **0 open PRs**, **0 held**, **0 uncertified merges**, **0 duplicates**
-- **4,352 SHA-256 ledger events** across the 11 runs with a published ledger below, the Ollama one aside (**4,545** including rehearsal; all `verify` `ok: true`)
-- **223 Omega `FileMemoryStore` lessons** recorded, and earlier lessons recalled into **230 prompts**, across the same runs
-- **66 live provider fallbacks** + **19 Claude escalations**. No crash in any of the three shifts; the 5 crashes in Trial A are listed above
+- **287 verified merged PRs** (`#6`–`#309`), **0 open PRs**, **0 held**, **0 uncertified merges**, **0 duplicates**
+- **6,722 SHA-256 ledger events** across the 12 runs with a published ledger, the Ollama one aside (**6,915** including rehearsal; all `verify` `ok: true`)
+- **323 Omega `FileMemoryStore` lessons** recorded, and earlier lessons recalled into **330 prompts**, across the same runs
+- **69 live provider fallbacks** + **19 Claude escalations**. No crash in any of the four shifts; the 5 crashes in Trial A are listed above
 
 The `report.md` files of Shifts 2 and 3 were rendered again on 22 December in the newer, plainer layout. Their ledgers are unchanged and the first versions are in the git history.

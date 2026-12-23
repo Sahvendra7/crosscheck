@@ -1,0 +1,49 @@
+{
+  "rules": [
+    {
+      "id": "crosscheck-parent-swap",
+      "name": "A child object can be reached through the wrong parent",
+      "description": "A user from another account named their own parent object in the URL and the victim's child object after it, and the route answered with success instead of refusing.",
+      "engineId": "crosscheck",
+      "cleanCodeAttribute": "TRUSTWORTHY",
+      "impacts": [
+        {
+          "softwareQuality": "SECURITY",
+          "severity": "BLOCKER"
+        }
+      ]
+    }
+  ],
+  "issues": [
+    {
+      "ruleId": "crosscheck-parent-swap",
+      "primaryLocation": {
+        "message": "DELETE /api/websites/{websiteId}/segments/{segmentId}: a user from another account got HTTP 200 by swapping in their own website id (victim_mutated)",
+        "filePath": "src/app/api/websites/[websiteId]/segments/[segmentId]/route.ts",
+        "textRange": {
+          "startLine": 1
+        }
+      }
+    },
+    {
+      "ruleId": "crosscheck-parent-swap",
+      "primaryLocation": {
+        "message": "GET /api/websites/{websiteId}/segments/{segmentId}: a user from another account got HTTP 200 by swapping in their own website id (victim_data_returned)",
+        "filePath": "src/app/api/websites/[websiteId]/segments/[segmentId]/route.ts",
+        "textRange": {
+          "startLine": 1
+        }
+      }
+    },
+    {
+      "ruleId": "crosscheck-parent-swap",
+      "primaryLocation": {
+        "message": "POST /api/websites/{websiteId}/segments/{segmentId}: a user from another account got HTTP 200 by swapping in their own website id (victim_mutated)",
+        "filePath": "src/app/api/websites/[websiteId]/segments/[segmentId]/route.ts",
+        "textRange": {
+          "startLine": 1
+        }
+      }
+    }
+  ]
+}
