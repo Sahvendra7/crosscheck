@@ -2,8 +2,15 @@
  * The executive Morning Report as one self-contained HTML file. Everything shown comes from the
  * ledger and from `verifyRun` on that ledger; anything the ledger does not record shows as "—".
  */
-import { openLedger, type LedgerEvent } from "./ledger.js";
+import { readFileSync } from "node:fs";
+import { basename } from "node:path";
+import { openLedger, spendOf, type LedgerEntry, type LedgerEvent } from "./ledger.js";
+import { DASH, escapeHtml, list, plural, section, table, text } from "./html-kit.js";
+import { renderHourChart } from "./report-chart.js";
+import { STYLE } from "./report-style.js";
+import { renderTrustPanel } from "./report-trust.js";
 import {
+  cleanLine,
   collectCovered,
   collectCrew,
   collectFixups,
@@ -11,32 +18,28 @@ import {
   distinctBreaches,
   findStubs,
   ladderOverrides,
+  morningFacts,
   NO_FIXUPS,
+  openPullRequests,
   SEEDED_LABEL,
   seededUnits,
+  type FixupRow,
+  type MorningFacts,
 } from "./report.js";
 import { bundledTarget, type Target } from "./target.js";
+import { traceFilePath } from "./unit-workflow.js";
 import { verifyRun, type VerifyResult } from "./verify.js";
+
+export { escapeHtml } from "./html-kit.js";
 
 type Of<T extends LedgerEvent["type"]> = Extract<LedgerEvent, { type: T }>;
 
-const DASH = "—";
 const MAX_LESSONS = 20;
 const SHORT_SHA = 8;
+const SHORT_HASH = 12;
 
-/** HTML-escapes a value. URL colons become entities, so ledger text never puts a literal URL in the file. */
-export function escapeHtml(value: unknown): string {
-  return String(value)
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;")
-    .replace(/(https?|ftp):/gi, "$1&#58;");
-}
-
-const text = (value: unknown): string =>
-  value === undefined || value === null || value === "" ? DASH : escapeHtml(value);
+const ofType = <T extends LedgerEvent["type"]>(events: readonly LedgerEvent[], type: T): Of<T>[] =>
+  events.filter((e): e is Of<T> => e.type === type);
 
 const isPrNumber = (n: unknown): n is number => typeof n === "number" && Number.isSafeInteger(n) && n > 0;
 const isSha = (sha: unknown): sha is string => typeof sha === "string" && /^[0-9a-f]{4,64}$/i.test(sha);
@@ -62,12 +65,11 @@ function duration(from: string | undefined, to: string | undefined): string {
   return m > 0 ? `${m}m ${s}s` : `${s}s`;
 }
 
-/** `cells` are HTML already; every ledger string in them has been escaped. */
-function table(headers: string[], rows: string[][], empty: string): string {
-  if (rows.length === 0) return `<p class="empty">${empty}</p>`;
-  const head = headers.map((h) => `<th scope="col">${h}</th>`).join("");
-  const body = rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join("")}</tr>`).join("\n");
-  return `<div class="scroll"><table>\n<thead><tr>${head}</tr></thead>\n<tbody>\n${body}\n</tbody>\n</table></div>`;
+/** A line of the markdown report as HTML: escaped first, then its backticks and bold become tags. */
+function markdownLine(line: string): string {
+  return escapeHtml(line.replace(/^- /, ""))
+    .replace(/`([^`]*)`/g, "<code>$1</code>")
+    .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
 }
 
 function verifyFailures(v: VerifyResult): string[] {
@@ -119,199 +121,485 @@ function collectPrs(events: readonly LedgerEvent[]): Map<number, PrRow> {
   return rows;
 }
 
-const STYLE = `
-:root { color-scheme: light; }
-* { box-sizing: border-box; }
-body { margin: 0 auto; max-width: 70rem; padding: 1rem; background: #fff; color: #1a1d21;
-  font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-h1 { font-size: 1.5rem; margin: 0 0 .25rem; }
-h2 { font-size: 1.15rem; margin: 2rem 0 .5rem; border-bottom: 2px solid #d0d4da; padding-bottom: .25rem; }
-a { color: #0b4f9c; }
-code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .9em; }
-.muted, .empty { color: #4a515b; }
-.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: .5rem; margin: 1rem 0; padding: 0; }
-.kpis div { border: 1px solid #d0d4da; border-radius: 6px; padding: .5rem .75rem; }
-.kpis dt { color: #4a515b; font-size: .8rem; }
-.kpis dd { margin: 0; font-size: 1.35rem; font-weight: 600; }
-.badge, .banner { border: 2px solid; border-radius: 6px; padding: .5rem .75rem; font-weight: 600; overflow-wrap: anywhere; }
-.badge.ok { color: #0f5323; background: #e6f4ea; }
-.badge.bad { color: #8a1010; background: #fdeaea; }
-.banner { color: #6b4200; background: #fff4db; }
-.scroll { overflow-x: auto; }
-table { border-collapse: collapse; width: 100%; }
-th, td { border: 1px solid #d0d4da; padding: .35rem .6rem; text-align: left; vertical-align: top; }
-th { background: #f1f3f5; white-space: nowrap; }
-td { min-width: 5rem; overflow-wrap: break-word; }
-@media print {
-  body { max-width: none; padding: 0; font-size: 11px; }
-  .scroll { overflow: visible; }
-  td { min-width: 0; overflow-wrap: anywhere; }
-  tr, .kpis div { break-inside: avoid; }
-  h2 { break-after: avoid; }
-  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-}`;
+interface RunWindow {
+  first: Of<"RUN_STARTED"> | undefined;
+  end: string | undefined;
+  /** HTML. */
+  text: string;
+}
 
-/** Renders the HTML Morning Report for the ledger in `dbPath`. */
-export function renderHtmlReport(dbPath: string, target: Target = bundledTarget()): string {
-  const github = `https://github.com/${target.fork}`;
-  const sonarSummary = `https://sonarcloud.io/summary/new_code?id=${encodeURIComponent(target.sonarProject)}`;
-  const verify = verifyRun(dbPath);
+/** The last run is finished only if a RUN_FINISHED follows its RUN_STARTED in the ledger. */
+function runWindow(events: readonly LedgerEvent[]): RunWindow {
+  const first = ofType(events, "RUN_STARTED")[0];
+  if (!first) return { first, end: undefined, text: DASH };
+  const types = events.map((e) => e.type);
+  const finished = types.lastIndexOf("RUN_FINISHED") > types.lastIndexOf("RUN_STARTED");
+  const end = finished ? ofType(events, "RUN_FINISHED").at(-1)?.at : events.at(-1)?.at;
+  const note = finished ? "" : " (last event; the last run did not finish)";
+  return { first, end, text: `${text(first.at)} → ${text(end)}${note}` };
+}
+
+/** Everything the sections draw on, read from the ledger once. */
+interface Ctx {
+  dbPath: string;
+  target: Target;
+  events: LedgerEvent[];
+  entries: LedgerEntry[];
+  verify: VerifyResult;
+  github: string;
+  sonarSummary: string;
+  stubUnits: ReadonlySet<string>;
+  stubRuns: ReadonlySet<string>;
+  seeded: ReadonlySet<string>;
+  win: RunWindow;
+  doneDetail: Map<string, Record<string, unknown>>;
+  prs: Map<number, PrRow>;
+  fixups: FixupRow[];
+}
+
+function readEntries(dbPath: string): LedgerEntry[] {
   const ledger = openLedger(dbPath);
-  let events: LedgerEvent[];
   try {
-    events = ledger.list().map((e) => e.event);
+    return ledger.list();
   } finally {
     ledger.close();
   }
-  const of = <T extends LedgerEvent["type"]>(type: T): Of<T>[] => events.filter((e): e is Of<T> => e.type === type);
+}
 
+function makeCtx(dbPath: string, target: Target): Ctx {
+  const verify = verifyRun(dbPath);
+  const entries = readEntries(dbPath);
+  const events = entries.map((e) => e.event);
   const stubs = findStubs(events);
-  const isStub = (unitId: string | undefined): boolean => unitId !== undefined && stubs.units.has(unitId);
-  const seeded = seededUnits(events);
-  const unitCell = (unitId: string | undefined): string =>
-    `${text(unitId)}${isStub(unitId) ? " (stub)" : ""}${
-      unitId !== undefined && seeded.has(unitId) ? ` (${SEEDED_LABEL})` : ""
-    }`;
-  const fixups = collectFixups(events);
-  const fixupRows = fixups.map((f) => [
-    !isStub(f.unitId) && isPrNumber(f.pr) ? link(`${github}/pull/${f.pr}`, `#${f.pr}`) : `#${text(f.pr)}`,
-    unitCell(f.unitId),
+  return {
+    dbPath,
+    target,
+    events,
+    entries,
+    verify,
+    github: `https://github.com/${target.fork}`,
+    sonarSummary: `https://sonarcloud.io/summary/new_code?id=${encodeURIComponent(target.sonarProject)}`,
+    stubUnits: stubs.units,
+    stubRuns: stubs.runs,
+    seeded: seededUnits(events),
+    win: runWindow(events),
+    doneDetail: new Map(ofType(events, "UNIT_DONE").map((e) => [e.unitId, e.detail ?? {}])),
+    prs: collectPrs(events),
+    fixups: collectFixups(events),
+  };
+}
+
+const isStub = (ctx: Ctx, unitId: string | undefined): boolean => unitId !== undefined && ctx.stubUnits.has(unitId);
+
+function unitCell(ctx: Ctx, unitId: string | undefined): string {
+  const stub = isStub(ctx, unitId) ? " (stub)" : "";
+  const seeded = unitId !== undefined && ctx.seeded.has(unitId) ? ` (${SEEDED_LABEL})` : "";
+  return `${text(unitId)}${stub}${seeded}`;
+}
+
+/** A PR is linked only when it is real: a stub PR does not exist. */
+function prCell(ctx: Ctx, pr: number, unitId: string | undefined): string {
+  return !isStub(ctx, unitId) && isPrNumber(pr) ? link(`${ctx.github}/pull/${pr}`, `#${pr}`) : `#${text(pr)}`;
+}
+
+const heldUnits = (ctx: Ctx): [string, Record<string, unknown>][] =>
+  [...ctx.doneDetail].filter(([, detail]) => detail["held"] === true);
+
+// ---------------------------------------------------------------- header
+
+/** Label and value pairs as a definition list; both are HTML already. */
+function definitions(className: string, pairs: [string, string][]): string {
+  const items = pairs.map(([label, value]) => `<div><dt>${label}</dt><dd>${value}</dd></div>`);
+  return `<dl class="${className}">\n${items.join("\n")}\n</dl>`;
+}
+
+function spendFacts(entries: readonly LedgerEntry[]): { spend: string; tokens: string } {
+  if (!entries.some((e) => e.event.type === "SPEND_RECORDED")) return { spend: DASH, tokens: DASH };
+  const spent = spendOf(entries);
+  const count = (n: number): string => n.toLocaleString("en-US");
+  return {
+    spend: `$${spent.usd.toFixed(2)}, estimated by Tirion`,
+    tokens: `${count(spent.inputTokens)} in / ${count(spent.outputTokens)} out`,
+  };
+}
+
+/** The Omega trace file's event count and base name; the file may be missing, unreadable or malformed. */
+function traceFact(dbPath: string): string {
+  const path = traceFilePath(dbPath);
+  if (path === undefined) return DASH;
+  try {
+    const parsed: unknown = JSON.parse(readFileSync(path, "utf8"));
+    if (!Array.isArray(parsed)) return DASH;
+    return `${plural(parsed.length, "event", "events")} in <code>${escapeHtml(basename(path))}</code>`;
+  } catch {
+    return DASH;
+  }
+}
+
+function headFact(entries: readonly LedgerEntry[]): string {
+  const hash = entries.at(-1)?.hash;
+  if (hash === undefined) return DASH;
+  return `<code title="${escapeHtml(hash)}">${escapeHtml(hash.slice(0, SHORT_HASH))}</code>`;
+}
+
+function factsList(ctx: Ctx): string {
+  const { spend, tokens } = spendFacts(ctx.entries);
+  const facts: [string, string][] = [
+    ["Tirion spend", spend],
+    ["Tokens (input / output)", tokens],
+    ["Omega trace events", traceFact(ctx.dbPath)],
+  ];
+  return definitions("facts", facts);
+}
+
+function chainBlock(ctx: Ctx): string {
+  const head = `<p class="muted">SHA-256 chain head: ${headFact(ctx.entries)}</p>`;
+  return `<div class="chain">\n${badge(ctx.verify)}\n${head}\n</div>`;
+}
+
+function headerBlock(ctx: Ctx, facts: MorningFacts): string {
+  const banner =
+    ctx.stubRuns.size > 0
+      ? '<p class="banner">STUB DRILL: Tirion, the prober, GitHub and Sonar were simulated in runs marked stub. Their breaches, PR numbers and SHAs are not real.</p>\n'
+      : "";
+  return [
+    "<header>",
+    `${banner}<p class="eyebrow">CrossCheck Morning Report</p>`,
+    `<h1>${escapeHtml(facts.headline)}</h1>`,
+    `<p class="muted">Run window: ${ctx.win.text}</p>`,
+    factsList(ctx),
+    chainBlock(ctx),
+    "</header>",
+  ].join("\n");
+}
+
+function kpiStrip(ctx: Ctx): string {
+  const { events, verify } = ctx;
+  const hasUnits = events.some((e) => e.type.startsWith("UNIT_"));
+  const hasPrData = hasUnits || ctx.prs.size > 0;
+  const count = (known: boolean, n: number): string => (known ? String(n) : DASH);
+  const kpis: [string, string][] = [
+    ["Total duration", duration(ctx.win.first?.at, ctx.win.end)],
+    ["Units done", count(hasUnits, verify.unitsDone)],
+    ["Units failed", count(hasUnits, verify.unitsFailed)],
+    ["Units held (of done)", count(hasUnits, heldUnits(ctx).length)],
+    ["Breaches found", count(events.some((e) => e.type === "PROBE_RESULT"), distinctBreaches(events, ctx.stubUnits).length)],
+    ["PRs opened", count(hasPrData, new Set(ofType(events, "PR_OPENED").map((e) => e.number)).size)],
+    ["PRs merged", count(hasPrData, new Set(ofType(events, "MERGED").map((e) => e.pr)).size)],
+    ["Sonar fix-ups", count(hasPrData, ctx.fixups.length)],
+    ["Sonar fix-ups passed", count(hasPrData, ctx.fixups.filter((f) => f.passed).length)],
+  ];
+  return definitions("kpis", kpis);
+}
+
+// ---------------------------------------------------------------- needs you, what went wrong, next shift
+
+type Need = (type: string, subject: string, detail: string) => void;
+
+/** Rows for the Needs you table; the same row twice is shown once. */
+function needCollector(): { rows: string[][]; add: Need } {
+  const rows: string[][] = [];
+  const seen = new Set<string>();
+  const add: Need = (type, subject, detail) => {
+    const key = JSON.stringify([type, subject, detail]);
+    if (seen.has(key)) return;
+    seen.add(key);
+    rows.push([type, subject, detail]);
+  };
+  return { rows, add };
+}
+
+/** The last reason each unit gave when it asked for a person. */
+function lastNeedsYou(events: readonly LedgerEvent[]): Map<string, string> {
+  const reasons = new Map<string, string>();
+  for (const e of ofType(events, "NEEDS_YOU")) reasons.set(e.unitId, e.reason);
+  return reasons;
+}
+
+function addUnitNeeds(ctx: Ctx, facts: MorningFacts, add: Need): void {
+  for (const line of facts.breaches) add("Breach found", DASH, markdownLine(line));
+  for (const [unitId, detail] of heldUnits(ctx)) {
+    const reasons = detail["reasons"];
+    add("Held unit", unitCell(ctx, unitId), text(Array.isArray(reasons) ? reasons.join("; ") : reasons));
+  }
+  for (const [unitId, reason] of lastNeedsYou(ctx.events)) add("Escalation", unitCell(ctx, unitId), text(cleanLine(reason, 200)));
+  for (const pr of openPullRequests(ctx.events, facts.endings)) {
+    add("Open pull request", prCell(ctx, pr.number, pr.unitId), `${unitCell(ctx, pr.unitId)} at ${shaCell(pr.headSha)} is open and not merged`);
+  }
+  for (const e of ofType(ctx.events, "ESCALATED_PROVIDER_EXHAUSTED")) {
+    add("Escalation", unitCell(ctx, e.unitId), `all providers exhausted at ${text(e.at)}`);
+  }
+}
+
+function addVerifyNeeds(verify: VerifyResult, add: Need): void {
+  for (const pr of verify.uncertifiedMerges) add("Uncertified merge", escapeHtml(pr), "no ok certificate for the gated head");
+  for (const pr of verify.unreviewedMerges) add("Unreviewed merge", escapeHtml(pr), "no approving review of the gated head");
+  for (const failure of verifyFailures(verify)) add("Verify failure", "ledger", escapeHtml(failure));
+}
+
+/** A red verdict that a fix-up turned green no longer needs anyone. */
+function addSonarNeeds(events: readonly LedgerEvent[], add: Need): void {
+  const fixed = new Set(ofType(events, "SONAR_FIXUP_PASSED").map((e) => JSON.stringify([e.pr, e.fromSha])));
+  for (const g of ofType(events, "GATE_VERDICT")) {
+    if (g.status === "OK" || fixed.has(JSON.stringify([g.pr, g.headSha]))) continue;
+    add("Sonar not OK", `PR #${text(g.pr)}`, `${text(g.status)} at ${shaCell(g.headSha)}`);
+  }
+}
+
+function needsSection(ctx: Ctx, facts: MorningFacts): string {
+  const { rows, add } = needCollector();
+  addUnitNeeds(ctx, facts, add);
+  addVerifyNeeds(ctx.verify, add);
+  addSonarNeeds(ctx.events, add);
+  return section("Needs you", table(["What", "Subject", "Detail"], rows, "Nothing needs you."));
+}
+
+const UNIT_LINE = /^ {2}- (`[^`]*`)/;
+
+/** The went-wrong lines as HTML; a reason the crew has no plain words for is dropped, its unit names stay. */
+function wentWrongItems(lines: readonly string[]): string[] {
+  const items: { head: string; units: string[] }[] = [];
+  for (const line of lines) {
+    const unit = UNIT_LINE.exec(line)?.[1];
+    const last = items.at(-1);
+    if (unit !== undefined && last) last.units.push(unit);
+    else items.push({ head: line, units: [] });
+  }
+  return items.map(({ head, units }) => {
+    const names = units.length === 0 ? "" : ` ${units.map(markdownLine).join(", ")}.`;
+    return `${markdownLine(head)}${names}`;
+  });
+}
+
+function wentWrongSection(facts: MorningFacts): string {
+  const body = [list(wentWrongItems(facts.wentWrong), "Nothing went wrong.")];
+  if (facts.notChecked.length > 0) {
+    body.push("<h3>Not checked</h3>", list(facts.notChecked.map(markdownLine), "None."));
+  }
+  return section("What went wrong", ...body);
+}
+
+/** One sentence on the unfinished jobs; empty when there are none. */
+function nextShiftSentence(ctx: Ctx, facts: MorningFacts): string {
+  const unfinished = [...facts.endings].filter(([, ending]) => ending.kind === "unfinished").map(([unitId]) => unitId);
+  if (unfinished.length === 0) return "";
+  const started = new Set(ofType(ctx.events, "UNIT_STARTED").map((e) => e.unitId));
+  const state = unfinished.some((unitId) => started.has(unitId)) ? "not finished" : "still queued";
+  const stopAt = ofType(ctx.events, "RUN_FINISHED").at(-1)?.reason === "stop_at";
+  const why = stopAt ? ": the run reached its stop time." : ".";
+  const how = stopAt ? "The same run command with a new --stop-at" : "The same run command";
+  const them = unfinished.length === 1 ? "it" : "them";
+  return `${plural(unfinished.length, "job is", "jobs are")} ${state}${why} ${how} continues ${them}.`;
+}
+
+function nextShiftSection(ctx: Ctx, facts: MorningFacts): string {
+  const sentence = nextShiftSentence(ctx, facts);
+  return sentence === "" ? "" : section("Next shift", `<p>${escapeHtml(sentence)}</p>`);
+}
+
+// ---------------------------------------------------------------- pull requests
+
+const RATING_LABELS: [string, string][] = [
+  ["new_security_rating", "Security"],
+  ["new_reliability_rating", "Reliability"],
+  ["new_maintainability_rating", "Maintainability"],
+];
+
+/** A measure as the string Sonar gave; anything else counts as not recorded. */
+function measureOf(measures: Record<string, string>, key: string): string {
+  const value: unknown = measures[key];
+  return typeof value === "string" ? value.trim() : "";
+}
+
+/** Sonar rates 1.0 to 5.0 for A to E; any other value is not shown. */
+function ratingPart(label: string, value: string): string | undefined {
+  const grade = /^([1-5])(?:\.0+)?$/.exec(value)?.[1];
+  return grade === undefined ? undefined : `${label} ${"ABCDE"[Number(grade) - 1]}`;
+}
+
+function hotspotPart(value: string): string | undefined {
+  return /^\d{1,9}$/.test(value) ? `Hotspots ${value}` : undefined;
+}
+
+function coveragePart(value: string): string | undefined {
+  const readable = /^\d{1,3}(?:\.\d{1,4})?$/.test(value) && Number(value) <= 100;
+  return readable ? `Coverage ${value}%` : undefined;
+}
+
+/** The Sonar ratings a PR's gate recorded, only those readable; a dash when there are none. */
+function sonarRatings(measures: Record<string, string> | undefined): string {
+  if (!measures) return DASH;
+  const grades = RATING_LABELS.map(([key, label]) => ratingPart(label, measureOf(measures, key)));
+  const lines = [
+    [...grades, hotspotPart(measureOf(measures, "new_security_hotspots"))],
+    [coveragePart(measureOf(measures, "new_coverage"))],
+  ]
+    .map((parts) => parts.filter((p) => p !== undefined).join(" · "))
+    .filter((line) => line !== "");
+  return lines.length === 0 ? DASH : lines.join("<br>");
+}
+
+function sonarCell(ctx: Ctx, pr: number, row: PrRow, head: string | undefined, unitId: string | undefined): string {
+  if (!row.gate) return DASH;
+  const { status, analyzedSha, headSha } = row.gate;
+  const match = analyzedSha !== "" && analyzedSha === head && headSha === head;
+  const label = text(status);
+  const shown = !isStub(ctx, unitId) && isPrNumber(pr) ? link(`${ctx.sonarSummary}&amp;pullRequest=${pr}`, label) : label;
+  const verdict = match ? "✓ SHA match" : "✗ SHA mismatch";
+  return `${shown} · <span title="analyzed ${text(analyzedSha)}">${verdict}</span>`;
+}
+
+function testCell(test: Of<"TEST_RUN"> | undefined): string {
+  if (!test) return DASH;
+  const added = Array.isArray(test.newTests) ? test.newTests.length : DASH;
+  return `${text(test.verdict)}, ${added} new`;
+}
+
+function certCell(cert: Of<"CERTIFICATE"> | undefined): string {
+  if (!cert) return "missing";
+  return cert.certificate?.ok === true ? "ok" : "not ok";
+}
+
+function prRow(ctx: Ctx, pr: number, row: PrRow, testRuns: ReadonlyMap<string, Of<"TEST_RUN">>): string[] {
+  const unitId = row.merged?.unitId ?? row.cert?.unitId ?? row.opened?.unitId;
+  const head = row.cert?.headSha ?? row.gate?.headSha ?? row.opened?.headSha;
+  const test = unitId === undefined ? undefined : testRuns.get(unitId);
+  const doneKind = unitId === undefined ? undefined : ctx.doneDetail.get(unitId)?.["kind"];
+  return [
+    prCell(ctx, pr, unitId),
+    unitCell(ctx, unitId),
+    text(row.cert?.certificate?.kind ?? doneKind),
+    shaCell(head),
+    testCell(test),
+    certCell(row.cert),
+    sonarCell(ctx, pr, row, head, unitId),
+    sonarRatings(row.gate?.measures),
+    shaCell(row.merged?.mergeSha, isStub(ctx, unitId) ? undefined : ctx.github),
+  ];
+}
+
+function prSection(ctx: Ctx): string {
+  const testRuns = new Map(ofType(ctx.events, "TEST_RUN").map((e) => [e.unitId, e]));
+  const rows = [...ctx.prs].map(([pr, row]) => prRow(ctx, pr, row, testRuns));
+  const headers = ["PR", "Unit", "Kind", "Head SHA", "Test run", "Certificate", "Sonar receipt", "Sonar ratings", "Merge commit"];
+  return section("Pull requests", table(headers, rows, DASH));
+}
+
+// ---------------------------------------------------------------- the other sections
+
+function coveredSection(ctx: Ctx): string {
+  const rows = collectCovered(ctx.events).map((c) => [unitCell(ctx, c.unitId), text(c.spec), text(c.title)]);
+  return section("Already covered", table(["Unit", "Spec", "Test"], rows, "None recorded."));
+}
+
+function fixupSection(ctx: Ctx): string {
+  const rows = ctx.fixups.map((f) => [
+    prCell(ctx, f.pr, f.unitId),
+    unitCell(ctx, f.unitId),
     `${shaCell(f.fromSha)} → ${shaCell(f.headSha)}`,
     text(f.rules.join(", ")),
     text(f.outcome),
   ]);
+  return section("Sonar fix-ups (red → green)", table(["PR", "Unit", "From → head", "Issue rules", "Outcome"], rows, NO_FIXUPS));
+}
 
-  // Run window: the last run is finished only if a RUN_FINISHED follows its RUN_STARTED in the ledger.
-  const first = of("RUN_STARTED")[0];
-  const types = events.map((e) => e.type);
-  const finished = types.lastIndexOf("RUN_FINISHED") > types.lastIndexOf("RUN_STARTED");
-  const end = first ? (finished ? of("RUN_FINISHED").at(-1)?.at : events.at(-1)?.at) : undefined;
-  const window = first
-    ? `${text(first.at)} → ${text(end)}${finished ? "" : " (last event; the last run did not finish)"}`
-    : DASH;
+function reviewSection(ctx: Ctx): string {
+  const rows = collectCrew(ctx.events).reviews.map((r) => [
+    `#${text(r.pr)}`,
+    unitCell(ctx, r.unitId),
+    shaCell(r.headSha, isStub(ctx, r.unitId) ? undefined : ctx.github),
+    text(r.verdict),
+    text(r.reasons.join("; ")),
+  ]);
+  return section("Reviews", table(["PR", "Unit", "Head SHA", "Verdict", "Reasons"], rows, "None recorded."));
+}
 
-  const doneDetail = new Map(of("UNIT_DONE").map((e) => [e.unitId, e.detail ?? {}]));
-  const held = [...doneDetail].filter(([, detail]) => detail["held"] === true);
-  const prs = collectPrs(events);
-  const hasUnits = events.some((e) => e.type.startsWith("UNIT_"));
-  const hasPrData = hasUnits || prs.size > 0;
-  const count = (known: boolean, n: number): string => (known ? String(n) : DASH);
-  const kpis: [string, string][] = [
-    ["Total duration", duration(first?.at, end)],
-    ["Units done", count(hasUnits, verify.unitsDone)],
-    ["Units failed", count(hasUnits, verify.unitsFailed)],
-    ["Units held (of done)", count(hasUnits, held.length)],
-    ["Breaches found", count(of("PROBE_RESULT").length > 0, distinctBreaches(events, stubs.units).length)],
-    ["PRs opened", count(hasPrData, new Set(of("PR_OPENED").map((e) => e.number)).size)],
-    ["PRs merged", count(hasPrData, new Set(of("MERGED").map((e) => e.pr)).size)],
-    ["Sonar fix-ups", count(hasPrData, fixups.length)],
-    ["Sonar fix-ups passed", count(hasPrData, fixups.filter((f) => f.passed).length)],
-  ];
+function crewSection(ctx: Ctx): string {
+  const crew = collectCrew(ctx.events);
+  const rows = crew.resumed.map((r) => [unitCell(ctx, r.unitId), String(r.completedSteps.length), text(r.at)]);
+  return section(
+    "Crew workflows",
+    `<p>Handoffs: ${crew.handoffs} · Resumed workflows: ${crew.resumed.length}</p>`,
+    table(["Unit", "Completed steps kept", "Time"], rows, "None resumed."),
+  );
+}
 
-  const testRuns = new Map(of("TEST_RUN").map((e) => [e.unitId, e]));
-  const prRows = [...prs].map(([pr, row]) => {
-    const unitId = row.merged?.unitId ?? row.cert?.unitId ?? row.opened?.unitId;
-    // A stub PR does not exist, so nothing about it is linked.
-    const real = !isStub(unitId);
-    const head = row.cert?.headSha ?? row.gate?.headSha ?? row.opened?.headSha;
-    const test = unitId === undefined ? undefined : testRuns.get(unitId);
-    const kind = row.cert?.certificate?.kind ?? (unitId === undefined ? undefined : doneDetail.get(unitId)?.["kind"]);
-    let sonar = DASH;
-    if (row.gate) {
-      const { status, analyzedSha, headSha } = row.gate;
-      const match = analyzedSha !== "" && analyzedSha === head && headSha === head;
-      const label = text(status);
-      sonar = `${real && isPrNumber(pr) ? link(`${sonarSummary}&amp;pullRequest=${pr}`, label) : label} · <span title="analyzed ${text(analyzedSha)}">${match ? "✓ SHA match" : "✗ SHA mismatch"}</span>`;
-    }
-    return [
-      real && isPrNumber(pr) ? link(`${github}/pull/${pr}`, `#${pr}`) : `#${text(pr)}`,
-      unitCell(unitId),
-      text(kind),
-      shaCell(head),
-      test ? `${text(test.verdict)}, ${Array.isArray(test.newTests) ? test.newTests.length : DASH} new` : DASH,
-      row.cert ? (row.cert.certificate?.ok === true ? "ok" : "not ok") : "missing",
-      sonar,
-      shaCell(row.merged?.mergeSha, real ? github : undefined),
-    ];
-  });
-
+function tierRows(events: readonly LedgerEvent[]): string[][] {
   const tiers = new Map<string, { profile: string; model: string; units: Set<string>; starts: number }>();
-  for (const e of of("PROVIDER_SESSION")) {
+  for (const e of ofType(events, "PROVIDER_SESSION")) {
     const key = JSON.stringify([e.profile, e.model]);
     const tier = tiers.get(key) ?? { profile: e.profile, model: e.model, units: new Set<string>(), starts: 0 };
     tier.units.add(e.unitId);
     tier.starts++;
     tiers.set(key, tier);
   }
-  const tierRows = [...tiers.values()].map((t) => [text(t.profile), text(t.model), String(t.units.size), String(t.starts)]);
-  const overrideRows = ladderOverrides(events).map((o) => [text(o.runId), text(o.tiers), o.escalate ? "on" : "off"]);
-  const overrides =
-    overrideRows.length === 0 ? [] : ["<h3>Overrides</h3>", table(["Run", "Tiers", "Escalation to Claude"], overrideRows, DASH)];
-  const fallbackRows = of("PROVIDER_FALLBACK").map((e) => [
+  return [...tiers.values()].map((t) => [text(t.profile), text(t.model), String(t.units.size), String(t.starts)]);
+}
+
+function overrideBlock(events: readonly LedgerEvent[]): string[] {
+  const rows = ladderOverrides(events).map((o) => [text(o.runId), text(o.tiers), o.escalate ? "on" : "off"]);
+  return rows.length === 0 ? [] : ["<h3>Overrides</h3>", table(["Run", "Tiers", "Escalation to Claude"], rows, DASH)];
+}
+
+function ladderSection(ctx: Ctx): string {
+  const { events } = ctx;
+  const fallbackRows = ofType(events, "PROVIDER_FALLBACK").map((e) => [
     `${text(e.from)} → ${e.to === null ? "none" : text(e.to)}`,
     text(e.reason),
-    unitCell(e.unitId),
+    unitCell(ctx, e.unitId),
     text(e.at),
   ]);
-
-  const escalationRows = of("ESCALATED_TO_CLAUDE").map((e) => [
-    unitCell(e.unitId),
+  const escalationRows = ofType(events, "ESCALATED_TO_CLAUDE").map((e) => [
+    unitCell(ctx, e.unitId),
     `${text(e.fromProfile)} (${text(e.fromModel)})`,
     text(e.reason),
     text(e.at),
   ]);
-  const sleepRows = of("RUN_SLEPT").map((e) => [text(e.at), text(e.until), duration(e.at, e.until), text(e.reason)]);
+  const sleepRows = ofType(events, "RUN_SLEPT").map((e) => [text(e.at), text(e.until), duration(e.at, e.until), text(e.reason)]);
+  return section(
+    "Provider ladder",
+    table(["Profile", "Model", "Units", "Session starts"], tierRows(events), `${DASH} (no provider sessions recorded)`),
+    ...overrideBlock(events),
+    "<h3>Fallbacks</h3>",
+    table(["From → to", "Reason", "Unit", "Time"], fallbackRows, "None recorded."),
+    "<h3>Escalated to Claude</h3>",
+    table(["Unit", "From", "Reason", "Time"], escalationRows, "None recorded."),
+    "<h3>Slept through cooldowns</h3>",
+    table(["From", "Until", "Duration", "Reason"], sleepRows, "None recorded."),
+  );
+}
 
-  const { lessons, failureInjections } = collectLessons(events);
-  const coveredRows = collectCovered(events).map((c) => [unitCell(c.unitId), text(c.spec), text(c.title)]);
-  const lessonRows = lessons
+function lessonSection(ctx: Ctx): string {
+  const { lessons, failureInjections } = collectLessons(ctx.events);
+  const rows = lessons
     .slice(-MAX_LESSONS)
     .reverse()
-    .map(({ event, recalls }) => [text(event.lesson?.text), unitCell(event.unitId), text(event.at), String(recalls)]);
+    .map(({ event, recalls }) => [text(event.lesson?.text), unitCell(ctx, event.unitId), text(event.at), String(recalls)]);
+  return section(
+    "Lessons learned",
+    `<p>Prompts that received a failure lesson: ${failureInjections}</p>`,
+    table(["Lesson", "Unit", "Recorded", "Recalls that injected it"], rows, "None recorded."),
+  );
+}
 
-  const crew = collectCrew(events);
-  const reviewRows = crew.reviews.map((r) => [
-    `#${text(r.pr)}`,
-    unitCell(r.unitId),
-    shaCell(r.headSha, isStub(r.unitId) ? undefined : github),
-    text(r.verdict),
-    text(r.reasons.join("; ")),
-  ]);
-  const resumedRows = crew.resumed.map((r) => [unitCell(r.unitId), String(r.completedSteps.length), text(r.at)]);
-
-  const needs: string[][] = [];
-  const seen = new Set<string>();
-  const need = (type: string, subject: string, detail: string): void => {
-    const key = JSON.stringify([type, subject, detail]);
-    if (seen.has(key)) return;
-    seen.add(key);
-    needs.push([type, subject, detail]);
-  };
-  for (const e of of("UNIT_FAILED")) need("Failed unit", unitCell(e.unitId), text(e.reason));
-  for (const [unitId, detail] of held) {
-    const reasons = detail["reasons"];
-    need("Held unit", unitCell(unitId), text(Array.isArray(reasons) ? reasons.join("; ") : reasons));
-  }
-  for (const e of of("NEEDS_YOU")) need("Escalation", unitCell(e.unitId), text(e.reason));
-  for (const e of of("ESCALATED_PROVIDER_EXHAUSTED")) {
-    need("Escalation", unitCell(e.unitId), `all providers exhausted at ${text(e.at)}`);
-  }
-  for (const pr of verify.uncertifiedMerges) need("Uncertified merge", escapeHtml(pr), "no ok certificate for the gated head");
-  for (const pr of verify.unreviewedMerges) need("Unreviewed merge", escapeHtml(pr), "no approving review of the gated head");
-  for (const failure of verifyFailures(verify)) need("Verify failure", "ledger", escapeHtml(failure));
-  // A red verdict that a fix-up turned green no longer needs anyone.
-  const fixed = new Set(of("SONAR_FIXUP_PASSED").map((e) => JSON.stringify([e.pr, e.fromSha])));
-  for (const g of of("GATE_VERDICT")) {
-    if (g.status !== "OK" && !fixed.has(JSON.stringify([g.pr, g.headSha]))) need("Sonar not OK", `PR #${text(g.pr)}`, `${text(g.status)} at ${shaCell(g.headSha)}`);
-  }
-
-  const banner =
-    stubs.runs.size > 0
-      ? '<p class="banner">STUB DRILL: Tirion, the prober, GitHub and Sonar were simulated in runs marked stub. Their breaches, PR numbers and SHAs are not real.</p>\n'
-      : "";
-  const section = (title: string, ...body: string[]): string =>
-    `<section>\n<h2>${title}</h2>\n${body.join("\n")}\n</section>`;
-
+/** Renders the HTML Morning Report for the ledger in `dbPath`. */
+export function renderHtmlReport(dbPath: string, target: Target = bundledTarget()): string {
+  const ctx = makeCtx(dbPath, target);
+  const facts = morningFacts(ctx.events);
+  const sections = [
+    needsSection(ctx, facts),
+    wentWrongSection(facts),
+    nextShiftSection(ctx, facts),
+    section("How far to trust this", renderTrustPanel(ctx.events, ctx.verify, ctx.target)),
+    section("Hour by hour", renderHourChart(ctx.events)),
+    prSection(ctx),
+    coveredSection(ctx),
+    fixupSection(ctx),
+    reviewSection(ctx),
+    crewSection(ctx),
+    ladderSection(ctx),
+    lessonSection(ctx),
+  ].filter((s) => s !== "");
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -322,53 +610,11 @@ export function renderHtmlReport(dbPath: string, target: Target = bundledTarget(
 </style>
 </head>
 <body>
-<header>
-<h1>CrossCheck Morning Report</h1>
-<p class="muted">Run window: ${window}</p>
-${banner}<dl class="kpis">
-${kpis.map(([label, value]) => `<div><dt>${label}</dt><dd>${value}</dd></div>`).join("\n")}
-</dl>
-${badge(verify)}
-</header>
-${section(
-  "Pull requests",
-  table(
-    ["PR", "Unit", "Kind", "Head SHA", "Test run", "Certificate", "Sonar receipt", "Merge commit"],
-    prRows,
-    DASH,
-  ),
-)}
-${section("Already covered", table(["Unit", "Spec", "Test"], coveredRows, "None recorded."))}
-${section(
-  "Sonar fix-ups (red → green)",
-  table(["PR", "Unit", "From → head", "Issue rules", "Outcome"], fixupRows, NO_FIXUPS),
-)}
-${section(
-  "Reviews",
-  table(["PR", "Unit", "Head SHA", "Verdict", "Reasons"], reviewRows, "None recorded."),
-)}
-${section(
-  "Crew workflows",
-  `<p>Handoffs: ${crew.handoffs} · Resumed workflows: ${crew.resumed.length}</p>`,
-  table(["Unit", "Completed steps kept", "Time"], resumedRows, "None resumed."),
-)}
-${section(
-  "Provider ladder",
-  table(["Profile", "Model", "Units", "Session starts"], tierRows, `${DASH} (no provider sessions recorded)`),
-  ...overrides,
-  "<h3>Fallbacks</h3>",
-  table(["From → to", "Reason", "Unit", "Time"], fallbackRows, "None recorded."),
-  "<h3>Escalated to Claude</h3>",
-  table(["Unit", "From", "Reason", "Time"], escalationRows, "None recorded."),
-  "<h3>Slept through cooldowns</h3>",
-  table(["From", "Until", "Duration", "Reason"], sleepRows, "None recorded."),
-)}
-${section(
-  "Lessons learned",
-  `<p>Prompts that received a failure lesson: ${failureInjections}</p>`,
-  table(["Lesson", "Unit", "Recorded", "Recalls that injected it"], lessonRows, "None recorded."),
-)}
-${section("Needs you", table(["What", "Subject", "Detail"], needs, "Nothing needs you."))}
+${headerBlock(ctx, facts)}
+${kpiStrip(ctx)}
+<main>
+${sections.join("\n")}
+</main>
 </body>
 </html>
 `;

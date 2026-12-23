@@ -1,15 +1,25 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { openLedger, type LedgerEvent } from "./ledger.js";
+import { renderMorningReport } from "./report.js";
 import { escapeHtml, renderHtmlReport } from "./report-html.js";
 import { bundledTarget } from "./target.js";
+import { traceFilePath } from "./unit-workflow.js";
 
 const at = (m: number): string => new Date(Date.UTC(2026, 0, 1, 2, m)).toISOString();
 const HEAD = "a1".repeat(20);
 const MERGE = "b2".repeat(20);
+
+/** The HTML between a section's heading and its end. */
+const sectionOf = (html: string, title: string): string =>
+  html.split(`<h2>${title}</h2>`)[1]?.split("</section>")[0] ?? "";
+
+/** The value shown for one fact in the header. */
+const fact = (html: string, label: string): string | undefined =>
+  html.split(`<dt>${label}</dt><dd>`)[1]?.split("</dd>")[0];
 
 /** The value shown in one KPI card. */
 const kpi = (html: string, label: string): string | undefined =>
@@ -151,7 +161,7 @@ describe("renderHtmlReport", () => {
 
   it("lists what needs you", () => {
     const html = seed(fixture);
-    expect(html).toContain("<td>Failed unit</td><td>u3</td><td>probe_broken</td>");
+    expect(html).not.toContain("<td>Failed unit</td>");
     expect(html).toContain("<td>Held unit</td><td>u2</td><td>gate ERROR; moved</td>");
     expect(html).toContain("<td>Escalation</td><td>u2</td><td>look at PR 13</td>");
     expect(html).toContain(`<td>Escalation</td><td>u3</td><td>all providers exhausted at ${at(7)}</td>`);
@@ -293,6 +303,295 @@ describe("renderHtmlReport", () => {
 
   it("says when there were no Sonar fix-ups", () => {
     expect(seed(fixture)).toContain('<p class="empty">No Sonar fix-ups this run.</p>');
+  });
+
+  it("puts the sections in the order of the page", () => {
+    const html = seed(fixture);
+    const marks = [
+      '<p class="eyebrow">CrossCheck Morning Report</p>',
+      "<h1>",
+      "Run window:",
+      "<dt>Tirion spend</dt>",
+      '<p class="badge ok">',
+      '<dl class="kpis">',
+      "<h2>Needs you</h2>",
+      "<h2>What went wrong</h2>",
+      "<h2>How far to trust this</h2>",
+      "<h2>Hour by hour</h2>",
+      "<h2>Pull requests</h2>",
+      "<h2>Already covered</h2>",
+      "<h2>Lessons learned</h2>",
+    ].map((mark) => html.indexOf(mark));
+    expect(marks.every((i) => i >= 0)).toBe(true);
+    expect([...marks].sort((a, b) => a - b)).toEqual(marks);
+  });
+
+  it("opens with the markdown report's own headline", () => {
+    for (const events of [fixture, [] as LedgerEvent[]]) {
+      const html = seed(events);
+      const headline = renderMorningReport(db).split("\n")[2] as string;
+      expect(headline.length).toBeGreaterThan(0);
+      expect(html).toContain(`<h1>${escapeHtml(headline)}</h1>`);
+    }
+  });
+
+  it("puts stub banner above the title", () => {
+    const html = seed([{ type: "RUN_STARTED", at: at(0), runId: "s", mode: "stub" }]);
+    expect(html.indexOf('<p class="banner">STUB DRILL')).toBeLessThan(html.indexOf("CrossCheck Morning Report</p>"));
+    expect(html).toContain("nothing in it is evidence");
+  });
+
+  describe("header facts", () => {
+    const spend = (unitId: string, usage: { inputTokens: number; outputTokens: number; usd?: number }): LedgerEvent => ({
+      type: "SPEND_RECORDED",
+      at: at(2),
+      unitId,
+      profile: "claude_code",
+      model: "m-1",
+      usage: { ...usage, totalTokens: usage.inputTokens + usage.outputTokens },
+    });
+
+    it("shows spend, tokens, the trace's event count and file name, and the chain head", () => {
+      const ledger = openLedger(db);
+      ledger.append(spend("u1", { inputTokens: 1_000_000, outputTokens: 2_500, usd: 14 }));
+      ledger.append(spend("u2", { inputTokens: 234_567, outputTokens: 500, usd: 0.62 }));
+      const head = ledger.list().at(-1)?.hash as string;
+      ledger.close();
+      writeFileSync(traceFilePath(db) as string, JSON.stringify([{ id: 1 }, { id: 2 }, { id: 3 }]));
+      const html = renderHtmlReport(db);
+      expect(fact(html, "Tirion spend")).toBe("$14.62, estimated by Tirion");
+      expect(fact(html, "Tokens (input / output)")).toBe("1,234,567 in / 3,000 out");
+      expect(fact(html, "Omega trace events")).toBe("3 events in <code>x.omega-traces.json</code>");
+      expect(html).toContain(`<code title="${head}">${head.slice(0, 12)}</code>`);
+      expect(html).not.toContain(dir);
+    });
+
+    it.each([
+      ["no trace file", undefined],
+      ["a malformed trace file", "{ not json"],
+      ["a trace file that is no array", '{"events": []}'],
+    ])("shows a dash for an older ledger with %s", (_name, trace) => {
+      if (trace !== undefined) writeFileSync(traceFilePath(db) as string, trace);
+      const html = seed(fixture);
+      expect(fact(html, "Tirion spend")).toBe("—");
+      expect(fact(html, "Tokens (input / output)")).toBe("—");
+      expect(fact(html, "Omega trace events")).toBe("—");
+    });
+
+    it("shows a dash for a trace that cannot be read at all", () => {
+      mkdirSync(traceFilePath(db) as string);
+      expect(fact(seed(fixture), "Omega trace events")).toBe("—");
+    });
+  });
+
+  describe("what went wrong", () => {
+    it("names plain causes with their units and never a raw reason or path", () => {
+      const html = seed([
+        { type: "UNIT_QUEUED", at: at(0), unitId: "u1" },
+        { type: "UNIT_QUEUED", at: at(0), unitId: "u2" },
+        { type: "UNIT_QUEUED", at: at(0), unitId: "u3" },
+        { type: "UNIT_FAILED", at: at(1), unitId: "u1", reason: "generated_test_failed: Error at /Users/me/secret/a.ts:1" },
+        { type: "UNIT_FAILED", at: at(1), unitId: "u2", reason: "generated_test_failed" },
+        { type: "UNIT_FAILED", at: at(1), unitId: "u3", reason: "EPIPE stderr dump <b>x</b>" },
+      ]);
+      const wrong = sectionOf(html, "What went wrong");
+      expect(wrong).toContain(
+        "<li>2 jobs stopped because the test Tirion wrote failed its own run: <code>u1</code>, <code>u2</code>.</li>",
+      );
+      expect(wrong).toContain("<li>1 job stopped for another reason: <code>u3</code>.</li>");
+      for (const raw of ["/Users/me", "EPIPE", "stderr", "secret", "<b>", "Error at"]) {
+        expect(html).not.toContain(raw);
+      }
+      expect(html).not.toContain(dir);
+    });
+
+    it("says nothing went wrong, and lists the jobs nobody could check", () => {
+      const clean = seed([{ type: "UNIT_QUEUED", at: at(0), unitId: "u1" }, { type: "UNIT_DONE", at: at(1), unitId: "u1" }]);
+      expect(sectionOf(clean, "What went wrong")).toContain('<p class="empty">Nothing went wrong.</p>');
+      expect(sectionOf(clean, "What went wrong")).not.toContain("Not checked");
+      const skipped = seed([
+        { type: "UNIT_QUEUED", at: at(0), unitId: "u1" },
+        { type: "UNIT_DONE", at: at(1), unitId: "u1", detail: { skipped: true, reason: "no attacker identity was seeded" } },
+      ]);
+      expect(sectionOf(skipped, "What went wrong")).toContain("<h3>Not checked</h3>");
+      expect(sectionOf(skipped, "What went wrong")).toContain("<code>u1</code>");
+    });
+
+    it("counts fallbacks and runs that never finished", () => {
+      const wrong = sectionOf(seed(fixture), "What went wrong");
+      expect(wrong).toContain("The crew fell back to another provider 2 times.");
+      const unfinished = sectionOf(seed([{ type: "RUN_STARTED", at: at(0), runId: "r" }]), "What went wrong");
+      expect(unfinished).toContain("1 run started but never finished");
+    });
+  });
+
+  describe("next shift", () => {
+    const queued = (reason: string): LedgerEvent[] => [
+      { type: "RUN_STARTED", at: at(0), runId: "r" },
+      { type: "UNIT_QUEUED", at: at(0), unitId: "u1" },
+      { type: "UNIT_QUEUED", at: at(0), unitId: "u2" },
+      { type: "UNIT_QUEUED", at: at(0), unitId: "u3" },
+      { type: "RUN_FINISHED", at: at(5), runId: "r", reason },
+    ];
+
+    it("names the stop time only when the last run ended at it", () => {
+      expect(sectionOf(seed(queued("stop_at")), "Next shift")).toContain(
+        "<p>3 jobs are still queued: the run reached its stop time. The same run command with a new --stop-at continues them.</p>",
+      );
+      const other = sectionOf(seed(queued("queue_empty")), "Next shift");
+      expect(other).toContain("<p>3 jobs are still queued. The same run command continues them.</p>");
+      expect(other).not.toContain("stop");
+    });
+
+    it("is absent when every job ended", () => {
+      expect(seed(fixture)).not.toContain("Next shift");
+    });
+  });
+
+  describe("how far to trust this", () => {
+    const merged = (pr: number, unitId: string, gate: { head: string; analyzed: string }): LedgerEvent[] => [
+      { type: "PR_OPENED", at: at(1), unitId, number: pr, headSha: HEAD },
+      { type: "GATE_VERDICT", at: at(2), pr, headSha: gate.head, analyzedSha: gate.analyzed, status: "OK" },
+      cert(pr, unitId, HEAD, true),
+      { type: "MERGED", at: at(6), unitId, pr, mergeSha: MERGE },
+    ];
+    const review = (pr: number, unitId: string, verdict: "approve" | "hold", headSha = HEAD): LedgerEvent => ({
+      type: "REVIEW_VERDICT", at: at(3), unitId, pr, headSha, verdict, reasons: [], model: "m",
+    });
+    const trust = (events: LedgerEvent[]): string => sectionOf(seed(events), "How far to trust this");
+
+    it("counts merges whose gate was OK on exactly the merged head", () => {
+      const good = merged(1, "u1", { head: HEAD, analyzed: HEAD });
+      const moved = merged(2, "u2", { head: "c3".repeat(20), analyzed: "c3".repeat(20) });
+      const unanalyzed = merged(3, "u3", { head: HEAD, analyzed: "d4".repeat(20) });
+      const html = trust([...good, ...moved, ...unanalyzed]);
+      expect(html).toContain("<strong>1 of 3</strong> merged pull requests had a Sonar gate OK on exactly the merged head.");
+    });
+
+    it("counts merges the Reviewer approved on that head, and says when there was no Reviewer", () => {
+      const events = [...merged(1, "u1", { head: HEAD, analyzed: HEAD }), ...merged(2, "u2", { head: HEAD, analyzed: HEAD })];
+      expect(trust(events)).toContain("This ledger has no Reviewer");
+      expect(trust(events)).not.toContain("approved by the Reviewer");
+      // One approval is of another head, one verdict is a hold: neither counts.
+      const stale = review(1, "u1", "approve", "e5".repeat(20));
+      const held = review(2, "u2", "hold");
+      const html = trust([stale, held, ...events]);
+      expect(html).toContain("<strong>0 of 2</strong> merged pull requests were approved by the Reviewer on that head.");
+    });
+
+    it("counts an approval of the merged head", () => {
+      const events = merged(1, "u1", { head: HEAD, analyzed: HEAD });
+      const withReview = [...events.slice(0, 3), review(1, "u1", "approve"), ...events.slice(3)];
+      expect(trust(withReview)).toContain("<strong>1 of 1</strong> merged pull requests were approved by the Reviewer on that head.");
+    });
+
+    it("reports what verifyRun found", () => {
+      const html = trust([
+        { type: "PR_OPENED", at: at(0), unitId: "u1", number: 5, headSha: "aaaa" },
+        { type: "PR_OPENED", at: at(0), unitId: "u1", number: 6, headSha: "aaaa" },
+        { type: "MERGED", at: at(1), unitId: "u1", pr: 5, mergeSha: "bbbb" },
+        { type: "MERGED", at: at(1), unitId: "u1", pr: 6, mergeSha: "cccc" },
+      ]);
+      expect(html).toContain("Duplicate pull requests: <strong>1</strong>.");
+      expect(html).toContain("Duplicate merges: <strong>1</strong>.");
+      expect(html).toContain("Uncertified merges: <strong>2</strong>.");
+      expect(html).toContain("<strong>0 of 2</strong> merged pull requests had a Sonar gate OK");
+    });
+
+    it("says no merge was checked when nothing merged", () => {
+      expect(trust([])).toContain("No pull request was merged, so no merge was checked.");
+    });
+
+    it("states the limits, names the fork and counts breaches", () => {
+      const quiet = trust([{ type: "UNIT_QUEUED", at: at(0), unitId: "u1" }]);
+      expect(quiet).toContain("The crew found no new vulnerability in this run.");
+      expect(quiet).toContain("A passing test proves only the denial it checks.");
+      expect(quiet).toContain("Dollar figures are Tirion's own estimates and leave out the Reviewer's model calls.");
+      expect(quiet).toContain(`in the fork ${bundledTarget().fork}.`);
+      expect(quiet).not.toContain("evidence");
+      const breached = trust(fixture);
+      expect(breached).toContain("The crew recorded 1 distinct breach.");
+      expect(breached).not.toContain("found no new vulnerability");
+      seed(fixture);
+      const other = renderHtmlReport(db, { ...bundledTarget(), name: "<Shop>", fork: "acme/shop" });
+      expect(sectionOf(other, "How far to trust this")).toContain("Only one application was tested: &lt;Shop&gt;, in the fork acme/shop.");
+    });
+
+    it("says nothing in a stub ledger is evidence", () => {
+      const html = trust([{ type: "RUN_STARTED", at: at(0), runId: "s", mode: "stub" }]);
+      expect(html).toContain("This ledger comes from a stub drill: nothing in it is evidence.");
+    });
+  });
+
+  describe("Sonar ratings", () => {
+    const gate = (measures?: Record<string, string>): LedgerEvent[] => [
+      { type: "PR_OPENED", at: at(0), unitId: "u1", number: 8, headSha: HEAD },
+      { type: "GATE_VERDICT", at: at(1), pr: 8, headSha: HEAD, analyzedSha: HEAD, status: "OK", ...(measures ? { measures } : {}) },
+    ];
+    const cell = (events: LedgerEvent[]): string => {
+      const html = seed(events);
+      return html.split("</span></td><td>")[1]?.split("</td>")[0] ?? "";
+    };
+
+    it("shows every recorded rating, the hotspots and the coverage", () => {
+      expect(
+        cell(gate({
+          new_security_rating: "1.0",
+          new_reliability_rating: "2.0",
+          new_maintainability_rating: "5.0",
+          new_security_hotspots: "0",
+          new_coverage: "96.8",
+        })),
+      ).toBe("Security A · Reliability B · Maintainability E · Hotspots 0<br>Coverage 96.8%");
+    });
+
+    it("shows only what is recorded", () => {
+      expect(cell(gate({ new_reliability_rating: "3.0", new_coverage: "80" }))).toBe("Reliability C<br>Coverage 80%");
+      expect(cell(gate({ new_security_hotspots: "4" }))).toBe("Hotspots 4");
+    });
+
+    it("shows a dash without measures", () => {
+      expect(cell(gate())).toBe("—");
+      expect(cell(gate({}))).toBe("—");
+    });
+
+    it("drops odd values and never lets one through unescaped", () => {
+      const html = seed(gate({
+        new_security_rating: "9.9",
+        new_reliability_rating: "<b>",
+        new_maintainability_rating: "4.0",
+        new_security_hotspots: "<script>",
+        new_coverage: "250",
+      }));
+      expect(html).toContain("</span></td><td>Maintainability D</td>");
+      expect(html).not.toContain("<b>");
+      expect(html).not.toContain("9.9");
+      expect(html).not.toMatch(/<script/i);
+    });
+  });
+
+  describe("the hour chart in the page", () => {
+    it("draws the fixture's hours and the same numbers as a table", () => {
+      const html = sectionOf(seed(fixture), "Hour by hour");
+      expect(html).toContain('role="img"');
+      expect(html).toContain("<details>");
+      expect(html).toContain("<td>2026-01-01 02:00 UTC</td><td>1</td><td>1</td><td>2</td><td>4</td>");
+      expect(html).toContain("<td>2026-01-01 03:00 UTC</td><td>0</td><td>0</td><td>0</td><td>0</td>");
+    });
+
+    it("says none recorded for a ledger without events", () => {
+      expect(sectionOf(renderHtmlReport(db), "Hour by hour")).toContain("None recorded.");
+    });
+  });
+
+  it("is static: no script, no xmlns, no foreign URL, and two renders are byte-identical", () => {
+    const first = seed(fixture);
+    expect(renderHtmlReport(db)).toBe(first);
+    expect(first).not.toMatch(/<script/i);
+    expect(first).not.toContain("xmlns");
+    for (const url of first.match(/https?:\/\/[^\s"<]+/gi) ?? []) {
+      expect(url).toMatch(/^https:\/\/(github\.com|sonarcloud\.io)\//);
+    }
   });
 
   it("escapes hostile ledger strings and emits no script or foreign URL", () => {
